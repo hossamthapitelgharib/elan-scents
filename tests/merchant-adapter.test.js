@@ -1,4 +1,4 @@
-// The Merchant Adapter (phase 2): /api/merchant-order-decision, /api/merchant-payment-event, /api/merchant-shipment-event.
+// The Merchant Adapter (phase 2): /api/merchant-order-decision, /api/merchant-cod-selection, /api/merchant-shipment-event.
 // The database rules behind them are tested in tests/payment-merchant-shipping.test.sql; here the handler is checked: a merchant must
 // prove who it is (its own id + secret) AND sign the message (timestamp, event id, HMAC), only the listed fields travel on, the
 // merchant that authenticated is the only one the database is asked about, a replayed or tampered message never reaches the
@@ -10,7 +10,7 @@ const test = require('node:test');
 const root = path.resolve(__dirname, '..');
 const handlers = {
   decision: require(path.join(root, 'api', 'merchant-order-decision')),
-  payment: require(path.join(root, 'api', 'merchant-payment-event')),
+  cod: require(path.join(root, 'api', 'merchant-cod-selection')),
   shipment: require(path.join(root, 'api', 'merchant-shipment-event')),
   windowClosed: require(path.join(root, 'api', 'merchant-window-closed')),
   windowInteraction: require(path.join(root, 'api', 'merchant-window-interaction'))
@@ -72,17 +72,23 @@ test('a signed decision from the authenticated merchant reaches the database wit
   assert.doesNotMatch(JSON.stringify(out.body), new RegExp(SERVICE_KEY));
 });
 
-test('payment and shipment events use their own database functions and field lists', async () => {
+test('the cash-on-delivery choice and the shipment event use their own database functions and field lists, and a card payment is no longer a merchant call', async () => {
   let calls = installDatabase();
-  const payment = { trackingNumber: 'ELN-20261111-000001', eventType: 'payment.succeeded', providerTransactionId: 'txn-1', amount: 230, currency: 'EGP', cardNumber: '4111111111111111' };
-  let out = await call(handlers.payment, signed({ body: payment }));
+  const choice = { trackingNumber: 'ELN-20261111-000001', total: 230, currency: 'EGP', occurredAt: '2026-11-28T10:00:00Z', paymentStatus: 'paid', amount: 1, cardNumber: '4111111111111111', storeId: STORE_B };
+  let out = await call(handlers.cod, signed({ body: choice, eventId: 'cod-evt-1' }));
   assert.equal(out.status, 200);
-  assert.equal(rpcCalls(calls)[0].pathname, '/rest/v1/rpc/record_payment_event');
-  assert.equal('cardNumber' in rpcCalls(calls)[0].body.p_payload, false, 'a field that is not on the list never travels on');
+  const rpc = rpcCalls(calls);
+  assert.equal(rpc.length, 1);
+  assert.equal(rpc[0].pathname, '/rest/v1/rpc/record_cod_selection');
+  assert.equal(rpc[0].body.p_store_id, STORE_A, 'the merchant that authenticated, not a store id written in the body');
+  assert.deepEqual(Object.keys(rpc[0].body.p_payload).sort(), ['currency', 'eventId', 'occurredAt', 'total', 'trackingNumber'], 'no payment status, no other amount and no card field travel on');
+  assert.equal(rpc[0].body.p_payload.eventId, 'cod-evt-1');
   calls = installDatabase();
   out = await call(handlers.shipment, signed({ body: { trackingNumber: 'ELN-20261111-000001', status: 'in_transit', carrier: 'Bosta', trackingCode: 'W-1' } }));
   assert.equal(out.status, 200);
   assert.equal(rpcCalls(calls)[0].pathname, '/rest/v1/rpc/record_shipment_event');
+  // A merchant can no longer say "paid": that door is gone from the API (a provider's own sealed notice is the only way, lib/provider-notice.js).
+  assert.equal(require('node:fs').existsSync(path.join(root, 'api', 'merchant-payment-event.js')), false);
 });
 
 test('the merchant\'s report that its own window ended is signed, reaches merchant_window_closed for its own store only, and carries just the tracking number and a reason', async () => {
@@ -159,7 +165,7 @@ test('a bad tracking number never reaches the database, and the merchant never s
   }
   assert.equal(rpcCalls(calls).length, 0);
   calls = installDatabase(() => new Response(JSON.stringify({ code: '42P01', message: 'relation "secret_internal_table" does not exist' }), { status: 500 }));
-  const out = await call(handlers.payment, signed({ body: { trackingNumber: 'ELN-1', eventType: 'payment.succeeded', providerTransactionId: 't', amount: 1 } }));
+  const out = await call(handlers.cod, signed({ body: { trackingNumber: 'ELN-1', total: 1 } }));
   assert.equal(out.status, 502);
   assert.deepEqual(out.body, { ok: false, error: 'merchant_action_failed' });
   assert.doesNotMatch(JSON.stringify(out.body), /secret_internal_table/);
@@ -179,6 +185,8 @@ test('every rule the database raises on purpose has its own safe answer', () => 
     'Invalid shipping transition': [409, 'invalid_shipping_transition'],
     'Carrier and waybill are required': [422, 'carrier_and_waybill_required'],
     'A provider transaction id is required': [422, 'transaction_id_required'],
+    'Order is not waiting for payment': [409, 'order_not_waiting_for_payment'],
+    'Invalid total amount': [422, 'invalid_amount'],
     'Invalid payment method': [422, 'invalid_payment_method']
   };
   for (const [message, [status, error]] of Object.entries(samples)) {
