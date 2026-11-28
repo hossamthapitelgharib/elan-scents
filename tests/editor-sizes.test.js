@@ -137,7 +137,7 @@ test('what the host opens: the dimensions dialog, the field inside a panel, no p
   assert.match(host, /t\.sizes&&t\.sizeUi!=='panel'&&window\.elanPickSize/);
   assert.match(host, /window\.elanLiveMediaNew\(t,at\)/);
   assert.match(mode, /id: 'size_preset'/);
-  assert.match(create, /أبعاد السيكشن/); assert.match(create, /أبعاد كروت العطور/); assert.match(create, /أبعاد كارت البراند/);
+  assert.match(create, /أبعاد السيكشن/); assert.match(create, /أبعاد كارت العطر/); assert.match(create, /أبعاد كارت البراند/);
   assert.match(create, /elanRatioField\(ratios/); assert.match(create, /size: size \|\| undefined/);
   assert.match(read('edit-boot.js'), /editor-geometry\.js/, 'the page loads the list together with the editor code');
   assert.doesNotMatch(media + host + mode + create, /mine-add|size\.save|size\.remove|mySizes/, 'the saved pixel sizes of the first version are gone');

@@ -1054,13 +1054,13 @@
     if (b) {
       var probe = clone(b);
       if (b.type === 'image') probe.src = src;
-      else if (b.type === 'banner') { if (ED.isVideoUrl(src)) { probe.video = src; delete probe.image; } else { probe.image = src; delete probe.video; } }
+      else if (b.type === 'banner' || isMediaCard(b)) { if (ED.isVideoUrl(src)) { probe.video = src; delete probe.image; } else { probe.image = src; delete probe.video; } }
       else { probe.style = probe.style || {}; probe.style.media = src; }
       if (!validBlock(probe)) throw new Error('رابط الصورة أو الفيديو مش مسموح.');
       mutate(function (d) {
         var t = d.blocks.filter(function (x) { return x.id === id; })[0];
         if (t.type === 'image') t.src = src;
-        else if (t.type === 'banner') { if (ED.isVideoUrl(src)) { t.video = src; delete t.image; } else { t.image = src; delete t.video; } }
+        else if (t.type === 'banner' || isMediaCard(t)) { if (ED.isVideoUrl(src)) { t.video = src; delete t.image; } else { t.image = src; delete t.video; } }
         else { t.style = t.style || {}; t.style.media = src; }
       });
       return;
@@ -1141,12 +1141,14 @@
     select(id);
     return { elementId: id };
   }
+  /* the card made by «إنشاء سيكشن» or «إنشاء كارت عطر» holds a picture or a video of its own, like a banner (owner, 2026-11-28) */
+  function isMediaCard(b) { return !!b && b.type === 'smart' && (b.kind === 'section' || b.kind === 'perfume'); }
   function deleteMedia(c) {
     var block = work.blocks.filter(function (b) { return b.id === c.id; })[0], here = entryById(c.id);
     var had = here ? mediaOf(here) : { has: !!(block && (block.src || block.image || block.video)) };
     if (!had.has) { archive(c.id); return { archived: true }; }
     if (block && (block.type === 'image' || block.type === 'video')) { archive(c.id); return { archived: true }; }
-    if (block && block.type === 'banner' && (block.image || block.video)) {
+    if (block && (block.type === 'banner' || isMediaCard(block)) && (block.image || block.video)) {
       var candidate = clone(block); delete candidate.image; delete candidate.video;
       if (!validBlock(candidate)) { archive(c.id); return { archived: true }; }
       mutate(function (d) { var target = d.blocks.filter(function (b) { return b.id === c.id; })[0]; if (target) { delete target.image; delete target.video; } });

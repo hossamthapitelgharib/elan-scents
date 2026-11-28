@@ -131,6 +131,19 @@
     } else if (type === 'smart') {
       if (typeof raw.ref !== 'string' || !REF_RE.test(raw.ref)) { errors.push(where + ': invalid section reference'); return null; }
       b.ref = raw.ref;
+      /* «إنشاء سيكشن» and «إنشاء كارت عطر» make a CARD (owner, 2026-11-28), not a strip of perfumes dropped on the page: the card of a section opens the page of its perfumes, the card of a
+         perfume opens that perfume's page, and the owner puts a picture or a video on it (a banner's own fields) and chooses its size. The other smart blocks (store, occasion, note) stay what they were. */
+      if (raw.kind === 'section' || raw.kind === 'perfume') {
+        b.kind = raw.kind;
+        if (raw.image !== undefined && raw.image !== '') {
+          var cimg = mediaUrl(raw.image);
+          if (cimg) b.image = cimg; else errors.push(where + ': image not allowed');
+        }
+        if (raw.video !== undefined && raw.video !== '') {
+          var cvid = videoUrl(raw.video);
+          if (cvid) b.video = cvid; else errors.push(where + ': video not allowed');
+        }
+      }
     } else {
       var src = anyMediaUrl(raw.src);   // an image block shows a picture or a video
       if (!src) { errors.push(where + ': image src not allowed'); return null; }

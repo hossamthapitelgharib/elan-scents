@@ -159,6 +159,20 @@ test('«Élan», the word of the logo, is one lighter gold everywhere, never the
   assert.match(read('app-core.js'), /function hdTone\(\)\{[^\n]*hdC\.hd\.style\.setProperty\('--hcut',c\+'px'\)/, 'hdTone() keeps --hcut (how much of the shade is still above the hero\'s edge) up to date, on the one line the unit tests cut it out by');
 });
 
+test('«إنشاء سيكشن» and «إنشاء كارت عطر» make a CARD with a size and a picture or video, not perfumes dropped on the page; the section card opens the page of its perfumes and the perfume card opens that perfume\'s page (owner, 28 Nov; section-cards.chromium.js measures it)', () => {
+  const css = read('style.css'), core = read('app-core.js');
+  assert.match(css, /\.elan-block\.elan-smart\.elan-smartcard \{[^}]*max-width: 340px; aspect-ratio: 4 \/ 3;[^}]*border: 0;[^}]*background: #fff center \/ 100% 100% no-repeat;/, 'a card of 340 wide and 4:3 until the owner picks a size, whose picture is stretched over the whole frame with no border around it');
+  assert.match(css, /\.elan-smartcard > \.elan-bgvideo \{[^}]*object-fit: fill !important;/, 'a video on it fills the frame too');
+  assert.match(css, /html:not\(\.elan-editing\) \.elan-smartcard\[data-elan-media\] > h4,/, 'with a picture or a video the card is only that picture for a visitor (the words stay in the page)');
+  assert.match(css, /\.elan-block\.elan-smart\.elan-smartcard\.elan-unavail \{ display: none; \}/, 'a card with nothing to open is not a dead end for a visitor');
+  assert.match(layer, /if \(isCardKind\(b\.kind\)\) \{ root\.classList\.add\('elan-smartcard'\);[^\n]*fillSmartCard\(root, b\); \}\n\s+else fillSmart\(root, b\.ref\);/, 'only a block of kind section or perfume is a card; the store, occasion and note blocks stay the strip');
+  assert.match(layer, /'sx\|' \+ b\.ref/, 'the card of a section opens its own page');
+  assert.match(layer, /'prod\|' \+ first\.id/, 'and the card of a perfume opens the perfume\'s page, as a perfume card does');
+  assert.match(core, /p=='sx'\?\[H,\{k:'sx',ref:a\[1\],n:''\}\]/, 'the page stack of a section card is الرئيسية › its name');
+  assert.match(core, /if\(x\.k=='sx'\)\{h\+='<div class="grid section-perfume-grid"><\/div>'/, 'and the page lists its perfumes');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'section-cards.chromium.js')), 'its browser test is there');
+});
+
 test('an uploaded video plays by itself on a phone: muted, looping, inline', () => {
   assert.match(layer, /v\.muted = true; v\.loop = true; v\.autoplay = true; v\.setAttribute\('playsinline', ''\);/, 'the video the owner uploads to a card plays inline (phones otherwise open it full screen)');
   assert.match(layer, /v\.setAttribute\('muted', ''\); v\.setAttribute\('loop', ''\); v\.setAttribute\('autoplay', ''\); v\.setAttribute\('playsinline', ''\)/);

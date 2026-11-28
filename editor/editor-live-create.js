@@ -97,7 +97,6 @@
     occasion: { key: 'occ', title: 'إنشاء كارت مناسبة', dim: 'أبعاد كارت المناسبة', label: 'اسم المناسبة', required: 'اكتب الاسم', done: 'تم إنشاء كارت المناسبة.' },
     note: { key: 'note', title: 'إنشاء كارت نوتة عطرية', dim: 'أبعاد كارت النوتة', label: 'اسم النوتة العطرية', required: 'اكتب الاسم', done: 'تم إنشاء كارت النوتة.' }
   };
-  var EMPTY_PICKS = 'أضف عطرًا من القائمة أولًا، أو اختر فلاتر لها نتائج في الوضع التلقائي.';
 
   var helpers = { localCairo: localCairo, cairoUTC: cairoUTC, buildFilters: buildFilters, timerPayload: timerPayload, sectionBody: sectionBody, FILTERS: FILTERS };
   if (typeof module === 'object' && module && module.exports) module.exports = helpers;
@@ -279,7 +278,9 @@
   /* ---------- section and perfume-card panel (the original's .sectionPanelClean dialog) ---------- */
   function openSection(kind, at, ratios) {
     var perfume = kind === 'perfume';
-    var field = ratios && root.elanRatioField ? root.elanRatioField(ratios, perfume ? 'أبعاد كروت العطور' : 'أبعاد السيكشن') : null;      // automatic, or one of the common shapes
+    /* «إنشاء سيكشن» and «إنشاء كارت عطر» each make ONE CARD in the page (owner, 2026-11-28): the card of a section holds its perfumes and opens their page, the card of a perfume is one perfume picked
+       here by name and opens that perfume's own page; the owner chooses the card's size below and puts a picture or a video on it from the menu. */
+    var field = ratios && root.elanRatioField ? root.elanRatioField(ratios, perfume ? 'أبعاد كارت العطر' : 'أبعاد السيكشن') : null;      // automatic, or one of the common shapes
     var picks = [], results = [], serial = 0;
 
     var nameInput = h('input', { type: 'text', autocomplete: 'off', maxlength: '120' });
@@ -307,7 +308,10 @@
     var feedback = h('span', { style: 'font-size:12px;color:#79643f;display:none' });
     function tell(text) { feedback.textContent = text; feedback.style.display = text ? '' : 'none'; }
     var bar = h('div', { style: 'display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap' }, [autoButton, feedback]);
-    content.appendChild(h('label', {}, [mode])); content.appendChild(help); content.appendChild(layout); content.appendChild(bar);
+    var modeLabel = h('label', {}, [mode]);
+    /* a perfume card is one perfume picked by hand: no choice of how, and the filters only help to find its name */
+    if (perfume) { mode.value = 'manual'; modeLabel.hidden = true; }
+    content.appendChild(modeLabel); content.appendChild(help); content.appendChild(layout); content.appendChild(bar);
 
     var timerBox = fieldset('توقيت السيكشن');
     var enabled = h('input', { type: 'checkbox' });
@@ -320,7 +324,7 @@
     var durationGrid = h('div', { class: 'sectionGrid' }, [h('label', {}, ['المدة', countInput]), h('label', {}, ['الوحدة', unit])]);
     timerBox.appendChild(h('label', { class: 'toggle' }, [enabled, 'تشغيل التوقيت'])); timerBox.appendChild(timingLabel); timerBox.appendChild(dateGrid); timerBox.appendChild(durationGrid);
 
-    var save = h('button', { class: 'primary', text: perfume ? 'حفظ كروت العطور' : 'حفظ السيكشن' });
+    var save = h('button', { class: 'primary', text: perfume ? 'حفظ كارت العطر' : 'حفظ السيكشن' });
     var cancel = h('button', { text: 'إلغاء' });
     var actions = h('div', { class: 'actions' }, [save, cancel]);
     var dlg = h('dialog', { class: 'sectionPanelClean', style: 'width:760px;max-height:90vh' }, [
@@ -351,12 +355,14 @@
       results.slice(0, 500).forEach(function (p) {
         var added = picks.some(function (x) { return x.productSizeId === p.product_size_id; });
         var name = p.name + (p.size_label ? ' — ' + p.size_label : '');
-        var button = h('button', { type: 'button', 'data-single-add': 'true', style: 'white-space:nowrap;padding:7px 10px;background:' + (added ? '#e3efe2' : '#fffaf0'), text: added ? '✓ تمت الإضافة' : 'إضافة' });
+        var button = h('button', { type: 'button', 'data-single-add': 'true', style: 'white-space:nowrap;padding:7px 10px;background:' + (added ? '#e3efe2' : '#fffaf0'), text: added ? (perfume ? '✓ تم الاختيار' : '✓ تمت الإضافة') : (perfume ? 'اختيار' : 'إضافة') });
         button.disabled = added;
         button.onclick = function (ev) {
           ev.preventDefault();
-          if (!picks.some(function (x) { return x.productSizeId === p.product_size_id; })) picks.push({ productId: p.product_id, productSizeId: p.product_size_id, name: p.name, sizeLabel: p.size_label || null });
-          paintChosen(); paintResults();
+          var one = { productId: p.product_id, productSizeId: p.product_size_id, name: p.name, sizeLabel: p.size_label || null };
+          if (perfume) picks = [one];      // one perfume only: choosing another replaces the first
+          else if (!picks.some(function (x) { return x.productSizeId === p.product_size_id; })) picks.push(one);
+          fail(''); paintChosen(); paintResults();
         };
         sidebar.appendChild(h('label', { 'data-per-perfume': 'true', 'data-perfume-name': name, style: 'display:flex' }, [h('span', { text: name, style: 'flex:1' }), button]));
       });
@@ -433,25 +439,23 @@
       try {
         if (!perfume && (!nameInput.value.trim() || !purposeInput.value.trim())) throw new Error('اكتب الاسم والغرض.');
         var automatic = mode.value === 'automatic';
-        if (!automatic && !picks.length) throw new Error(perfume ? EMPTY_PICKS : 'اختر عطرًا واحدًا على الأقل من قائمة النتائج.');
+        if (!automatic && !picks.length) throw new Error(perfume ? 'اختر اسم عطر واحدًا من قائمة النتائج.' : 'اختر عطرًا واحدًا على الأقل من قائمة النتائج.');
         var filters = currentFilters();
         var timer = timerPayload({ enabled: enabled.checked, mode: timing.value, start: startInput.value, end: endInput.value, count: countInput.value, unit: unit.value });
         model = {
-          name: perfume ? (!automatic && picks.length === 1 ? picks[0].name : 'عطور مختارة') : nameInput.value.trim(),
+          name: perfume ? picks[0].name : nameInput.value.trim(),
           purpose: perfume ? 'perfume' : purposeInput.value.trim(),
           mode: mode.value, filters: filters, picks: picks, timer: timer
         };
         body = sectionBody(model);
+        if (perfume) body.filters = {};      // the filters only helped to find the name: the card is that one perfume, not a store's offer of it
       } catch (e) { fail(e.message); return; }
       save.disabled = cancel.disabled = true; save.textContent = 'جارٍ الإنشاء…';
-      var check = perfume && mode.value === 'automatic'
-        ? data('perfumes', { filters: model.filters.provider }).then(function (j) { if (!validRows(j.rows) || !j.rows.length) throw new Error(EMPTY_PICKS); })
-        : Promise.resolve();
-      check.then(function () { return commit(kind, body, at, field && field.get()); })
-        .then(function () { closePanel(); toast((perfume ? 'تم إنشاء كروت العطور.' : 'تم إنشاء السيكشن.') + ' اضغط حفظ لنشره.'); })
+      commit(kind, body, at, field && field.get())
+        .then(function () { closePanel(); toast((perfume ? 'تم إنشاء كارت العطر.' : 'تم إنشاء كارت السيكشن.') + ' اضغط حفظ لنشره.'); })
         .catch(function (e) {
           fail((e && e.message) || 'تعذر الإنشاء.');
-          save.disabled = cancel.disabled = false; save.textContent = perfume ? 'حفظ كروت العطور' : 'حفظ السيكشن';
+          save.disabled = cancel.disabled = false; save.textContent = perfume ? 'حفظ كارت العطر' : 'حفظ السيكشن';
         });
     };
 

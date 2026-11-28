@@ -1009,3 +1009,31 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
    The card of a bundle is a card of a perfume; what the store wrote about the bundle (its pieces and its whole description) is written here. */
 .pd.bpage .pdi { aspect-ratio: 4 / 3; max-height: 300px; }
 .pd.bpage .pdi .otag { position: absolute; inset-inline-start: 12px; bottom: 12px; }
+
+/* ---------- A section or a perfume as a card (owner, 2026-11-28) ----------
+   «إنشاء سيكشن» and «إنشاء كارت عطر» in the editor make a CARD, not the perfumes dropped on the page: the card of a section opens the page of its perfumes, the card of a perfume opens
+   that perfume's page, and the owner chooses its size and puts a picture or a video on it. The frame is the fixed thing (340 wide, 4:3, until the owner picks another size in the editor,
+   whose width and height are written inline and win), and the picture or video is stretched to fill it whole, like every card (21 Nov: object-fit fill, background-size 100% 100%).
+   With a picture or a video on it the card is only that picture: its words stay in the page for a screen reader and show in the editor (like the category cards). */
+.elan-block.elan-smart.elan-smartcard {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  box-sizing: border-box; width: 100%; max-width: 340px; aspect-ratio: 4 / 3; margin: 18px auto; padding: 0 14px 14px;
+  border: 0; border-radius: 20px; overflow: hidden; isolation: isolate; text-align: center; cursor: pointer;
+  background: #fff center / 100% 100% no-repeat; box-shadow: 0 0 0 1px #e6d9b8, 0 4px 14px rgba(60, 40, 10, .1);   /* the hairline is a ring outside the frame, so a picture or a video fills the frame itself, edge to edge */
+}
+.elan-smartcard > .elan-bgvideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill !important; z-index: -1; pointer-events: none; }
+.elan-smartcard > h4 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 700; color: #2a2013; }
+.elan-smartcard > small { margin-top: 2px; font-size: 12px; color: #85775c; }
+.elan-smartcard > .st { margin-top: 6px; font-size: 11px; color: #8a5e0c; }
+html:not(.elan-editing) .elan-smartcard[data-elan-media] > h4,
+html:not(.elan-editing) .elan-smartcard[data-elan-media] > small,
+html:not(.elan-editing) .elan-smartcard[data-elan-media] > .st {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+html.elan-editing .elan-smartcard[data-elan-media]:after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 40%, rgba(20, 12, 4, .6)); pointer-events: none; }
+html.elan-editing .elan-smartcard[data-elan-media] > h4,
+html.elan-editing .elan-smartcard[data-elan-media] > small,
+html.elan-editing .elan-smartcard[data-elan-media] > .st { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+/* nothing to open (a section with no perfume, a perfume that is not on sale): a visitor does not see a dead end, the editor shows the card faded */
+.elan-block.elan-smart.elan-smartcard.elan-unavail { display: none; }
+.elan-block.elan-smart.elan-smartcard.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }

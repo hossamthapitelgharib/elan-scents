@@ -1,0 +1,204 @@
+'use strict';
+/* Owner, 2026-11-28: «إنشاء سيكشن» and «إنشاء كارت عطر» in the editor used to drop the perfumes straight onto the page. They make a CARD now:
+   - the card of a section holds its perfumes: pressing it opens the page of that section (الرئيسية › the section's name) with its perfumes;
+   - the card of a perfume is ONE perfume: pressing it is pressing the perfume's card, it opens that perfume's page;
+   - the owner chooses the card's size and puts a picture or a video on it (a banner's own fields, `image` / `video` on the block); the picture or video fills the frame whole (the 21 Nov decision),
+     and with one on it the card is only that picture (its words stay for a screen reader and show in the editor).
+   Built here as a design of our own, so nothing depends on what the owner saved or on the sizes he picked. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const H = require('./harness.js');
+
+const pw = H.loadPlaywright();
+let browser, server;
+test.before(async () => { server = await H.startServer(); browser = await pw.chromium.launch({ args: ['--no-sandbox'] }); });
+test.after(async () => { if (browser) await browser.close(); if (server) await server.stop(); });
+
+const id = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const S1 = id(1);
+const ITEMS = [{ k: 'A', name: 'عطر ألف', gender: 'men' }, { k: 'B', name: 'عطر باء', gender: 'men' }, { k: 'C', name: 'عطر جيم', gender: 'women' }];
+const P = {}, SZ = {}, SP = {};
+ITEMS.forEach((it, i) => { P[it.k] = id(10 + i * 10); SZ[it.k] = id(11 + i * 10); SP[it.k] = id(12 + i * 10); });
+const offer = (it) => ({ product_size_id: SZ[it.k], product_id: P[it.k], store_product_id: SP[it.k], store_id: S1, store_name: 'متجر ألف', price: 100, currency: 'EGP', stock_quantity: 5, price_includes_tax: true, price_includes_shipping: false });
+/* the sections the cards point to (what editor_sections / editor_section_items answer) */
+const SECTIONS = [
+  { id: id(901), element_id: 'x-sec01', name: 'عروض الأسبوع', selection_mode: 'manual', filters: {}, items: [SZ.A, SZ.B] },
+  { id: id(902), element_id: 'x-per01', name: 'عطر ألف', selection_mode: 'manual', filters: {}, items: [SZ.A] },
+  { id: id(903), element_id: 'x-per02', name: 'عطر غير موجود', selection_mode: 'manual', filters: {}, items: [id(999)] },
+  { id: id(904), element_id: 'x-str01', name: 'سيكشن قديم', selection_mode: 'manual', filters: {}, items: [SZ.C] }
+];
+const TABLES = {
+  public_brands: [{ name: 'ماركة', slug: 'brand' }],
+  public_stores: [{ id: S1, name: 'متجر ألف', short_description: '' }],
+  public_products: ITEMS.map((it) => ({ id: P[it.k], name: it.name, brand_name: 'ماركة', sales_count: 0, views_count: 0, search_count: 0, average_rating: null, reviews_count: 0, short_description: '', official_description: '', composition: '', gender: it.gender })),
+  product_sizes: ITEMS.map((it) => ({ id: SZ[it.k], size_label: '100 مل', size_ml: 100, product_id: P[it.k] })),
+  catalog_platform_offers: ITEMS.map(offer),
+  catalog_eligible_offers: ITEMS.map((it) => Object.assign(offer(it), { is_new_arrival: false, is_coming_soon: false }))
+};
+const withCatalog = async (context) => {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+  await context.route('**/rest/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== 'sbgdtuqfrnfeggkwqtrw.supabase.co') return route.fallback();
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const table = url.pathname.replace('/rest/v1/', '');
+    let rows = TABLES[table] || [];
+    if (table === 'editor_sections') { const ref = (url.searchParams.get('element_id') || '').replace(/^eq\./, ''); rows = SECTIONS.filter((s) => s.element_id === ref).map(({ id: i, name, selection_mode, filters }) => ({ id: i, name, selection_mode, filters })); }
+    if (table === 'editor_section_items') { const sid = (url.searchParams.get('section_id') || '').replace(/^eq\./, ''); const s = SECTIONS.filter((x) => x.id === sid)[0]; rows = s ? s.items.map((p) => ({ product_size_id: p })) : []; }
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(rows) });
+  });
+};
+
+const PIC = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png';
+const MOV = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/bbbbbbbbbbbbbbbbbbbb.mp4';
+const blocks = (extra) => Object.assign({
+  version: 1,
+  blocks: [
+    { id: 'x-card1', type: 'smart', ref: 'x-sec01', kind: 'section', style: { align: 'center', size: 'md' } },
+    { id: 'x-card2', type: 'smart', ref: 'x-per01', kind: 'perfume', style: { align: 'center', size: 'md' } },
+    { id: 'x-card3', type: 'smart', ref: 'x-per02', kind: 'perfume', style: { align: 'center', size: 'md' } },
+    { id: 'x-strip', type: 'smart', ref: 'x-str01', style: { align: 'center', size: 'md' } }
+  ],
+  order: ['x-card1', 'x-card2', 'x-card3', 'x-strip'],
+  edits: { all: {} }
+}, extra || {});
+
+async function openHome(size, design) {
+  const { context } = await H.openContext(browser, server, size);
+  await withCatalog(context);
+  const page = await context.newPage();
+  const errors = []; H.watchErrors(page, errors);
+  await page.goto(H.SITE + '/', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.ElanDesignLayer && ElanDesignLayer.current() !== null && typeof PERFUMES !== 'undefined' && PERFUMES.length === 3 && DATA_READY, null, { timeout: 15000 });
+  await page.evaluate((d) => ElanDesignLayer.set(d), design || blocks());
+  await page.waitForFunction(() => document.querySelector('.elan-smartcard h4') && document.querySelector('.elan-smartcard h4').textContent !== '', null, { timeout: 8000 });
+  await H.quiet(page);
+  return { context, page, errors };
+}
+const trail = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#view .bc a, #view .bc b')).map((e) => e.textContent.trim()));
+const frame = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
+
+for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
+  test('at ' + size.width + 'px «إنشاء سيكشن» is a card (340 wide, 4:3 until the owner picks a size) that opens the page of its perfumes', async () => {
+    const { context, page, errors } = await openHome(size);
+    try {
+      const card = await page.evaluate(() => { const c = document.querySelector('.elan-smartcard[data-elan-kind="section"]'); return { text: c.querySelector('h4').textContent, go: c.dataset.go, grid: !!c.querySelector('.section-perfume-grid'), sub: (c.querySelector('small') || {}).textContent || '' }; });
+      assert.equal(card.text, 'عروض الأسبوع'); assert.equal(card.go, 'sx|x-sec01'); assert.equal(card.grid, false, 'the perfumes are not dropped on the page');
+      assert.equal(card.sub, '2', 'it says how many perfumes it holds');
+      const f = await frame(page, '.elan-smartcard[data-elan-kind="section"]');
+      assert.ok(f.w <= 340 && f.w > 200 && Math.abs(f.w / f.h - 4 / 3) < 0.03, 'a 4:3 card: ' + JSON.stringify(f));
+      await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.elan-smartcard[data-elan-kind="section"]').scrollIntoView({ block: 'center' }); });
+      await page.click('.elan-smartcard[data-elan-kind="section"]');
+      await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
+      assert.deepEqual(await trail(page), ['الرئيسية', 'عروض الأسبوع'], 'the trail names the section');
+      await page.waitForFunction(() => document.querySelectorAll('#view .section-perfume-grid .card').length === 2, null, { timeout: 4000 });
+      const names = await page.evaluate(() => Array.from(document.querySelectorAll('#view .section-perfume-grid .card h4')).map((h) => h.textContent.trim()));
+      assert.ok(names.some((n) => /عطر ألف/.test(n)) && names.some((n) => /عطر باء/.test(n)) && names.length === 2, 'its perfumes, and only them: ' + names.join('|'));
+      await page.click('#view .bc a[data-bc="0"]');
+      await page.waitForFunction(() => !document.body.classList.contains('inner'), null, { timeout: 4000 });
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+
+  test('at ' + size.width + 'px «إنشاء كارت عطر» is one perfume as a card; pressing it opens that perfume\'s page, as pressing a perfume card does', async () => {
+    const { context, page, errors } = await openHome(size);
+    try {
+      const go = await page.evaluate(() => document.querySelector('.elan-smartcard[data-elan-kind="perfume"]').dataset.go);
+      assert.equal(go, 'prod|' + SZ.A);
+      await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.elan-smartcard[data-elan-kind="perfume"]').scrollIntoView({ block: 'center' }); });
+      await page.click('.elan-smartcard[data-elan-kind="perfume"]');
+      await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
+      const t = await trail(page);
+      assert.equal(t[0], 'الرئيسية'); assert.equal(t[t.length - 1], 'عطر ألف', 'the page of that perfume: ' + t.join(' › '));
+      assert.equal(await page.evaluate(() => document.querySelectorAll('#view .section-perfume-grid').length), 0, 'a page of one perfume, not a list');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+
+  test('at ' + size.width + 'px a perfume card whose perfume is not on sale is not a dead end for a visitor (hidden), and shows faded in the editor so the owner can fix it; a strip made the old way is unchanged', async () => {
+    const { context, page, errors } = await openHome(size);
+    try {
+      const shown = await page.evaluate(() => ['x-card1', 'x-card2', 'x-card3'].map((i) => { const c = document.querySelector('[data-elan-id="' + i + '"]'); return !!c && getComputedStyle(c).display !== 'none'; }));
+      assert.deepEqual(shown, [true, true, false], 'the card with nothing to open is not shown to a visitor');
+      const strip = await page.evaluate(() => { const s = document.querySelector('[data-elan-id="x-strip"]'); return { card: s.classList.contains('elan-smartcard'), cards: s.querySelectorAll('.section-perfume-grid .card').length, title: (s.querySelector('h3') || {}).textContent }; });
+      assert.deepEqual(strip, { card: false, cards: 1, title: 'سيكشن قديم' }, 'a smart block without a kind (a store, an occasion, a note) is still the strip of perfumes');
+      await page.evaluate(() => { window.ELAN_EDITOR_PREVIEW = true; ElanDesignLayer.set(ElanDesignLayer.current()); });
+      await page.waitForFunction(() => document.querySelector('[data-elan-id="x-card3"].elan-unavail-edit'), null, { timeout: 8000 });
+      const report = await page.evaluate(() => ElanDesignLayer.smartReport().map((r) => [r.id, r.count]));
+      assert.deepEqual(report.filter((r) => r[0] !== 'x-strip'), [['x-card1', 2], ['x-card2', 1], ['x-card3', 0]], 'the editor\'s publish check counts what each card opens');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+
+  test('at ' + size.width + 'px the owner\'s size is the frame and a picture or a video fills it whole; with one on it the card is only that picture for a visitor, and its words show in the editor', async () => {
+    const d = blocks({ edits: { all: { 'x-card1': { w: 200, h: 300 }, 'x-card2': { w: 280, h: 140 } } } });
+    d.blocks[0].image = PIC; d.blocks[1].video = MOV;
+    const { context, page, errors } = await openHome(size, d);
+    try {
+      const a = await page.evaluate(() => { const c = document.querySelector('[data-elan-id="x-card1"]'), r = c.getBoundingClientRect(), cs = getComputedStyle(c), h4 = c.querySelector('h4').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), bg: c.style.backgroundImage, size: cs.backgroundSize, media: c.dataset.elanMedia, hw: Math.round(h4.width), hh: Math.round(h4.height), text: c.querySelector('h4').textContent }; });
+      assert.deepEqual([a.w, a.h], [200, 300], 'the size the owner chose');
+      assert.ok(a.bg.includes('aaaaaaaaaaaaaaaaaaaa.png') && a.media === 'image', 'the picture is on the card');
+      assert.equal(a.size, '100% 100%', 'and fills the whole frame');
+      assert.ok(a.hw <= 1 && a.hh <= 1 && a.text === 'عروض الأسبوع', 'the card is only the picture for a visitor; the name stays in the page: ' + JSON.stringify(a));
+      const v = await page.evaluate(() => { const c = document.querySelector('[data-elan-id="x-card2"]'), r = c.getBoundingClientRect(), vid = c.querySelector('video.elan-bgvideo'), vr = vid && vid.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), has: !!vid, vw: vr && Math.round(vr.width), vh: vr && Math.round(vr.height), fit: vid && getComputedStyle(vid).objectFit, media: c.dataset.elanMedia }; });
+      assert.deepEqual([v.w, v.h], [280, 140]); assert.equal(v.has, true); assert.equal(v.media, 'video');
+      assert.deepEqual([v.vw, v.vh], [280, 140], 'the video is the size of the frame'); assert.equal(v.fit, 'fill');
+      await page.evaluate(() => document.documentElement.classList.add('elan-editing'));
+      const shown = await page.evaluate(() => { const r = document.querySelector('[data-elan-id="x-card1"] h4').getBoundingClientRect(); return r.width > 10 && r.height > 10; });
+      assert.equal(shown, true, 'the editor shows the words on the picture');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
+/* In the editor: the owner puts a picture on the card of a section or of a perfume and takes it off again; the picture is saved with the block (a banner's own field), so it survives a save, and the
+   kind of card survives it too. */
+async function openEditor(size) {
+  const { context } = await H.openContext(browser, server, size);
+  await withCatalog(context);
+  await H.loginAsOwner(context, server);
+  const errors = []; const page = await context.newPage(); H.watchErrors(page, errors);
+  await page.goto(H.SITE + '/editor', { waitUntil: 'load' });
+  let fr = null;
+  for (let i = 0; i < 80 && !fr; i++) {
+    fr = page.frames().find((f) => f.url().includes('elan_editor=1')) || null;
+    if (fr && !(await fr.evaluate(() => !!(window.ElanEditMode && document.getElementById('hero') && typeof PERFUMES !== 'undefined' && PERFUMES.length === 3 && DATA_READY)).catch(() => false))) fr = null;
+    if (!fr) await page.waitForTimeout(250);
+  }
+  assert.ok(fr, 'the platform loaded inside the editor');
+  await H.quiet(page, fr);
+  return { context, page, frame: fr, errors };
+}
+test('in the editor a picture goes on the card of a perfume by one click and comes off again, and the saved block keeps its kind and its picture', async () => {
+  const { context, page, frame: fr, errors } = await openEditor({ width: 1366, height: 860 });
+  try {
+    const made = await fr.evaluate(async () => (await window.ElanEditMode.execute('element.create', { kind: 'smart', ref: 'x-per01', semanticKind: 'perfume' })).elementId);
+    await fr.waitForFunction((i) => { const c = document.querySelector('[data-elan-id="' + i + '"] h4'); return c && c.textContent === 'عطر ألف'; }, made, { timeout: 10000 });
+    const block = () => fr.evaluate((i) => { const b = window.ElanEditMode._debug().blocks.filter((x) => x.id === i)[0]; return { kind: b.kind, image: b.image || null, video: b.video || null }; }, made);
+    assert.deepEqual(await block(), { kind: 'perfume', image: null, video: null });
+    const clickCard = async () => {
+      const at = await fr.evaluate((i) => { document.documentElement.style.scrollBehavior = 'auto'; const c = document.querySelector('[data-elan-id="' + i + '"]'); c.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = c.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: innerWidth }; }, made);
+      await page.waitForTimeout(250);
+      const box = await page.locator('iframe').first().boundingBox(), k = box.width / at.width;
+      await page.mouse.click(box.x + at.x * k, box.y + at.y * k);
+      await page.waitForTimeout(500);
+    };
+    await fr.evaluate((src) => { window.ElanEditMode.execute('media.place', { src }); }, PIC);
+    await page.waitForTimeout(300);
+    await clickCard();
+    assert.equal((await block()).image, PIC, 'the picture is the card\'s own');
+    assert.equal(await fr.evaluate((i) => document.querySelector('[data-elan-id="' + i + '"]').dataset.elanMedia, made), 'image', 'and it is on the card');
+    /* saved: the design the editor writes keeps the kind and the picture (what a visitor gets after publishing) */
+    const saved = await fr.evaluate((i) => { const d = window.ElanDesign.normalize(JSON.parse(JSON.stringify(window.ElanEditMode._debug())), { strict: true }); const b = (d.design || d).blocks.filter((x) => x.id === i)[0]; return b && { kind: b.kind, image: b.image }; }, made);
+    assert.deepEqual(saved, { kind: 'perfume', image: PIC });
+    /* a card with a picture is not given another before it is taken off */
+    const refused = await fr.evaluate(async () => { try { await window.ElanEditMode.execute('media.place', { src: 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/cccccccccccccccccccc.png' }); return 'placing'; } catch (e) { return e.message; } });
+    assert.ok(refused === 'placing' || /فيه صورة|فيه فيديو/.test(refused), 'placing starts or says the card already has one: ' + refused);
+    await fr.evaluate(() => { window.ElanEditMode.execute('placement.cancel', {}); });
+    const removed = await fr.evaluate(async (i) => { const t = window.ElanEditTools.list().filter((x) => x.id === 'media_delete')[0]; return t.run({ id: i }); }, made);
+    assert.deepEqual(removed, { mediaRemoved: true });
+    assert.deepEqual(await block(), { kind: 'perfume', image: null, video: null }, 'the picture is gone and the card is still a card');
+    assert.equal(await fr.evaluate((i) => document.querySelector('[data-elan-id="' + i + '"]').hasAttribute('data-elan-media'), made), false);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});

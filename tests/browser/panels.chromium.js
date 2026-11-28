@@ -150,12 +150,49 @@ test('text format panel (font, colour, size): the same as the original', async (
   } finally { await context.close(); }
 });
 
-test('perfume card panel: the same as the original', async () => {
-  const { context, page, frame } = await openEditor();
+/* «إنشاء كارت عطر» (owner, 2026-11-28): the owner picks ONE perfume by name from the filtered list and it becomes a card; the panel is no longer the original's (no «how to choose» menu, no several perfumes). */
+test('perfume card panel: one perfume picked by name becomes one card (the block is a card of kind perfume, with that perfume alone, and no saved filters)', async () => {
+  const { context, page, frame, errors } = await openEditor(null, { media: [], archive: [], savedElements: [], createOk: true });
+  try {
+    const sent = [];
+    page.on('request', (r) => { if (r.url().includes('/api/editor-data')) { try { sent.push(JSON.parse(r.postData() || '{}')); } catch (_) { /* not json */ } } });
+    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await page.waitForTimeout(600);
+    const dlg = page.locator('dialog.sectionPanelClean[open]');
+    assert.equal(await dlg.locator('fieldset select').first().isVisible(), false, 'no menu of how to choose: a perfume card is one perfume picked by hand');
+    assert.equal(await dlg.locator('.sectionGrid').first().isVisible(), false, 'and no name or purpose box: the perfume gives the name');
+    const rows = dlg.locator('[data-per-perfume]');
+    assert.ok(await rows.count() >= 2, 'the filtered list shows the perfumes');
+    await rows.nth(0).locator('button').click();
+    assert.equal(await rows.nth(0).locator('button').textContent(), '✓ تم الاختيار');
+    await rows.nth(1).locator('button').click();
+    assert.equal(await dlg.locator('.chosenPerfume').count(), 1, 'choosing a second perfume replaces the first: one perfume only');
+    assert.match(await dlg.locator('.chosenPerfume').first().textContent(), /عطر ثان/);
+    assert.equal(await dlg.locator('button.primary', { hasText: 'حفظ كارت العطر' }).count(), 1, 'the button says what it makes');
+    const before = await frame.evaluate(() => window.ElanEditMode.state().design.blocks.length);
+    await dlg.locator('button.primary', { hasText: 'حفظ كارت العطر' }).click();
+    await page.waitForTimeout(1200);
+    const made = sent.filter((x) => x.action === 'section.create')[0];
+    assert.ok(made, 'the perfume was sent to be created');
+    assert.equal(made.section.selection_mode, 'manual');
+    assert.deepEqual(made.section.product_size_ids, ['ps2'], 'that perfume alone');
+    assert.equal(made.section.name, 'عطر ثان', 'the card carries the perfume\'s name');
+    assert.deepEqual(made.section.filters, {}, 'the filters only helped to find the name');
+    const block = await frame.evaluate(() => { const st = window.ElanEditMode.state(), b = st.design.blocks[st.design.blocks.length - 1]; return { n: st.design.blocks.length, type: b.type, kind: b.kind }; });
+    assert.equal(block.n, before + 1); assert.equal(block.type, 'smart'); assert.equal(block.kind, 'perfume', 'a card of a perfume, not the perfumes dropped on the page');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('perfume card panel: saving with no perfume chosen asks for one', async () => {
+  const { context, page, frame, errors } = await openEditor(null, { media: [], archive: [], savedElements: [], createOk: true });
   try {
     await chooseTool(page, frame, /إنشاء كارت عطر/);
     await page.waitForTimeout(500);
-    same(await shape(page, 'dialog.sectionPanelClean[open]'), 'perfume-manual');
+    const dlg = page.locator('dialog.sectionPanelClean[open]');
+    await dlg.locator('button.primary', { hasText: 'حفظ كارت العطر' }).click();
+    assert.match(await dlg.locator('[data-error]').textContent(), /اختر اسم عطر واحدًا/);
+    assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
 
@@ -568,7 +605,7 @@ test('with automatic left as it is, the section is created as before: no fixed s
   } finally { await context.close(); }
 });
 
-test('the store and perfume card panels have their own dimensions field: «أبعاد كارت المتجر», «أبعاد كروت العطور»; the brand card panel has none, a brand card is made in the strip with the frame of the strip', async () => {
+test('the store and perfume card panels have their own dimensions field: «أبعاد كارت المتجر», «أبعاد كارت العطر»; the brand card panel has none, a brand card is made in the strip with the frame of the strip', async () => {
   const { context, page, frame, errors } = await openEditor();
   try {
     /* a brand card is the picture alone, in the strip's own frame (2026-11-19): no shape to choose when it is created */
@@ -576,7 +613,7 @@ test('the store and perfume card panels have their own dimensions field: «أب�
     await page.waitForSelector('dialog[open]');
     assert.equal(await page.locator('dialog[open] .ratioField').count(), 0, 'the brand panel has no dimensions field');
     await closeDialogs(page);
-    for (const [tool, selector, head] of [[/إنشاء كارت متجر/, 'dialog[open]', 'أبعاد كارت المتجر'], [/إنشاء كارت عطر/, 'dialog.sectionPanelClean[open]', 'أبعاد كروت العطور']]) {
+    for (const [tool, selector, head] of [[/إنشاء كارت متجر/, 'dialog[open]', 'أبعاد كارت المتجر'], [/إنشاء كارت عطر/, 'dialog.sectionPanelClean[open]', 'أبعاد كارت العطر']]) {
       await chooseTool(page, frame, tool);
       const field = page.locator(selector + ' .ratioField');
       assert.equal((await field.locator('.ratioHead').textContent()).trim(), head);

@@ -192,7 +192,7 @@ function sec(id){return T().S.filter(function(s){return s[0]==id})[0]}
 function lab(c){var l=LB[lang];return c.k=='home'?l.home:c.k=='sec'?(c.id=='all'?l.all2:MENU_WORD[c.id]?T().menu[MENU_WORD[c.id]]:sec(c.id)[1]):c.k=='bundle'?bundleName(c.id):c.k=='col'?(c.id=='offers'?(c.i=='bundles'?ou().bundles:ou().offersW):(CATALOG_TAXONOMY_LABELS[c.id]||{})[String(c.i)]||((CATALOG_KEYED_LABELS[lang]||{})[c.id]||{})[String(c.i)]||String(c.i)):c.k=='prod'?((byId(c.sid)||{}).pn||''):c.n}
 function go(g){var a=g.split('|'),H={k:'home'},p=a[0];
 if(p=='prod'){var viewed=byId(a[1]),offer=viewed&&platformEligibleOffer(viewed);if(viewed)trackGuestProduct('view',viewed.pid||viewed.id,viewed.id,offer&&offer.storeProductId,1)}
-P=p=='prod'?[H,{k:'sec',id:'all'},{k:'prod',sid:a[1]}]:p=='bundle'?[H,{k:'sec',id:'offers'},{k:'col',id:'offers',i:'bundles'},{k:'bundle',id:a[1]}]:p=='sec'?[H,{k:'sec',id:a[1]}]:p=='brand'?[H,{k:'sec',id:'brands'},{k:'brand',n:esc(a[1])}]:p=='store'?[H,{k:'sec',id:'stores'},{k:'store',n:esc(a[1])}]:[H,{k:'sec',id:a[1]},{k:'col',id:a[1],i:colKey(a[1],a[2])}];
+P=p=='prod'?[H,{k:'sec',id:'all'},{k:'prod',sid:a[1]}]:p=='bundle'?[H,{k:'sec',id:'offers'},{k:'col',id:'offers',i:'bundles'},{k:'bundle',id:a[1]}]:p=='sec'?[H,{k:'sec',id:a[1]}]:p=='sx'?[H,{k:'sx',ref:a[1],n:''}]:p=='brand'?[H,{k:'sec',id:'brands'},{k:'brand',n:esc(a[1])}]:p=='store'?[H,{k:'sec',id:'stores'},{k:'store',n:esc(a[1])}]:[H,{k:'sec',id:a[1]},{k:'col',id:a[1],i:colKey(a[1],a[2])}];
 openP()}
 /* The cards of the home page's Categories block link by position (col|cats|0: the saved edits of the owner are keyed to that text, it cannot change), the strips of occasions and notes by key
    (col|occ|daytime). The page, its title in the trail and its list all go by key, so a position is turned into its key here: «رجالي», not «0» and an empty list. */
@@ -216,6 +216,8 @@ function view(){var t=T(),l=LB[lang],x=P[P.length-1],V=document.getElementById('
 var h='<nav class="bc">'+P.map(function(c,i){return i==P.length-1?'<b>'+lab(c)+'</b>':'<a data-bc="'+i+'">'+lab(c)+'</a>'}).join('<i>›</i>')+'</nav>';
 if(x.k=='prod'){V.innerHTML=h+prodView(x,l,t);return}
 if(x.k=='bundle'){V.innerHTML=h+bundlePage(x);return}
+/* The page of a section's card (made in the editor with «إنشاء سيكشن»): الرئيسية › the section's name, and the perfumes it holds as the cards of any other page of perfumes. The name and the perfumes come from the same place as the card. */
+if(x.k=='sx'){h+='<div class="grid section-perfume-grid"></div>';V.innerHTML=h;if(window.ElanDesignLayer&&ElanDesignLayer.sectionPage)ElanDesignLayer.sectionPage(x.ref,function(r){if(P[P.length-1]!==x)return;var g=V.querySelector('.section-perfume-grid'),b=V.querySelector('nav.bc b');if(!g)return;if(r){x.n=esc(r.name);if(b)b.innerHTML=x.n}g.innerHTML=r&&r.list.length?r.list.map(function(y){return pc(y)}).join(''):'<div class="empty">'+l.none+'</div>'});return}
 /* «باقات وعروض»: the page of the section is the page of its two cards (copies of the home page's cards as they are drawn now, like the Categories page); each opens the page of its own. */
 if(x.k=='sec'&&x.id=='offers'){var oc=document.querySelectorAll('#main #offers .card');h+='<div class="offers-grid">'+(oc.length?'':offerPairCards())+'</div>';V.innerHTML=h;if(oc.length){var og=V.querySelector('.offers-grid');Array.prototype.forEach.call(oc,function(c){og.appendChild(homeCardCopy(c))})}return}
 /* an inner page carries no title of its own (no heading, so no gold line under it): the breadcrumb above names the page, and each section is called
