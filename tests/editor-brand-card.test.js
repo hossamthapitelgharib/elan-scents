@@ -54,6 +54,8 @@ test('the create-brand panel creates the catalog record and shows its card in th
 test('the saved home design no longer carries the blocks the brand panel used to leave under the brand strip', () => {
   const design = JSON.parse(read('design/home.json'));
   const order = design.order, after = order.slice(order.indexOf('brands') + 1);
-  const smart = design.blocks.filter((x) => x.type === 'smart').map((x) => x.id);
+  // what the old brand panel left was a plain strip block (no `kind`); the section and perfume cards the owner makes in the editor since 28 Nov 2026 carry a `kind`
+  // ('section' | 'perfume'), are his own choice and sit wherever he drops them, so they are not what this test is about
+  const smart = design.blocks.filter((x) => x.type === 'smart' && !x.kind).map((x) => x.id);
   assert.deepEqual(after.filter((id) => smart.includes(id)), [], 'nothing of the brand panel sits between the brand strip and the next section');
 });
