@@ -24,9 +24,14 @@ function sanitizeSessions(rows) {
   return rows.map(session => {
     const safeSession = pick(session, ['id', 'created_at']);
     safeSession.store_order_requests = (Array.isArray(session.store_order_requests) ? session.store_order_requests : []).map(request => {
-      const safeRequest = pick(request, ['id', 'tracking_number', 'status', 'created_at', 'subtotal', 'shipping_amount', 'total_amount', 'currency', 'merchant_order_number', 'merchant_invoice_number', 'approved_at', 'payable_amount', 'payment_status', 'payment_method', 'payment_provider', 'paid_at', 'payment_failed_at', 'sale_proven_at', 'cancel_reason']);
-      // The provider's own words for refusing the last attempt (up to 500 characters; the page shows them as text, escaped). Only while the order stands failed.
-      if (request.payment_status === 'failed' && request.payment_failure_reason) safeRequest.payment_failure_reason = String(request.payment_failure_reason).slice(0, 500);
+      const safeRequest = pick(request, ['id', 'tracking_number', 'status', 'created_at', 'subtotal', 'shipping_amount', 'total_amount', 'currency', 'merchant_order_number', 'merchant_invoice_number', 'approved_at', 'payable_amount', 'payment_status', 'payment_method', 'payment_provider', 'paid_at', 'sale_proven_at', 'cancel_reason']);
+      // The provider's own words for refusing the last attempt, and when (up to 500 characters; the page shows them as text, escaped). A refusal does not change
+      // payment_status: the database keeps the reason and the time on the open order and clears both at the first confirmed payment, so they go out only while
+      // the order is neither paid nor cash on delivery.
+      if (!['paid', 'cod_selected'].includes(request.payment_status) && request.payment_failure_reason) {
+        safeRequest.payment_failure_reason = String(request.payment_failure_reason).slice(0, 500);
+        if (request.payment_failed_at) safeRequest.payment_failed_at = request.payment_failed_at;
+      }
       // The merchant's reason is the customer's to read only when the store turned the order down.
       if (request.status === 'store_rejected' && request.failure_reason) safeRequest.rejection_reason = String(request.failure_reason).slice(0, 500);
       // The merchant's payment window, as far as the page needs: its state only (Élan keeps no end time for it: its duration is the merchant's). Its address is NEVER sent here (the customer gets it

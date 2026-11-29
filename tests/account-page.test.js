@@ -298,7 +298,8 @@ test('«طلباتي» shows how a payment ended in the customer\'s words: the m
   const cod = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'cod_selected', payable_amount: 10`)})`);
   assert.match(cod, /الدفع عند الاستلام/);
   const refusal = '<img src=x onerror="window.__xss=1"> رصيد غير كافٍ';
-  const failed = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'failed', payable_amount: 10, payment_failure_reason: ${JSON.stringify(refusal)}, payment_failed_at: '2026-11-29T10:05:00Z', payment_window: { state: 'opened' }`)})`);
+  // A refusal leaves payment_status as it was (the database keeps the provider's words and the time on the open order until a payment is confirmed).
+  const failed = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'awaiting_payment', payable_amount: 10, payment_failure_reason: ${JSON.stringify(refusal)}, payment_failed_at: '2026-11-29T10:05:00Z', payment_window: { state: 'opened' }`)})`);
   assert.match(failed, /رفض مزود الدفع العملية/);
   assert.match(failed, /رصيد غير كافٍ/, 'the provider\'s words are shown');
   assert.doesNotMatch(failed, /<img/, 'and only as text');
@@ -306,6 +307,11 @@ test('«طلباتي» shows how a payment ended in the customer\'s words: the m
   assert.match(failed, /المحاولة مرة أخرى/, 'while the store\'s window is still open the customer is told he may try again');
   assert.match(failed, /data-pay-watch/, 'the order keeps being read while the window is open, so a second attempt that pays shows by itself');
   assert.doesNotMatch(failed, /data-pay-window|order-pay|<button/, 'with no button here');
-  const closed = p.run(`paymentLine(${ORDER(`, status: 'cancelled', payment_status: 'failed', payable_amount: 10, payment_failure_reason: 'declined'`)})`);
-  assert.doesNotMatch(closed, /المحاولة مرة أخرى|data-pay-watch/, 'no invitation to try again, and no reading, once the order is closed');
+  const windowGone = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'awaiting_payment', payable_amount: 10, payment_failure_reason: 'declined', payment_window: { state: 'closed' }`)})`);
+  assert.match(windowGone, /رفض مزود الدفع العملية/);
+  assert.doesNotMatch(windowGone, /المحاولة مرة أخرى|data-pay-watch/, 'no invitation to try again, and no reading, once the window is not open');
+  const claimed = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'awaiting_payment', payable_amount: 10, payment_failure_reason: 'declined', payment_window: { state: 'success_claimed' }`)})`);
+  assert.match(claimed, /نؤكد طريقة الدفع/, 'a newer return from the window outranks an older refusal');
+  const closedOrder = p.run(`paymentLine(${ORDER(`, status: 'cancelled', payment_status: 'awaiting_payment', payable_amount: 10, payment_failure_reason: 'declined'`)})`);
+  assert.equal(closedOrder, '', 'a cancelled order shows its own cancellation line, not a payment refusal');
 });

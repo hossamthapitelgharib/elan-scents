@@ -109,16 +109,17 @@ function paymentLine(request) {
   if (status === 'cod_selected') {
     return `<div class="pay-box pay-done" role="status"><b>الدفع عند الاستلام</b><span>تدفع ${moneyA(amount, request.currency)} للمندوب عند التسليم.</span></div>`;
   }
-  if (status === 'failed') {
-    // The provider refused the last attempt and said why. Nothing here calls it a payment: the order is paid only when the provider's confirmation arrives.
-    const again = payWindowOpenA(request) ? ' يمكنك المحاولة مرة أخرى من نافذة الدفع التي فتحها المتجر.' : '';
-    return `<div class="pay-box pay-failed"${again ? ' data-pay-watch' : ''} role="status"><div><b>رفض مزود الدفع العملية${request.payment_failed_at ? ` (${dateTimeA(request.payment_failed_at)})` : ''}</b>${request.payment_failure_reason ? `<span>${escA(request.payment_failure_reason)}</span>` : ''}<span>لم تُسجَّل هذه المحاولة دفعًا لطلبك.${again}</span></div></div>`;
-  }
   const win = request.payment_window;
   if (stateA(request) === 'store_confirmed' && win && win.state === 'success_claimed') {
     // The customer pressed OK in the store's window. With an electronic method the provider's confirmation makes it a purchase; with no provider window
     // it was cash on delivery, which the store reports. Until one of them reaches the platform the order is not called confirmed.
     return `<div class="pay-box" data-pay-watch role="status"><div><b>نؤكد طريقة الدفع</b><span>عدت من نافذة المتجر. الدفع الإلكتروني يؤكده مزود الدفع، والدفع عند الاستلام يؤكده المتجر، ولا يُعدّ طلبك مؤكدًا قبل ذلك.</span></div></div>`;
+  }
+  if (stateA(request) === 'store_confirmed' && request.payment_failure_reason) {
+    // The provider refused the last attempt and said why. A refusal does not change the payment status (the database keeps its words and time on the open order
+    // until a payment is confirmed). Nothing here calls it a payment: the order is paid only when the provider's confirmation arrives.
+    const again = payWindowOpenA(request) ? ' يمكنك المحاولة مرة أخرى من نافذة الدفع التي فتحها المتجر.' : '';
+    return `<div class="pay-box pay-failed"${again ? ' data-pay-watch' : ''} role="status"><div><b>رفض مزود الدفع العملية${request.payment_failed_at ? ` (${dateTimeA(request.payment_failed_at)})` : ''}</b><span>${escA(request.payment_failure_reason)}</span><span>لم تُسجَّل هذه المحاولة دفعًا لطلبك.${again}</span></div></div>`;
   }
   if (!payWindowOpenA(request)) return '';
   // No button and no countdown. The window opened by itself when the store accepted; its duration, its payment methods, the shipping and the final
