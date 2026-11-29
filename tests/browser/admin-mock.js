@@ -80,7 +80,8 @@ async function installFakeServer(context, world, options = {}) {
         ok: true, providers: ['paymob', 'kashier'], noticeUrls: { paymob: '/api/provider-payment-paymob', kashier: '/api/provider-payment-kashier' },
         channels: [
           { id: id(501), storeId: id(91), storeName: EVIL, provider: 'paymob', status: 'pending_test', verifiedAt: null, lastEventAt: null, notes: 'ملاحظة <b>تجريبية</b>' },
-          { id: id(502), storeId: id(91), storeName: 'عطور النخبة', provider: 'kashier', status: 'verified', verifiedAt: ago(600), lastEventAt: ago(30), notes: '' }
+          { id: id(502), storeId: id(91), storeName: 'عطور النخبة', provider: 'kashier', status: 'verified', verifiedAt: ago(600), lastEventAt: ago(30), notes: '' },
+          { id: id(503), storeId: id(92), storeName: 'VeryLongStoreNameWithoutAnySpaceInItAtAll_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', provider: 'paymob', status: 'disabled', verifiedAt: ago(900), lastEventAt: null, notes: '' }
         ],
         log: [{ id: id(511), channelId: id(502), provider: 'kashier', eventType: 'payment', outcome: 'applied', trackingNumber: 'ELN-TEST-0001', amount: 4350, currency: 'EGP', receivedAt: ago(30) }]
       });

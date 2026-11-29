@@ -482,12 +482,14 @@ body.admin .channel-form { align-items: stretch; }
 body.admin .channel-form select, body.admin .channel-form input { flex: 1 1 180px; min-width: 0; }
 body.admin .channel-form input[name=verificationKey] { flex-basis: 260px; }
 .channel-result { margin: -6px 0 14px; padding: 10px 14px; border-inline-start: 4px solid var(--gold-deep); border-radius: var(--radius); background: var(--bone); font-size: 14.5px; line-height: 1.8; }
-.channel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
-.channel-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.channel-grid { display: grid; min-width: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.channel-card { min-width: 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
 .channel-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.channel-card > header > div { min-width: 0; overflow-wrap: anywhere; }
+.channel-card > header > .chip { flex: none; }
 .channel-card h3 { font: 700 16.5px/1.5 'IBM Plex Sans Arabic', sans-serif; }
 .channel-card header p { color: var(--muted); font-size: 13.5px; }
-.channel-hint { margin: 10px 0 12px; color: var(--muted); font-size: 14px; line-height: 1.8; text-wrap: pretty; }
+.channel-hint { overflow-wrap: anywhere; margin: 10px 0 12px; color: var(--muted); font-size: 14px; line-height: 1.8; text-wrap: pretty; }
 .channel-facts { display: grid; gap: 8px; margin: 0 0 14px; }
 .channel-facts dt { color: var(--muted); font-size: 12.5px; }
 .channel-facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }

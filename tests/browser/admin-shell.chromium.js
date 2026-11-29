@@ -97,7 +97,7 @@ test('the payment channels page shows each channel with its notice address, keep
   try {
     await open(panel, '#payments');
     await panel.page.waitForSelector('#channelList .channel-card');
-    assert.equal(await panel.page.locator('#channelList .channel-card').count(), 2);
+    assert.equal(await panel.page.locator('#channelList .channel-card').count(), 3);
     assert.equal(await panel.page.locator('#channelList [data-channel-action="verify"]').count(), 1, 'only the channel still waiting for its test offers activation');
     const text = await panel.page.textContent('#channelList');
     assert.ok(text.includes('/api/provider-payment-paymob'), 'the address to give the store is shown');
