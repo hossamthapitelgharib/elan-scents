@@ -169,8 +169,15 @@
       })
       .catch(function () { finish(null); });
   }
+  /* A card whose section is gone leaves the page. If it stood in a row, the row it leaves empty goes with it (an empty row kept its fixed gap above it: a hole of 28–54px on the page, and the
+     editor's row tools found a «row» with nobody in it), and what is left is spaced again. */
+  function dropCard(root) {
+    var row = root.parentNode;
+    root.remove();
+    if (row && row.hasAttribute && row.hasAttribute('data-elan-row')) { if (!row.children.length && row.parentNode) row.parentNode.removeChild(row); respace(); }
+  }
   function fillSmart(root, ref) {
-    loadSection(ref, function (hit) { if (hit) paintSmart(root, hit.def.name, hit.list()); else root.remove(); });
+    loadSection(ref, function (hit) { if (hit) paintSmart(root, hit.def.name, hit.list()); else dropCard(root); });
   }
 
   /* «إنشاء سيكشن» and «إنشاء كارت عطر» (owner, 2026-11-28): the block is a CARD, not the perfumes themselves dropped on the page. The card of a section opens the page of its perfumes (sx|<ref>),
@@ -196,7 +203,7 @@
     if (b.video) { var bv = videoNode(b.video); bv.className = 'elan-bgvideo'; root.appendChild(bv); root.setAttribute('data-elan-media', 'video'); }
     say('', '', '', undefined);
     loadSection(b.ref, function (hit) {
-      if (!hit) { root.remove(); return; }
+      if (!hit) { dropCard(root); return; }
       var list = hit.list(), first = perfume ? (list[0] ? list[0].p : perfumeBy(hit.ids[0])) : null, count = ready() ? list.length : undefined;
       say(hit.def.name, perfume ? (first && first.brand ? String(first.brand) : '') : (count ? String(count) : ''), perfume ? (first && list.length ? 'prod|' + first.id : '') : 'sx|' + b.ref, count);
     });
@@ -840,9 +847,14 @@
 
   /* Free-form edits for the current screen size. Idempotent: always undo the last paint first. */
   function applyEdits() {
-    unrows();
-    touched.forEach(unpaint);
-    touched = [];
+    /* While an inner page is shown the home page is hidden and is left exactly as it is (what it was painted with, its rows and the fixed gaps between its sections). buildRows does nothing
+       while the page is inner, so undoing them here (as every inner page used to) had no way of putting them back: the home page returns from the trail's «الرئيسية», the menu or the logo
+       with only the `inner` class removed, and its sections came back closer together than the owner left them (a 52px gap lost on three sections) once his design had rows of its own,
+       so the card the visitor had pressed sat somewhere else in the window. What the page's header and footer carry is painted again as before. */
+    var inner = document.body.classList.contains('inner'), mainEl = document.getElementById('main'), hold = inner && !!design, held = [], fresh = [];
+    if (!hold) unrows();
+    touched.forEach(function (el) { if (hold && mainEl && mainEl.contains(el)) held.push(el); else unpaint(el); });
+    touched = held;
     if (!design) return;
     var beside = {}, managed = {};
     if (design.edits || design.pages) {
@@ -850,6 +862,7 @@
       var key = pageKey(), pg = design.pages && design.pages[key], view = document.getElementById('view');
       var dpg = design.pages && design.pages[ED.defaultKeyOf(key)];
       elements().forEach(function (entry) {
+        if (hold && held.indexOf(entry.el) !== -1) return;   // painted at home and still is
         var ed = ED.editFor(design, dev, entry.id), inView = !!(view && view.contains(entry.el));
         /* the page's own edits win over the default page's, which win over the site-wide ones */
         if (dpg && inView && entry.did) ed = mergeEdit(ed, ED.editFor(dpg, dev, entry.did));
@@ -857,9 +870,9 @@
         if (!ed) return;
         if (!inView && !ed.hidden && !ed.archived) { if (ed.beside) beside[entry.id] = ed.beside; if (ed.beside || ed.w || ed.h) managed[entry.id] = true; }
         paint(entry, ed);
-        touched.push(entry.el);
+        touched.push(entry.el); fresh.push(entry.el);
       });
-      fitStripCards(touched);
+      fitStripCards(fresh);
     }
     try { buildRows(beside, managed); } catch (e) { /* rows are optional: the page stays as the edits left it */ }
   }
