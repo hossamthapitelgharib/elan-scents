@@ -12,6 +12,10 @@
     "cats",
     "master",
     "notes",
+    "x-9ahv4",
+    "x-nicsx",
+    "x-yzl80",
+    "x-1ni4p",
     "occ",
     "x-52jbo",
     "soon",
@@ -100,6 +104,46 @@
       "ref": "x-wwmuw",
       "kind": "perfume",
       "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/bdc4e94d42e9ffe6908f.webp"
+    },
+    {
+      "id": "x-9ahv4",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-1ibqg",
+      "kind": "section"
+    },
+    {
+      "id": "x-nicsx",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-rfwsw",
+      "kind": "section"
+    },
+    {
+      "id": "x-yzl80",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-6v9fm",
+      "kind": "section"
+    },
+    {
+      "id": "x-1ni4p",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-mv1rz",
+      "kind": "section"
     }
   ],
   "texts": {},
@@ -419,6 +463,24 @@
       "x-z200i": {
         "w": 340,
         "h": 510
+      },
+      "x-9ahv4": {
+        "w": 340,
+        "h": 340
+      },
+      "x-nicsx": {
+        "w": 340,
+        "h": 340,
+        "beside": "x-9ahv4"
+      },
+      "x-yzl80": {
+        "w": 340,
+        "h": 340
+      },
+      "x-1ni4p": {
+        "w": 340,
+        "h": 340,
+        "beside": "x-yzl80"
       }
     }
   }
