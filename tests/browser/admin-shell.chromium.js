@@ -67,7 +67,7 @@ test('an account that is not a platform admin, and a session that has ended, are
   } finally { await ended.context.close(); }
 });
 
-test('moving through all eight pages never reloads the document, and each shows its own heading and menu mark', async () => {
+test('moving through all nine pages never reloads the document, and each shows its own heading and menu mark', async () => {
   const panel = await openPanel(H.WIDTHS[2]);
   try {
     await open(panel);
@@ -88,6 +88,25 @@ test('moving through all eight pages never reloads the document, and each shows 
     await open(panel, '#nonsense');
     await panel.page.waitForSelector('#app:not([hidden])');
     assert.equal(await panel.page.locator('#page-overview').isVisible(), true, 'an unknown address opens the overview');
+    assert.deepEqual(panel.errors, []);
+  } finally { await panel.context.close(); }
+});
+
+test('the payment channels page shows each channel with its notice address, keeps made-up markup inert, and never shows a key', async () => {
+  const panel = await openPanel(H.WIDTHS[2]);
+  try {
+    await open(panel, '#payments');
+    await panel.page.waitForSelector('#channelList .channel-card');
+    assert.equal(await panel.page.locator('#channelList .channel-card').count(), 2);
+    assert.equal(await panel.page.locator('#channelList [data-channel-action="verify"]').count(), 1, 'only the channel still waiting for its test offers activation');
+    const text = await panel.page.textContent('#channelList');
+    assert.ok(text.includes('/api/provider-payment-paymob'), 'the address to give the store is shown');
+    assert.equal(await panel.page.evaluate(() => window.__xss), undefined, 'a hostile store name never ran');
+    assert.equal(await panel.page.locator('#channelList img, #channelList b').count(), 0, 'markup in a name or a note stays text');
+    assert.equal(await panel.page.getAttribute('#channelForm [name="verificationKey"]', 'type'), 'password');
+    assert.equal(await panel.page.locator('#channelLog tbody tr').count(), 1, 'the notice log lists what arrived');
+    assert.equal(await panel.page.locator('#discrepancyList tbody tr').count(), 1, 'the open case is listed');
+    assert.deepEqual(await csp(panel.page), []);
     assert.deepEqual(panel.errors, []);
   } finally { await panel.context.close(); }
 });
@@ -261,6 +280,7 @@ for (const size of H.WIDTHS) {
         await panel.page.waitForSelector(`#page-${key}:not([hidden])`);
         if (key === 'first-notices') { await panel.page.waitForSelector('.notice-row'); await panel.page.click('.notice-row >> nth=0'); await panel.page.waitForSelector('#noticeDetail .slip-head, #noticeDetail header'); }
         if (key === 'stores') { await panel.page.waitForSelector('#page-stores tbody tr, #page-stores .store-row'); }
+        if (key === 'payments') { await panel.page.waitForSelector('#channelList .channel-card'); }
         await panel.page.waitForTimeout(250);
         assert.equal(await overflow(panel.page), 0, `${key} scrolls sideways at ${size.width}px`);
       }

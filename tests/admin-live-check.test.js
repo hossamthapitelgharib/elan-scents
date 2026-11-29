@@ -15,7 +15,7 @@ const workflow = read('.github/workflows/admin-live-check.yml');
 test('the script and the shared made-up data are valid JavaScript', () => {
   assert.doesNotThrow(() => new vm.Script(script.replace(/^#!.*\n/, ''), { filename: 'admin-live-check.js' }));
   const M = require('./browser/admin-mock.js');
-  assert.deepEqual(M.PAGES, ['overview', 'first-notices', 'messages', 'customers', 'stores', 'settlements', 'rankings', 'audit']);
+  assert.deepEqual(M.PAGES, ['overview', 'first-notices', 'payments', 'messages', 'customers', 'stores', 'settlements', 'rankings', 'audit']);
   assert.ok(M.freshAlerts().length >= 3 && M.notice(1).trackingNumber && M.noticeDetail(1).items.length);
 });
 

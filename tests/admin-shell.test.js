@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const html = read('platform-dashboard.html');
 const shellSource = read('admin-shell.js');
-const ROUTES = ['overview', 'first-notices', 'messages', 'customers', 'stores', 'settlements', 'rankings', 'audit'];
+const ROUTES = ['overview', 'first-notices', 'payments', 'messages', 'customers', 'stores', 'settlements', 'rankings', 'audit'];
 
 const scriptsOf = page => [...page.matchAll(/<script src="\/([a-z0-9.-]+\.js)\?v=([0-9A-Za-z-]+)"([^>]*)><\/script>/g)].map(match => ({ file: match[1], version: match[2], attrs: match[3] }));
 const adminScripts = () => scriptsOf(html).map(script => script.file).filter(file => !['auth-session.js', 'portal.js', 'turnstile.js', 'pw-eye.js'].includes(file));
@@ -42,7 +42,7 @@ test('scripts load in an order where each one finds what it needs, and every fil
   const list = scriptsOf(html);
   const order = list.map(script => script.file);
   const at = file => order.indexOf(file);
-  for (const file of ['admin-common.js', 'platform-dashboard.js', 'customers-dashboard.js', 'stores-dashboard.js', 'admin-alerts.js', 'admin-notices.js', 'admin-messages.js', 'admin-shell.js']) assert.ok(at(file) > -1, file);
+  for (const file of ['admin-common.js', 'platform-dashboard.js', 'customers-dashboard.js', 'stores-dashboard.js', 'admin-alerts.js', 'admin-notices.js', 'admin-messages.js', 'admin-payments.js', 'admin-shell.js']) assert.ok(at(file) > -1, file);
   assert.ok(at('portal.js') < at('admin-common.js'));
   assert.ok(at('admin-common.js') < at('platform-dashboard.js'), 'the shared helpers come first');
   for (const page of ['platform-dashboard.js', 'customers-dashboard.js', 'stores-dashboard.js']) assert.ok(at(page) < at('admin-alerts.js'), `${page} registers its page before the alert centre starts`);
@@ -59,7 +59,7 @@ test('scripts load in an order where each one finds what it needs, and every fil
 test('the shared scripts and the new stylesheet are served immutable and covered by the asset fingerprint', () => {
   const vercel = read('vercel.json');
   const shared = require('../lib/asset-version').immutableFiles();
-  for (const file of ['admin.css', 'admin-common.js', 'admin-alerts.js', 'admin-notices.js', 'admin-messages.js', 'admin-shell.js']) {
+  for (const file of ['admin.css', 'admin-common.js', 'admin-alerts.js', 'admin-notices.js', 'admin-messages.js', 'admin-payments.js', 'admin-shell.js']) {
     assert.match(vercel, new RegExp(`\\|${file.replace('.', '\\.')}[|)]`), `${file} is in the immutable rule`);
     assert.ok(shared.includes(file), `${file} is in the fingerprinted set`);
   }
@@ -100,7 +100,7 @@ test('the page has no inline script or handler, and the shell owns the five ids 
   for (const id of ['login', 'loginForm', 'app', 'logout', 'refresh', 'message', 'boot', 'adminNav', 'adminMain', 'pageTitle', 'menuToggle', 'navBackdrop', 'soundToggle', 'bellLink', 'alertStrip', 'alertStripList']) {
     assert.equal((html.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
   }
-  for (const file of ['platform-dashboard.js', 'customers-dashboard.js', 'stores-dashboard.js', 'admin-notices.js', 'admin-messages.js']) {
+  for (const file of ['platform-dashboard.js', 'customers-dashboard.js', 'stores-dashboard.js', 'admin-notices.js', 'admin-messages.js', 'admin-payments.js']) {
     const source = read(file);
     assert.doesNotMatch(source, /\$\('#loginForm'\)\.addEventListener|\$\('#refresh'\)\.addEventListener|querySelector\('#loginForm'\)\.addEventListener/, `${file} leaves sign-in and «تحديث» to the shell`);
     assert.doesNotMatch(source, /\son(click|submit|change)=/, file);

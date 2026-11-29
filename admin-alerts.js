@@ -29,6 +29,11 @@ const AdminAlerts = (() => {
     order_delivery_attempt_failed: { label: 'فشل إرسال طلب للمتجر', sound: false, href: '#messages', tone: 'warn' },
     order_cancelled: { label: 'طلب أُلغي', sound: true, href: '#messages', tone: 'warn' },
     order_cancel_delivery_failed: { label: 'تعذّر إبلاغ المتجر بالإلغاء', sound: true, href: '#messages', tone: 'warn' },
+    /* Stage 2: what the merchants' payment channels bring that nobody can settle by themselves. */
+    payment_channel_test: { label: 'إشعار على قناة دفع لم تُفعَّل', sound: true, href: '#payments', tone: 'warn' },
+    payment_unmatched: { label: 'إشعار دفع بلا طلب مطابق', sound: true, href: '#payments', tone: 'warn' },
+    payment_unsupported: { label: 'حدث دفع لا يُعالَج', sound: false, href: '#payments', tone: 'info' },
+    order_discrepancy: { label: 'حالة اختلاف في دفع طلب', sound: true, href: '#payments', tone: 'warn' },
     customer_registered: { label: 'عميل جديد', sound: false, href: '#customers', tone: 'info' }
   };
   const kindOf = type => KINDS[type] || { label: 'رسالة', sound: true, href: '#messages', tone: 'info' };

@@ -3,7 +3,7 @@
    Used by tests/browser/admin-shell.chromium.js (against the local site) and by scripts/admin-live-check.js (against the published site from a
    GitHub runner), so both check the same screens with the same data. Nothing here reaches Supabase, a store or a real customer. */
 const SUPABASE = 'https://' + 'sbgdtuqfrnfeggkwqtrw.supabase.co';
-const PAGES = ['overview', 'first-notices', 'messages', 'customers', 'stores', 'settlements', 'rankings', 'audit'];
+const PAGES = ['overview', 'first-notices', 'payments', 'messages', 'customers', 'stores', 'settlements', 'rankings', 'audit'];
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ago = mins => new Date(Date.now() - mins * 60000).toISOString();
 const token = 'h.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 86400, sub: id(1) })).toString('base64url') + '.s';
@@ -74,6 +74,18 @@ async function installFakeServer(context, world, options = {}) {
     if (pathName === '/api/platform-commission-settlement') return json(route, { settlements: [{ id: id(201), commissionId: id(301), storeName: 'عطور النخبة', status: 'payable', amount: 2600, currency: 'EGP', updatedAt: ago(120), createdAt: ago(300) }], hasMore: false });
     if (pathName === '/api/platform-product-rankings') return json(route, { rankings: { sales: [{ rank: 1, name: 'عود ملكي', brand: 'ماركة تجريبية', value: 128, source: 'combined' }], views: [], searches: [], rating: [] }, hasMore: { sales: false } });
     if (pathName === '/api/platform-customers') return json(route, { counts: { registered: 214, visitors: 1380 }, registeredCustomers: [{ id: id(401), full_name: 'منى أحمد (تجريبي)', phone: '01000000001', created_at: ago(5000), cart_items: 2, cart_quantity: 3 }], guestVisitors: [{ id: id(501), visitor_label: 'G-48213', first_seen_at: ago(3000), last_seen_at: ago(30), cart_items: 1, cart_quantity: 1 }], pagination: { registered: { offset: 0, limit: 50, total: 214 }, visitors: { offset: 0, limit: 50, total: 1380 } } });
+    if (pathName === '/api/platform-payment-channels') {
+      if (method !== 'GET') return json(route, { ok: true });
+      return json(route, {
+        ok: true, providers: ['paymob', 'kashier'], noticeUrls: { paymob: '/api/provider-payment-paymob', kashier: '/api/provider-payment-kashier' },
+        channels: [
+          { id: id(501), storeId: id(91), storeName: EVIL, provider: 'paymob', status: 'pending_test', verifiedAt: null, lastEventAt: null, notes: 'ملاحظة <b>تجريبية</b>' },
+          { id: id(502), storeId: id(91), storeName: 'عطور النخبة', provider: 'kashier', status: 'verified', verifiedAt: ago(600), lastEventAt: ago(30), notes: '' }
+        ],
+        log: [{ id: id(511), channelId: id(502), provider: 'kashier', eventType: 'payment', outcome: 'applied', trackingNumber: 'ELN-TEST-0001', amount: 4350, currency: 'EGP', receivedAt: ago(30) }]
+      });
+    }
+    if (pathName === '/api/platform-discrepancies') return json(route, { ok: true, total: 1, hasMore: false, discrepancies: [{ id: id(521), storeName: 'عطور النخبة', trackingNumber: 'ELN-TEST-0002', kind: 'payment_unmatched', status: 'open', openedAt: ago(90), detail: { amount: 1200, currency: 'EGP' } }] });
     if (pathName === '/api/platform-store-unlinked') return json(route, { notices: [], events: [] });
     return json(route, { ok: true });
   });

@@ -6,7 +6,7 @@
    security policy, the old customers and stores addresses forward to the panel, and the panel's endpoints exist on the Worker and refuse a caller
    with no sign-in or a made-up one (a 404, an HTML page or a 5xx there means the Worker does not have the endpoint).
    Part B (real Chromium): the sign-in card shows and nothing is blocked; then, with a made-up admin session and made-up answers for every /api call
-   (tests/browser/admin-mock.js), all eight pages open on a laptop and a phone, the first notice opens in full, a message is marked read, the
+   (tests/browser/admin-mock.js), all nine pages open on a laptop and a phone, the first notice opens in full, a message is marked read, the
    sound starts by itself after the first click anywhere (nobody presses the sound button), and news that arrives appears in the strip with a chime. The made-up answers are given by the browser itself, so no
    real customer, order or account is read or changed. What this cannot check is a real sign-in: that needs the owner's password and the
    "are you a person" box, which no robot gets. Exits 1 when something is not as expected. It uses no secret. */
@@ -133,6 +133,7 @@ async function fakeSession(browser, size, label) {
     await step(`${label}: ${key}`, async () => {
       await goTo(key);
       if (key === 'first-notices') await page.waitForSelector('.notice-row', { timeout: 10000 });
+      if (key === 'payments') await page.waitForSelector('#channelList .channel-card', { timeout: 10000 });
       if (key === 'messages') await page.waitForSelector('.message', { timeout: 10000 });
       if (key === 'stores') await page.waitForSelector('#page-stores tbody tr, #page-stores .store-row', { timeout: 10000 });
       await page.waitForTimeout(250);

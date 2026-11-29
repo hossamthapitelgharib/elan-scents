@@ -32,6 +32,7 @@
         <a class="nav-link" href="#overview" data-page="overview"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
         <p class="nav-group">التشغيل</p>
         <a class="nav-link" href="#first-notices" data-page="first-notices"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span>الإشعار الأول</span></a>
+        <a class="nav-link" href="#payments" data-page="payments"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>قنوات الدفع</span></a>
         <a class="nav-link" href="#messages" data-page="messages"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>الرسائل</span><b class="nav-count" data-count-for="messages" hidden>0</b></a>
         <a class="nav-link" href="/dashboard.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10l2 4v12H5V8z"/><path d="M5 8h14M9 12h6M9 16h4"/></svg><span>الطلبات وربط المتاجر</span><svg class="ic ic-ext" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
         <p class="nav-group">الأطراف</p>
@@ -102,6 +103,38 @@
               <p class="slip-empty">اختر إشعارًا من القائمة لقراءته كاملًا.</p>
             </article>
           </div>
+        </section>
+
+        <section class="page" id="page-payments" data-page="payments" hidden aria-label="قنوات الدفع">
+          <p class="page-purpose">قناة الدفع هي مزود الدفع الذي تعاقد معه المتجر. يرسل المزود إشعار كل عملية إلى عنوان من عناوين المنصة، وتتحقق المنصة من توقيعه بالمفتاح الذي يسلّمه المتجر. لا تُسجَّل أي دفعة قبل تفعيل القناة، ولا يُعرض المفتاح بعد حفظه.</p>
+          <p id="paymentsError" class="platform-error" role="alert" hidden></p>
+          <section class="block block-first" aria-labelledby="channelFormTitle">
+            <div class="block-head"><h2 id="channelFormTitle">ربط قناة أو تغيير مفتاحها</h2></div>
+            <form id="channelForm" class="filters channel-form" aria-label="ربط قناة دفع">
+              <select name="storeId" id="channelStore" required aria-label="المتجر"><option value="">اختر المتجر</option></select>
+              <select name="provider" id="channelProvider" required aria-label="مزود الدفع"></select>
+              <input name="verificationKey" type="password" placeholder="مفتاح التحقق الذي سلّمه المتجر" maxlength="4096" dir="ltr" autocomplete="off" aria-label="مفتاح التحقق">
+              <input name="notes" type="text" placeholder="ملاحظات (اختياري)" maxlength="2000" autocomplete="off" aria-label="ملاحظات">
+              <button class="ghost" type="submit">حفظ القناة</button>
+            </form>
+            <p id="channelResult" class="channel-result" role="status" hidden></p>
+          </section>
+          <section class="block" aria-labelledby="channelListTitle">
+            <div class="block-head"><h2 id="channelListTitle">القنوات</h2></div>
+            <div id="channelList"></div>
+          </section>
+          <section class="block" aria-labelledby="channelLogTitle">
+            <div class="block-head"><h2 id="channelLogTitle">آخر الإشعارات الواصلة من القنوات</h2></div>
+            <div id="channelLog"></div>
+          </section>
+          <section class="block" aria-labelledby="discrepancyTitle">
+            <div class="block-head"><h2 id="discrepancyTitle">حالات الاختلاف</h2>
+              <select id="discrepancyStatus" aria-label="حالة الاختلاف"><option value="open">المفتوحة</option><option value="closed">المغلقة</option><option value="all">الكل</option></select>
+            </div>
+            <p class="page-purpose">ما لم تستطع المنصة مطابقته: دفعة وصلت لطلب أُلغي أو لم يوافق عليه المتجر، أو دفعة ثانية لطلب مدفوع. للقراءة فقط.</p>
+            <div id="discrepancyList"></div>
+            <button id="discrepancyMore" class="ghost" type="button" hidden>عرض المزيد</button>
+          </section>
         </section>
 
         <section class="page" id="page-messages" data-page="messages" hidden aria-label="الرسائل">
@@ -294,6 +327,7 @@
   <script src="/admin-alerts.js?v=dev"></script>
   <script src="/admin-notices.js?v=dev"></script>
   <script src="/admin-messages.js?v=dev"></script>
+  <script src="/admin-payments.js?v=dev"></script>
   <script src="/admin-shell.js?v=dev"></script>
 </body>
 </html>

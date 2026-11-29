@@ -10,6 +10,7 @@ const AdminShell = (() => {
   const ROUTES = {
     overview: { title: 'الرئيسية', module: 'platform' },
     'first-notices': { title: 'الإشعار الأول', module: 'notices' },
+    payments: { title: 'قنوات الدفع', module: 'payments' },
     messages: { title: 'الرسائل', module: 'messages' },
     customers: { title: 'العملاء', module: 'customers' },
     stores: { title: 'المتاجر', module: 'stores' },
