@@ -202,3 +202,33 @@ test('in the editor a picture goes on the card of a perfume by one click and com
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
+
+/* Owner, 2026-11-29: four section cards, each set to 1:1 in the editor, came out as tall strips on a phone («بيرفض وبيستمر على ٥:٧ تقريبا») and the rows were far apart. Cards beside each other share the
+   room of the row, so the row shrinks their width; their height used to stay the pixels chosen on a wider screen (340×340 became 170×340). The shape the owner picks is the thing that must hold: the height
+   follows the width. And the rows sit one page-rhythm (54px, the gap between sections since 2026-11-25) apart, not 80. */
+const SQUARE = { w: 340, h: 340 };
+const fourCards = () => ({
+  version: 1,
+  blocks: ['c1', 'c2', 'c3', 'c4'].map((n) => ({ id: 'x-' + n, type: 'smart', kind: 'section', ref: 'x-sec01', style: { align: 'center', size: 'md' } })),
+  order: ['x-c1', 'x-c2', 'x-c3', 'x-c4'],
+  edits: { all: { 'x-c1': SQUARE, 'x-c2': Object.assign({ beside: 'x-c1' }, SQUARE), 'x-c3': SQUARE, 'x-c4': Object.assign({ beside: 'x-c3' }, SQUARE) } }
+});
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px four section cards at 1:1, two to a row, stay square and the two rows are 54px apart', async () => {
+    const { context, page, errors } = await openHome(size, fourCards());
+    try {
+      await page.waitForTimeout(500);
+      const m = await page.evaluate(() => {
+        const cards = ['c1', 'c2', 'c3', 'c4'].map((n) => { const r = document.querySelector('[data-elan-id="x-' + n + '"]').getBoundingClientRect(); return { w: r.width, h: r.height, top: r.top + scrollY, bottom: r.bottom + scrollY }; });
+        return { cards, gap: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--elan-gap-y')), room: document.documentElement.clientWidth, wide: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
+      });
+      for (const c of m.cards) assert.ok(Math.abs(c.w / c.h - 1) < 0.01, 'a 1:1 card stays 1:1 whatever the row does to its width: ' + Math.round(c.w) + '×' + Math.round(c.h));
+      assert.ok(m.cards[0].w <= 340.5 && m.cards[0].w > 150, 'and it is not wider than the size chosen: ' + m.cards[0].w);
+      assert.ok(Math.abs(m.cards[0].top - m.cards[1].top) < 1.5 && Math.abs(m.cards[2].top - m.cards[3].top) < 1.5, 'two to a row');
+      assert.equal(m.gap, 54, 'the page rhythm between rows is the one between its sections');
+      assert.ok(Math.abs(m.cards[2].top - m.cards[0].bottom - 54) <= 1.5, 'the second row starts 54px under the first: ' + (m.cards[2].top - m.cards[0].bottom));
+      assert.ok(m.wide, 'no sideways scroll');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}

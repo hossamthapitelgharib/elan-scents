@@ -178,6 +178,17 @@ test('an uploaded video plays by itself on a phone: muted, looping, inline', () 
   assert.match(layer, /v\.setAttribute\('muted', ''\); v\.setAttribute\('loop', ''\); v\.setAttribute\('autoplay', ''\); v\.setAttribute\('playsinline', ''\)/);
 });
 
+test('cards beside each other keep the shape the owner picked, and rows are one page rhythm (54px) apart; the filter panel is one family of chip-sized pills (owner, 2026-11-29)', () => {
+  assert.match(layer, /e\.el\.style\.setProperty\('aspect-ratio', rw \+ ' \/ ' \+ rh, 'important'\); e\.el\.style\.setProperty\('height', 'auto', 'important'\)/, 'a sized member of a row: the height follows the width by the chosen ratio (1:1 stays 1:1 when the row narrows it)');
+  assert.match(layer, /:root\{--elan-gap-y:54px;/, 'the gap between rows is the page\'s own rhythm between sections since 2026-11-25');
+  assert.match(layer, /return v > 0 \? v : 54; \}/);
+  assert.doesNotMatch(layer, /--elan-gap-y:80px/, '80px is the old rhythm');
+  const css3 = read('style-3.css'), core = read('app-core.js');
+  assert.match(css3, /\.filter-panel input,\.filter-panel select\{[^}]*height:32px;[^}]*border-radius:999px/, 'every control of the filter panel is a chip-sized pill');
+  assert.doesNotMatch(core, /sel\('size'|data-k="min"|data-k="max"|lbl\+' — '/, 'no price, no size, no «— الكل» in the filter panel');
+  assert.match(css3, /@media \(hover:hover\)\{\.chip:hover\{/, 'no sticky hover after a tap on a phone');
+});
+
 test('the design the owner saves from the editor keeps passing the schema (a saved design that the page refuses is a page without his edits)', () => {
   const ED = require('../design-schema.js');
   const result = ED.normalize(JSON.parse(read('design/home.json')), { strict: true });

@@ -33,9 +33,9 @@
     /* The frame is the fixed thing and the picture or video adapts to it (owner, 2026-11-21): it is resized, larger or smaller, to the frame's own width and height and fills it whole, so nothing is cut and no colour or blurred copy is made up behind it. */
     '[data-elan-fit]{isolation:isolate}.elan-image[data-elan-fit]{overflow:hidden;border-radius:12px}',
     '[data-elan-fit] img,[data-elan-fit] video{display:block;object-fit:contain}',
-    /* The platform's two fixed gaps (owner, 2026-11-12): the space between one row of the page and the next (--elan-gap-y: the page's own rhythm between sections, 14px + 22px + 46px of padding ≈ 80px)
+    /* The platform's two fixed gaps (owner, 2026-11-12): the space between one row of the page and the next (--elan-gap-y: the page's own rhythm between sections: 54px since 2026-11-25, when the owner found 80px too much (a row of section cards was 26px further apart than the sections around it); it was 14px + 22px + 46px of padding ≈ 80px on 2026-11-12)
        and the space between two things in one row (--elan-gap-x: the gap the platform already leaves between its cards). Rows built by the editor use these and nothing else. */
-    ':root{--elan-gap-y:80px;--elan-gap-x:var(--cg,16px)}',
+    ':root{--elan-gap-y:54px;--elan-gap-x:var(--cg,16px)}',
     '.elan-row{display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-start;column-gap:var(--elan-gap-x);box-sizing:border-box;width:100%;max-width:1200px;margin-inline:auto;padding-inline:var(--cp,16px)}',
     '.elan-row>*{margin:0!important;min-width:0;max-width:100%;flex:1 1 0!important}',
     '.elan-row>.elan-block{padding-inline:0;max-width:100%}',
@@ -428,7 +428,7 @@
   }
   function shown(n) { return !!n && n.nodeType === 1 && getComputedStyle(n).display !== 'none'; }
   function px(v) { return parseFloat(v) || 0; }
-  function gapY() { var v = px(getComputedStyle(document.documentElement).getPropertyValue('--elan-gap-y')); return v > 0 ? v : 80; }
+  function gapY() { var v = px(getComputedStyle(document.documentElement).getPropertyValue('--elan-gap-y')); return v > 0 ? v : 54; }
   /* A box that can be seen on its own (a background, a border, a shadow, a banner): its edge is what the eye meets, so no padding of its own counts as empty room. */
   function painted(n, cs, top) {
     if (n.classList && n.classList.contains('elan-banner')) return true;
@@ -521,6 +521,10 @@
         rowKeep(e.el);
         e.el.style.transform = '';
         if (e.el.style.getPropertyValue('width')) e.el.style.setProperty('flex', '0 1 auto', 'important');   // a standard size: the row may shrink it a little so the two fit with the fixed gap
+        /* ...and the shape the owner chose shrinks with it (owner, 2026-11-29: a 1:1 card beside another on a phone came out 170×340, a tall strip): the height follows the width by the ratio of the size
+           he picked instead of staying the pixels he picked at a wider screen. Content taller than that still opens the box (an aspect ratio is a floor, not a clip). */
+        var rw = parseFloat(e.el.style.getPropertyValue('width')), rh = parseFloat(e.el.style.getPropertyValue('height'));
+        if (rw > 0 && rh > 0) { e.el.style.setProperty('aspect-ratio', rw + ' / ' + rh, 'important'); e.el.style.setProperty('height', 'auto', 'important'); }
       });
     });
     spaceRows();
