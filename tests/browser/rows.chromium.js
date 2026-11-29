@@ -122,10 +122,35 @@ test('a row shrinks standard sizes a little so the two fit with the fixed gap, a
   } finally { await context.close(); }
 });
 
+/* A section card whose section no longer exists leaves the page. When it stood in a row, the row is not left empty (it kept its fixed gap: a hole of 28–54px between two sections) and the card
+   that is left is spaced again. Seen in the editor on 29 Nov 2026: the owner's four section cards in two rows came back as two empty rows whenever their sections did not answer. */
+test('a section card whose section is gone leaves no empty row behind', async () => {
+  const design = {
+    version: 1, order: ['brands', 'offers', 'x-s1', 'x-s2', 'x-b3', 'new', 'cats', 'master', 'notes', 'occ', 'soon', 'stores'],
+    blocks: [{ id: 'x-s1', type: 'smart', kind: 'section', ref: 'x-gone1', style: { size: 'md' } }, { id: 'x-s2', type: 'smart', kind: 'section', ref: 'x-gone2', style: { size: 'md' } }, banner('x-b3', 'ج')],
+    edits: { all: { 'x-s2': { beside: 'x-s1' } } }
+  };
+  const { context } = await H.openContext(browser, server, H.WIDTHS[0]);
+  const page = await context.newPage();
+  const errors = []; H.watchErrors(page, errors);
+  await page.route('**/design/home.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(design) }));
+  await page.route('**/rest/v1/editor_sections*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  try {
+    await page.goto(H.SITE + '/', { waitUntil: 'load' });
+    await page.waitForFunction(() => document.querySelector('[data-elan-id="x-b3"]') && window.ElanDesignLayer, null, { timeout: 15000 });
+    await page.waitForFunction(() => !document.querySelector('[data-elan-id="x-s1"], [data-elan-id="x-s2"]'), null, { timeout: 8000 });   // both cards left: their sections answered nothing
+    await page.waitForTimeout(300);   // the page spaces what is left again after a short pause (respace)
+    const left = await page.evaluate(() => ({ rows: document.querySelectorAll('[data-elan-row]').length, banner: !!document.querySelector('[data-elan-id="x-b3"]') }));
+    assert.deepEqual(left, { rows: 0, banner: true }, 'no row stays on the page with nobody in it');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
 /* ---------- in the editor ---------- */
 async function openEditor(size) {
   const { context } = await H.openContext(browser, server, size);
   await H.loginAsOwner(context, server);
+  await routeWithoutRows(context);
   const page = await context.newPage();
   await page.goto(H.SITE + '/editor', { waitUntil: 'load' });
   let frame = null;
@@ -136,7 +161,28 @@ async function openEditor(size) {
   }
   assert.ok(frame, 'the editor opened the storefront preview');
   await H.quiet(page, frame);
+  assert.equal(await frame.locator('[data-elan-row]').count(), 0, 'the draft starts with no row');
   return { context, page, frame };
+}
+/* These tests are about the row tools, not about the rows the owner has already made in the saved home design (on 29 Nov 2026 he put four section cards in two rows from the editor, and the tests
+   that count rows from zero turned main red). They start from the saved design without its {beside}: the draft the editor works on (what /api/editor?action=state answers) and the page's own
+   copy of it. It is never saved from here. Splitting the rows in the editor instead did not work: a card whose section does not answer is not on the page, so its {beside} stayed in the draft
+   and the row came back as soon as the card was drawn again. */
+function stripRows(design) {
+  (function strip(o) { if (o && typeof o === 'object') { delete o.beside; Object.keys(o).forEach((k) => strip(o[k])); } })(design && design.edits);
+  (function strip(o) { if (o && typeof o === 'object') { delete o.beside; Object.keys(o).forEach((k) => strip(o[k])); } })(design && design.pages);
+  return design;
+}
+async function routeWithoutRows(context) {
+  const fs = require('node:fs'), path = require('node:path');
+  await context.route('**/design/home.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stripRows(JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'design', 'home.json'), 'utf8')))) }));
+  await context.route((url) => url.pathname === '/api/editor' && url.searchParams.get('action') === 'state', async (r) => {
+    const req = r.request(), u = new URL(req.url()), headers = Object.assign({}, req.headers(), { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'elan.test' });
+    delete headers.host;
+    const res = await r.fetch({ url: server.local + u.pathname + u.search, headers, maxRedirects: 0 }), body = await res.json();   // the harness's own routing to the local server
+    if (body && body.design) stripRows(body.design);
+    await r.fulfill({ response: res, body: JSON.stringify(body) });
+  });
 }
 const savedEdit = (frame, id) => frame.evaluate((elementId) => { const st = window.ElanEditMode.state(), e = (st.design.edits || {}); const out = {}; Object.keys(e).forEach((dev) => { if (e[dev][elementId]) out[dev] = JSON.parse(JSON.stringify(e[dev][elementId])); }); return out; }, id);
 
