@@ -256,10 +256,44 @@ test('the filter panel carries the two buttons and the home block is two cards, 
 
 test('the storefront asks for exactly the columns of the stand-alone bundle views and builds pieces without any catalog id', () => {
   const loader = core.slice(core.indexOf('async function loadData(){'), core.indexOf('\nvar FT=', core.indexOf('async function loadData(){')));
-  assert.ok(loader.includes("ga('catalog_platform_bundle_offers?select=store_bundle_id,bundle_id,store_id,store_name,title,description,price,currency,stock_quantity,price_includes_tax,price_includes_shipping&order=bundle_id.asc')"));
+  assert.ok(loader.includes("ga('catalog_platform_bundle_offers?select=store_bundle_id,bundle_id,store_id,store_name,title,description,image_url,price,currency,stock_quantity,price_includes_tax,price_includes_shipping&order=bundle_id.asc')"));
   assert.ok(loader.includes("ga('public_bundles?select=id,brand_name,name,slug,has_extra_items&order=id.asc')"));
   assert.ok(loader.includes("ga('public_bundle_items?select=bundle_id,quantity,brand_name,product_name,size_ml&order=bundle_id.asc,product_name.asc,size_ml.asc')"));
   const line = block.split('\n').find((l) => l.startsWith('(pi||[]).forEach('));
   assert.ok(line, 'the piece-building line is found');
   assert.doesNotMatch(line, /product_size_id|size_label/, 'a piece has no link to the perfume catalog');
+});
+
+// The store's own picture (owner, 2026-11-28: "link to the store's picture directly"): a bundle card is the card of a perfume, so it shows the picture the store
+// gave the bundle, and a perfume or a bundle shows the store's CDN copy no wider than the card or the page needs.
+test('a bundle card and page show the store\'s picture, linked as it is and sized for the card; an address that is not plain https is dropped', () => {
+  const c = sandbox();
+  const { po, pb, pi } = bundleRows();
+  po[0].image_url = 'https://cdn.shopify.com/s/files/1/0731/6396/4672/files/b2.webp';
+  po[1].image_url = 'javascript:alert(1)';
+  po[5].image_url = 'https://cdn.example.com/s/b1.png" onerror="alert(1)';
+  c.__po = po; c.__pb = pb; c.__pi = pi;
+  run(c, 'buildOfferData(__po,__pb,__pi,[])');
+  const b2 = run(c, 'bundleCard(bundleById("b2"))'), b1 = run(c, 'bundleCard(bundleById("b1"))');
+  assert.match(b2, /<div class="pim"><img src="https:\/\/cdn\.shopify\.com\/s\/files\/1\/0731\/6396\/4672\/files\/b2\.webp\?width=480" alt="" loading="lazy">/, 'the card shows the store\'s picture at card width');
+  assert.match(run(c, 'bundlePage({id:"b2"})'), /<div class="pdi"><img src="https:\/\/cdn\.shopify\.com\/[^"]+\?width=900" alt="">/, 'the page shows it larger');
+  assert.match(b1, /<div class="pim"><svg class="phb">/, 'a bundle whose address is not plain https keeps the placeholder');
+  assert.doesNotMatch(b1 + run(c, 'bundlePage({id:"b1"})'), /javascript:|cdn\.example\.com|" onerror="/, 'nothing of that address reaches the page');
+});
+
+test('sizedImg asks only the store\'s Shopify CDN for a smaller copy, once, and leaves any other address as it is', () => {
+  const c = sandbox();
+  assert.equal(run(c, 'sizedImg("https://cdn.shopify.com/s/files/1/0/files/a.png",480)'), 'https://cdn.shopify.com/s/files/1/0/files/a.png?width=480');
+  assert.equal(run(c, 'sizedImg("https://cdn.shopify.com/s/files/1/0/files/a.png?v=1",480)'), 'https://cdn.shopify.com/s/files/1/0/files/a.png?v=1&width=480');
+  assert.equal(run(c, 'sizedImg("https://cdn.shopify.com/s/files/1/0/files/a.png?width=300",480)'), 'https://cdn.shopify.com/s/files/1/0/files/a.png?width=300', 'a size that is already asked for is kept');
+  assert.equal(run(c, 'sizedImg("https://x.supabase.co/storage/v1/a.png",480)'), 'https://x.supabase.co/storage/v1/a.png');
+  assert.equal(run(c, 'sizedImg("",480)'), '');
+  assert.equal(run(c, 'safeImg("http://cdn.shopify.com/a.png")'), '', 'plain http is not let through');
+});
+
+test('the section of the newest perfumes is «وصل حديثًا» in the page and in the menu (owner, 2026-11-28)', () => {
+  const texts = fs.readFileSync(path.join(__dirname, '..', 'texts.js'), 'utf8');
+  assert.match(texts, /\['new','وصل حديثًا','e'\]/);
+  assert.match(texts, /'باقات وعروض','وصل حديثًا','MASTERPIECES'/);
+  assert.doesNotMatch(texts, /أحدث الإصدارات/);
 });
