@@ -344,9 +344,10 @@ button[data-sheet="cart"].cart-pulse svg{animation:cartIcon .65s ease-out}
 
 /* Catalog filters: quiet boutique look. Hairline borders, ivory surfaces, one soft gold accent, espresso for the selected state. */
 .chip-row{gap:8px;margin-top:12px;padding:2px 2px 12px;scroll-snap-type:none;align-items:center}
-.chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:1px solid #e6dcc6;border-radius:999px;background:#fff;color:#5d4f36;font-family:inherit;font-size:12.5px;font-weight:500;line-height:1;letter-spacing:.1px;white-space:nowrap;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.chip{-webkit-tap-highlight-color:transparent;touch-action:manipulation;flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:1px solid #e6dcc6;border-radius:999px;background:#fff;color:#5d4f36;font-family:inherit;font-size:12.5px;font-weight:500;line-height:1;letter-spacing:.1px;white-space:nowrap;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
 .chip svg{width:15px;height:15px;flex:none;color:#a37e2c;transition:color .2s}
-.chip:hover{border-color:#c8962a;background:#fff}
+/* hover only where there is a real pointer: a finger leaves :hover behind after a tap, so a chip turned off kept its gold border and looked half-pressed (owner, 2026-11-29) */
+@media (hover:hover){.chip:hover{border-color:#c8962a;background:#fff}}
 /* the selected chip is the same gold as the «إرسال» button of the contact form (.btn) */
 .chip.on{background:var(--btn-gold);border-color:transparent;color:#fff;box-shadow:0 3px 8px #8a5e0c40}
 .chip.on svg{color:#fff}
@@ -367,11 +368,17 @@ button[data-sheet="cart"].cart-pulse svg{animation:cartIcon .65s ease-out}
 .filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .filter-search{position:relative;display:block}
 .filter-search span{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);display:grid;color:#a37e2c;pointer-events:none}
-.filter-panel input,.filter-panel select{width:100%;min-width:0;height:40px;padding:0 12px;border:1px solid #e6dcc6;border-radius:10px;background-color:#fff;color:#2b2418;font-family:inherit;font-size:13px;outline:none;transition:border-color .2s,box-shadow .2s}
-.filter-search input{padding-inline-start:36px}
-.filter-panel select{padding-inline-end:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%2385775c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:12px;cursor:pointer}
-[dir=rtl] .filter-panel select{background-position:left 12px center}
-[dir=ltr] .filter-panel select{background-position:right 12px center}
+/* Every control of the filter panel is the size of a «باقات»/«عروض» chip (owner, 2026-11-29): a 32px pill, the same border, text and colours, so the panel reads as one family */
+.filter-panel input,.filter-panel select{-webkit-tap-highlight-color:transparent;width:100%;min-width:0;height:32px;padding:0 13px;border:1px solid #e6dcc6;border-radius:999px;background-color:#fff;color:#5d4f36;font-family:inherit;font-size:12.5px;font-weight:500;line-height:1;outline:none;transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s}
+.filter-search input{padding-inline-start:34px;text-align:start}
+.filter-panel select{padding:0 26px;text-align:center;text-align-last:center;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%2385775c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:11px;cursor:pointer}
+[dir=rtl] .filter-panel select{background-position:left 11px center}
+[dir=ltr] .filter-panel select{background-position:right 11px center}
+.filter-panel select option{color:#2b2418;background:#fff}
+/* a select that holds a choice looks like a pressed chip: the same gold, white text and white arrow */
+.filter-panel select.has{border-color:transparent;color:#fff;box-shadow:0 3px 8px #8a5e0c40;background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' width='12' height='12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' fill='none' stroke='%23fff' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),var(--btn-gold);background-size:11px,100% 100%;background-repeat:no-repeat,no-repeat}
+[dir=rtl] .filter-panel select.has{background-position:left 11px center,0 0}
+[dir=ltr] .filter-panel select.has{background-position:right 11px center,0 0}
 .filter-panel input:focus,.filter-panel select:focus{border-color:#c8962a;box-shadow:0 0 0 3px rgba(200,150,42,.14)}
 .filter-panel input::placeholder{color:#a99c82}
 #res.grid{align-items:stretch}

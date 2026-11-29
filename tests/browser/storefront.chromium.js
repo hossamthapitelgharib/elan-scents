@@ -216,7 +216,7 @@ test('Masterpieces page: the chips are the filter (no filter panel under them), 
   } finally { await context.close(); }
 });
 
-test('storefront filters use exact unified sizes and owners; a changed cart offer is blocked', async () => {
+test('storefront filters use the owner of the global offer; a changed cart offer is blocked', async () => {
   const { context, page, errors } = await visit(H.WIDTHS[0]);
   try {
     await page.evaluate(() => {
@@ -240,9 +240,8 @@ test('storefront filters use exact unified sizes and owners; a changed cart offe
     };
     const names = () => page.evaluate(() => [...document.querySelectorAll('#res .card h4')].map((h) => h.textContent.trim()));
     assert.deepEqual(await names(), ['Perfume 50', 'Perfume 100']);
-    await select('size', '50');
-    assert.deepEqual(await names(), ['Perfume 50'], 'the size filter matches only the selected unified product size');
-    await select('size', '');
+    assert.equal(await page.locator('#view .filter-panel input[data-k="min"], #view .filter-panel input[data-k="max"], #view .filter-panel select[data-k="size"]').count(), 0, 'no «السعر من» / «السعر إلى» / «الحجم» in the filter panel (owner, 2026-11-29)');
+    assert.ok(!/الكل/.test(await page.locator('#view .filter-panel').innerText()), 'no «الكل» anywhere in the filter panel');
     await select('st', 'store-b');
     assert.deepEqual(await names(), ['Perfume 100'], 'the store filter matches the owner of the global offer, not an alternate seller');
 

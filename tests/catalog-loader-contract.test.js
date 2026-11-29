@@ -67,22 +67,21 @@ test('every storefront section needs a platform eligible offer, except «قري�
   assert.match(source, /if\(F\.sec==='soon'\)return ANNOUNCEMENTS\.map\(function\(p\)\{return\{p:p,b:null\}\}\)\.sort\(ranked\(/, 'the coming-soon list is the announcements, never sale offers, and returns before any filter');
   const afterSoon = source.slice(source.indexOf("var q=F.q.toLowerCase()"));
   assert.match(afterSoon, /return x\.b&&\(!q\|\|/, 'every other list still needs the platform eligible offer');
-  assert.match(afterSoon, /\(F\.min===''\|\|x\.b\.price>=\+F\.min\)&&\(F\.max===''\|\|x\.b\.price<=\+F\.max\)/, 'price bounds compare the platform eligible offer');
+  assert.doesNotMatch(afterSoon, /F\.min|F\.max|F\.size/, 'the price and size filters are gone from the list (owner, 2026-11-29)');
   assert.doesNotMatch(source, /\(x\.b\|\|\{price:0\}\)/, 'price filters must never invent a zero price for missing offers');
   // the page has no filter panel (nor the master chips): nothing can hide an announcement
   assert.match(core, /h\+=\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l\)\)\+'<div id="res" class="grid"><\/div>'/);
 });
 
 
-test('size filter is available in the storefront and matches the exact unified product size', () => {
-  assert.match(core, /sel\('size',l\.sz,CATALOG_SIZE_OPTIONS\.map/);
-  assert.match(core, /Number\(p\.sizeMl\)===Number\(F\.size\)/);
+test('the storefront has no size or price filter: every unified size is listed, each with its own platform offer (owner, 2026-11-29)', () => {
+  assert.doesNotMatch(core, /sel\('size'|CATALOG_SIZE_OPTIONS|Number\(p\.sizeMl\)===Number\(F\.size\)/);
   const start = core.indexOf('function list()');
   const end = core.indexOf('\n', start);
   const rankedStart = core.indexOf('function ranked(');
   const rankedEnd = core.indexOf('\n', rankedStart);
   const context = vm.createContext({
-    F: { q: '', cat: '', br: '', st: '', oc: '', nt: '', size: '50', min: '', max: '', ind: '', sec: '', sort: 0 },
+    F: { q: '', cat: '', br: '', st: '', oc: '', nt: '', ind: '', sec: '', sort: 0 },
     PERFUMES: [
       { id: 'size-50', name: '50 ml', sizeMl: 50, platformEligibleOffer: { price: 100, avail: true, flags: [] } },
       { id: 'size-100', name: '100 ml', sizeMl: 100, platformEligibleOffer: { price: 90, avail: true, flags: [] } }
@@ -90,7 +89,7 @@ test('size filter is available in the storefront and matches the exact unified p
     MASTER_CHIPS: [], platformEligibleOffer: (p) => p.platformEligibleOffer
   });
   vm.runInContext(core.slice(rankedStart, rankedEnd) + '\n' + core.slice(start, end), context);
-  assert.deepEqual(Array.from(vm.runInContext('list()', context), (row) => row.p.id), ['size-50']);
+  assert.deepEqual(Array.from(vm.runInContext('list()', context), (row) => row.p.id).sort(), ['size-100', 'size-50']);
 });
 
 test('store pages use the same selected global offer contract, not the removed p.offers alias', () => {

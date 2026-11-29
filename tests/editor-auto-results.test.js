@@ -29,7 +29,7 @@ function coreCatalog(perfumes, filters, announcements) {
   assert.ok(offerLine && listLine, 'storefront platformEligibleOffer and list functions are present');
   const context = vm.createContext({
     PERFUMES: perfumes, ANNOUNCEMENTS: announcements || [], platformEligibleOffer: (p) => p.platformEligibleOffer,
-    F: { q: '', cat: '', br: '', st: '', oc: '', nt: '', size: '', min: '', max: '', ind: '', sec: '', sort: 0, ...filters },
+    F: { q: '', cat: '', br: '', st: '', oc: '', nt: '', ind: '', sec: '', sort: 0, ...filters },
     platformEligibleOffer: (p) => p.platformEligibleOffer, ranked: (compare) => compare
   });
   vm.runInContext(offerLine + '\n' + listLine, context);
@@ -90,11 +90,9 @@ test('storefront store and price filters are tied to platformEligibleOffer owner
     ],
     platformEligibleOffer: { store: 'Store A', storeId: 'store-a', storeProductId: 'sp-a', price: 100, avail: true, flags: [] }
   };
-  const ctx = coreCatalog([{ ...base, id: 'size-1' }], { st: 'store-b', min: '', max: '' });
+  const ctx = coreCatalog([{ ...base, id: 'size-1' }], { st: 'store-b' });
   assert.deepEqual(Array.from(vm.runInContext('list()', ctx)), [], 'a store filter matches the owner of platformEligibleOffer, not any eligible offer');
   ctx.F.st = 'store-a';
-  ctx.F.min = '100';
-  ctx.F.max = '100';
   assert.deepEqual(Array.from(vm.runInContext('list()', ctx), (row) => [row.b.storeProductId, row.b.price]), [['sp-a', 100]]);
 });
 
@@ -132,9 +130,9 @@ test('the storefront «قريبًا» page lists every announcement whatever the
   const ids = (filters) => Array.from(vm.runInContext('list()', coreCatalog([sale], { sec: 'soon', ...filters }, rows)), (x) => [x.p.id, x.b]);
   const everything = [['a1', null], ['a2', null]];
   assert.deepEqual(ids({}), everything, 'the sale perfume with a "soon" flag on its offer is not listed here');
-  for (const filters of [{ st: 'store-b' }, { br: 'Brand' }, { size: '100' }, { min: '10' }, { max: '5' }, { q: 'zzz' }, { cat: 'women', oc: 'work', nt: 'oud' }, { ind: 'rated' }]) {
+  for (const filters of [{ st: 'store-b' }, { br: 'Brand' }, { q: 'zzz' }, { cat: 'women', oc: 'work', nt: 'oud' }, { ind: 'rated' }]) {
     assert.deepEqual(ids(filters), everything, 'no filter can hide an announcement: ' + JSON.stringify(filters));
   }
   assert.deepEqual(Array.from(vm.runInContext('list()', coreCatalog([sale], { sec: '' }, rows)), (x) => x.p.id), ['sale-1'], 'the full catalog is still only what is on sale');
-  assert.deepEqual(Array.from(vm.runInContext('list()', coreCatalog([sale], { sec: '', min: '500' }, rows)), (x) => x.p.id), [], 'filters still work on the sale pages');
+  assert.deepEqual(Array.from(vm.runInContext('list()', coreCatalog([sale], { sec: '', q: 'zzz' }, rows)), (x) => x.p.id), [], 'filters still work on the sale pages');
 });

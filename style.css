@@ -1002,8 +1002,9 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 .card.opair small { font-size: 12px; }
 
 /* ---------- The two filters «باقات» and «عروض» ---------- */
-.kind-row { display: flex; gap: 8px; margin: 0 0 10px; }
-.kind-row .chip { flex: 0 0 auto; }
+/* «باقات» and «عروض» are the first two cells of the filter grid, the same size as every other control of the panel (owner, 2026-11-29): the row itself takes no box */
+.kind-row { display: contents; }
+.kind-row .chip { width: 100%; justify-content: center; }
 
 /* ---------- The page of a bundle ----------
    The card of a bundle is a card of a perfume; what the store wrote about the bundle (its pieces and its whole description) is written here. */

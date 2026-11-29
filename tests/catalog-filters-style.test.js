@@ -66,7 +66,7 @@ test('the filter panel has its own quiet styling: compact header, line icons, st
   assert.match(core, /class="filter-chev"/);
   assert.match(core, /data-filter-reset/);
   for (const selector of ['.filter-panel', '.filter-head', '.filter-body', '.filter-grid', '.filter-chev']) rule(selector);
-  assert.match(css, /\.filter-panel input,\.filter-panel select\{[^}]*height:40px/);
+  assert.match(css, /\.filter-panel input,\.filter-panel select\{[^}]*height:32px;[^}]*border-radius:999px/, 'every control is the 32px pill of a «باقات»/«عروض» chip');
   assert.match(css, /\.filter-panel select\{[^}]*appearance|\.filter-panel select\{[^}]*background-image/);
   assert.doesNotMatch(rule('.filter-panel'), /box-shadow|gradient/);
   assert.match(css, /\[dir=rtl\] \.filter-panel select\{background-position:left/);
@@ -98,18 +98,28 @@ function ranking(filters, items) {
   const end = core.indexOf('\n', start);
   const lstart = core.indexOf('function list()');
   const lend = core.indexOf('\n', lstart);
-  const context = vm.createContext({ F: Object.assign({ q: '', cat: '', br: '', st: '', oc: '', nt: '', size: '', min: '', max: '', sort: 0, sec: 'master' }, filters), PERFUMES: items, platformEligibleOffer: (p) => p.platformEligibleOffer });
+  const context = vm.createContext({ F: Object.assign({ q: '', cat: '', br: '', st: '', oc: '', nt: '', sort: 0, sec: 'master' }, filters), PERFUMES: items, platformEligibleOffer: (p) => p.platformEligibleOffer });
   vm.runInContext(chipsList + '\n' + core.slice(start, end) + '\n' + core.slice(lstart, lend), context);
   return vm.runInContext('list()', context).map((x) => x.p.name);
 }
 const mk = (name, brand, o) => Object.assign({ name, brand, sizeMl: 50, rel: 0, ts: 0, cats: [], occs: [], notes: [], ind: [], platformEligibleOffer: { price: 100, avail: true, flags: ['master'] } }, o);
 
-test('the customer filter panel exposes the available product sizes', () => {
-  assert.match(core, /sel\('size',l\.sz,CATALOG_SIZE_OPTIONS\.map/);
-  assert.match(core, /CATALOG_SIZE_OPTIONS=Array\.from\(new Set\(PERFUMES\.map/);
-  assert.match(core, /F\.size===''\|\|Number\(p\.sizeMl\)===Number\(F\.size\)/);
-  assert.match(core, /sz:'الحجم'/);
-  assert.match(core, /sz:'Size'/);
+test('the filter panel has no price or size control and never writes «الكل» (owner, 2026-11-29)', () => {
+  const panel = core.slice(core.indexOf('function filterPanel(l)'), core.indexOf('\n', core.indexOf('function filterPanel(l)')));
+  assert.doesNotMatch(panel, /data-k="min"|data-k="max"|sel\('size'|type="number"/, 'no «السعر من» / «السعر إلى» / «الحجم»');
+  assert.deepEqual([...panel.matchAll(/sel\('([a-z]+)'/g)].map((m) => m[1]), ['cat', 'br', 'st', 'oc', 'nt'], 'the five selects that remain, then the sort select');
+  assert.match(panel, /data-k="sort"/);
+  assert.doesNotMatch(core, /CATALOG_SIZE_OPTIONS|F\.size|F\.min|F\.max|pmin|pmax|\bsz:'(?:الحجم|Size)'/, 'nothing is left of the size and price filters');
+  assert.doesNotMatch(core, /lbl\+' — '|all:'الكل'|all:'All'/, 'a select shows its own name, never «— الكل»');
+  assert.match(core, /function sel\(k,lbl,opts\)\{return '<select data-k="'\+k\+'"'[^\n]*<option value="">'\+lbl\+'<\/option>'/, 'the first option is the select\'s name and clears it');
+});
+
+test('the chips and the selects share one pill, a select with a choice turns gold, and a tap leaves no half-pressed chip', () => {
+  assert.match(css, /\.filter-panel select\.has\{[^}]*color:#fff[^}]*var\(--btn-gold\)/, 'a select that holds a choice looks like a pressed chip');
+  assert.match(read('style.css'), /\.kind-row \{ display: contents; \}/, 'the two chips are the first two cells of the grid');
+  assert.match(core, /classList\.toggle\('has',k=='sort'\?F\.sort!==0:e\.target\.value!==''\)/, 'the page keeps the gold in step with the choice');
+  assert.match(css, /@media \(hover:hover\)\{\.chip:hover\{/, 'hover is for a real pointer only: a finger leaves :hover behind after a tap');
+  assert.match(rule('.chip'), /touch-action:manipulation/);
 });
 
 test('on the Masterpieces page a chip ranks as well as filters: rank 1 comes first', () => {

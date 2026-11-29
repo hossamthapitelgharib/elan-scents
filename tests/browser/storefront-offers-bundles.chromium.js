@@ -68,8 +68,9 @@ const TABLES = {
   catalog_offer_messages: MESSAGES
 };
 
-async function openStore(size) {
-  const { context, problems } = await H.openContext(browser, server, size);
+async function openStore(size, touch) {
+  const device = touch ? { newContext: (o) => browser.newContext(Object.assign({}, o, { hasTouch: true, isMobile: true })) } : browser;
+  const { context, problems } = await H.openContext(device, server, size);
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
   await context.route('**/rest/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -215,6 +216,73 @@ test('the filters «باقات» and «عروض» sit in the filter panel and sw
     // reset goes back to the page's own state: all perfumes, no kind on
     await page.click('[data-filter-reset]');
     assert.deepEqual(await chips(), [['باقات', 'false'], ['عروض', 'false']]);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+for (const size of H.WIDTHS) test('the filter panel is one family at ' + size.width + 'px: every control a 32px pill the size of the others, no price, no size, no «الكل»', async () => {
+  const { context, page, errors } = await openStore(size);
+  try {
+    await page.evaluate(() => go('sec|all'));
+    await page.waitForSelector('#res .card');
+    await page.click('.filter-panel summary');
+    const panel = await page.evaluate(() => {
+      const box = (e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, top: Math.round(r.top) }; };
+      const cells = [...document.querySelectorAll('.filter-panel .filter-grid .chip, .filter-panel .filter-grid select')];
+      return {
+        names: cells.map((c) => c.dataset.okind || c.dataset.k),
+        cells: cells.map(box),
+        search: box(document.querySelector('.filter-panel input[data-k="q"]')),
+        radius: getComputedStyle(cells[2]).borderTopLeftRadius,
+        removed: document.querySelectorAll('.filter-panel [data-k="min"], .filter-panel [data-k="max"], .filter-panel [data-k="size"], .filter-panel input[type="number"]').length,
+        words: document.querySelector('.filter-panel').textContent,
+        options: [...document.querySelectorAll('.filter-panel select option')].map((o) => o.textContent),
+        wide: document.documentElement.scrollWidth <= document.documentElement.clientWidth
+      };
+    });
+    assert.deepEqual(panel.names, ['bun', 'off', 'cat', 'br', 'st', 'oc', 'nt', 'sort'], 'the two chips are the first two cells, then the selects, the sort last');
+    assert.equal(panel.removed, 0, 'no «السعر من» / «السعر إلى» / «الحجم»');
+    assert.doesNotMatch(panel.words, /الكل|السعر من|السعر إلى|الحجم/, 'none of those words anywhere in the panel');
+    assert.equal(panel.options.filter((o) => /—/.test(o)).length, 0, 'a select\'s first option is its own name, not «name — all»');
+    for (const c of panel.cells.concat([panel.search])) assert.equal(c.h, 32, 'each control is as high as a chip');
+    assert.equal(new Set(panel.cells.map((c) => c.w)).size, 1, 'chips and selects are the very same width: ' + panel.cells.map((c) => c.w).join(' '));
+    assert.equal(panel.radius.startsWith('9') || panel.radius.startsWith('1') || parseFloat(panel.radius) >= 16, true, 'a full pill, like the chips');
+    const rows = new Set(panel.cells.map((c) => c.top)).size;
+    assert.equal(rows, size.width < 680 ? 4 : 2, 'two columns on a phone, four on a wider screen: no half-empty row');
+    assert.ok(panel.wide, 'no sideways scroll');
+    // a select that holds a choice turns gold like a pressed chip and goes back when it is cleared
+    const has = (k) => page.evaluate((key) => document.querySelector('.filter-panel select[data-k="' + key + '"]').classList.contains('has'), k);
+    assert.equal(await has('br'), false);
+    await page.selectOption('.filter-panel select[data-k="br"]', { index: 1 });
+    assert.equal(await has('br'), true, 'a chosen brand is gold');
+    await page.selectOption('.filter-panel select[data-k="br"]', { index: 0 });
+    assert.equal(await has('br'), false, 'clearing it (the first option, its own name) takes the gold away');
+    await page.selectOption('.filter-panel select[data-k="sort"]', { index: 2 });
+    assert.equal(await has('sort'), true, 'a sort other than the first is gold');
+    await page.selectOption('.filter-panel select[data-k="sort"]', { index: 0 });
+    assert.equal(await has('sort'), false);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('a chip turned off on a phone does not stay half-pressed (no sticky hover), and the store messages go with «عروض»', async () => {
+  const { context, page, errors } = await openStore(H.WIDTHS[0], true);
+  try {
+    await page.evaluate(() => go('col|offers|offers'));
+    await page.waitForSelector('#res .card');
+    const offx = () => page.evaluate(() => { const e = document.getElementById('offx'); return e ? { hidden: e.hidden, text: e.textContent.trim().length > 0 } : null; });
+    assert.deepEqual(await offx(), { hidden: false, text: true }, 'the «عروض» page opens with its store messages');
+    await page.click('.filter-panel summary');
+    const border = (k) => page.evaluate((key) => new Promise((done) => setTimeout(() => done({ border: getComputedStyle(document.querySelector('[data-okind="' + key + '"]')).borderTopColor, hover: matchMedia('(hover:hover)').matches }), 450)), k);
+    const rest = (await border('bun')).border;
+    await page.tap('[data-okind="off"]');
+    assert.equal((await offx()).hidden, true, '«عروض» turned off: its store messages are gone with it');
+    assert.equal((await border('off')).border, rest, 'a finger leaves :hover behind; the chip that is off must look like the other one that is off');
+    await page.tap('[data-okind="off"]');
+    assert.equal((await offx()).hidden, false, 'turned on again: the messages come back');
+    await page.tap('[data-okind="bun"]');
+    await page.tap('[data-okind="bun"]');
+    assert.equal((await border('bun')).border, rest, 'the same for «باقات» after it is pressed and released');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

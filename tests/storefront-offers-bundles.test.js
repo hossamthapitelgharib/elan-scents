@@ -14,7 +14,7 @@ const end = core.indexOf('\nfunction strip(id)', start);
 const block = core.slice(start, end);
 const escLine = core.split('\n').find((line) => line.startsWith('function esc('));
 
-function sandbox({ lang = 'ar', F = { sec: '', q: '', cat: '', br: '', st: '', oc: '', nt: '', size: '', min: '', max: '', sort: 0 }, offerFor = () => null, perfumes = [], ready = true } = {}) {
+function sandbox({ lang = 'ar', F = { sec: '', q: '', cat: '', br: '', st: '', oc: '', nt: '', sort: 0 }, offerFor = () => null, perfumes = [], ready = true } = {}) {
   const context = vm.createContext({ lang, F, platformEligibleOffer: offerFor, PHB: '<svg class="phb"></svg>', PERFUMES: perfumes, DATA_READY: ready, T: () => ({ view: 'استعرض' }), Math, Number, String, Date, isNaN, Object, Array });
   vm.runInContext(escLine + '\n' + block, context);
   return context;
@@ -57,7 +57,9 @@ test('the block is the only place the storefront reads offers, bundles and disco
     assert.match(loader, new RegExp("ga\\('" + view + "\\?select=[^']*'\\)\\.catch\\(function\\(e\\)\\{console\\.error\\('[a-z_]+_unavailable',e&&e\\.message\\);return\\[\\]\\}\\)"), view + ' is requested and a failure leaves the page working');
   }
   assert.match(loader, /buildOfferData\(d\[17\],d\[18\],d\[19\],d\[20\]\)/);
-  assert.match(core, /h\+=\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l\)\)\+'<div id="res" class="grid"><\/div>'\+\(x\.id=='offers'&&x\.i=='offers'\?offersExtra\(\):''\)/, 'the store-wide messages sit below the page of the «عروض» card only; the bundles are cards of the results grid');
+  assert.match(core, /h\+=\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l\)\)\+'<div id="res" class="grid"><\/div>'\+\(x\.id=='offers'&&x\.i=='offers'\?'<div id="offx">'\+offersExtra\(\)\+'<\/div>':''\)/, 'the store-wide messages sit below the page of the «عروض» card only, in a box the «عروض» chip shows and hides; the bundles are cards of the results grid');
+  assert.match(core, /ox=document\.getElementById\('offx'\)/);
+  assert.match(core, /if\(ox\)ox\.hidden=!F\.off;/, 'turning «عروض» off takes the store messages away with the offers');
 });
 
 test('bundles: only real offers with pieces, one per bundle, cheapest first, no way to buy yet', () => {
@@ -219,16 +221,13 @@ test('the filters «باقات» and «عروض»: the bundles answer the words,
   const { po, pb, pi } = bundleRows();
   c.__po = po; c.__pb = pb; c.__pi = pi;
   run(c, 'buildOfferData(__po,__pb,__pi,[])');
-  const names = (f) => JSON.parse(run(c, 'F=Object.assign({q:"",cat:"",br:"",st:"",oc:"",nt:"",size:"",min:"",max:"",sort:0},' + JSON.stringify(f) + ');JSON.stringify(bundleList().map(function(b){return b.id}))'));
+  const names = (f) => JSON.parse(run(c, 'F=Object.assign({q:"",cat:"",br:"",st:"",oc:"",nt:"",sort:0},' + JSON.stringify(f) + ');JSON.stringify(bundleList().map(function(b){return b.id}))'));
   assert.deepEqual(names({}), ['b1', 'b2'], 'no filter: every bundle, cheapest first');
   assert.deepEqual(names({ sort: 3 }), ['b2', 'b1'], 'price from the highest');
   assert.deepEqual(names({ q: 'ثالث' }), ['b2'], 'the words reach the pieces too');
   assert.deepEqual(names({ q: 'هدايا' }), ['b1'], 'and the store\'s title');
   assert.deepEqual(names({ st: 's2' }), ['b2'], 'a store');
   assert.deepEqual(names({ br: 'ماركة' }), ['b1'], 'a brand of the bundle or of one of its pieces');
-  assert.deepEqual(names({ size: '30' }), ['b1'], 'the size of a piece');
-  assert.deepEqual(names({ min: '400' }), ['b2'], 'the lowest price');
-  assert.deepEqual(names({ max: '300' }), ['b1'], 'the highest price');
   assert.deepEqual(names({ cat: 'men' }), [], 'a bundle has no category');
   assert.deepEqual(names({ oc: 'night' }), [], 'no occasion');
   assert.deepEqual(names({ nt: 'oud' }), [], 'no note');
@@ -238,7 +237,7 @@ test('the filter panel carries the two buttons and the home block is two cards, 
   const chips = core.slice(core.indexOf('function kindChips()'), core.indexOf('function filterPanel(l)'));
   assert.equal((chips.match(/data-okind=/g) || []).length, 1, 'one template makes both buttons');
   assert.match(chips, /\[\['bun',u\.bundles\],\['off',u\.offersW\]\]/, 'the buttons are «باقات» and «عروض»');
-  assert.match(core, /\+kindChips\(\)\+'<div class="filter-grid">'/, 'inside the filter panel, above the selects');
+  assert.match(core, /<div class="filter-grid">'\+kindChips\(\)\+sel\('cat'/, 'inside the filter panel: the first two cells of the grid, before the selects');
   const c = sandbox({ perfumes: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], offerFor: (p) => ({ flags: p.id === 'p3' ? [] : ['offers'] }) });
   const { po, pb, pi } = bundleRows();
   c.__po = po; c.__pb = pb; c.__pi = pi;
