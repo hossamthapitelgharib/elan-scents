@@ -3,6 +3,7 @@
   "sections": {},
   "order": [
     "brands",
+    "x-rtcze",
     "x-f52nr",
     "x-70idw",
     "x-7wf8s",
@@ -76,6 +77,17 @@
         "ar": "سطر تعريفي قصير"
       },
       "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/8f7bd64d2170280a596a.webp"
+    },
+    {
+      "id": "x-rtcze",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-zokh5",
+      "kind": "perfume",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/8a43cbbc1b1d80dd7c9c.webp"
     }
   ],
   "texts": {},
@@ -376,6 +388,10 @@
       "x-lfnvi": {
         "w": 390,
         "h": 130
+      },
+      "x-rtcze": {
+        "w": 340,
+        "h": 510
       }
     }
   }
