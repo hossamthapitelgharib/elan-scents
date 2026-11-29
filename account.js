@@ -94,6 +94,8 @@ function shipmentLine(request) {
 // platform, and «طلباتي» then shows it.
 const payStatusA = { not_started: ['بانتظار الدفع', 'gold'], awaiting_payment: ['بانتظار تأكيد الدفع', 'gold'], paid: ['تم الدفع', 'green'], cod_selected: ['الدفع عند الاستلام', 'blue'], failed: ['تعذر الدفع', 'orange'] };
 const payKindA = { card: 'بطاقة', cod: 'الدفع عند الاستلام', other: 'طريقة أخرى' };
+// Only a provider the platform knows by name is named; anything else is left out rather than printed as the store sent it.
+const payProviderA = { paymob: 'Paymob', kashier: 'Kashier', fawry: 'Fawry' };
 const payWindowOpenA = request => { const win = request.payment_window; return stateA(request) === 'store_confirmed' && !!win && ['issued', 'opened'].includes(win.state) && !['paid', 'cod_selected'].includes(request.payment_status || 'not_started'); };
 function rejectionLine(request) {
   if (stateA(request) !== 'store_rejected' || !request.rejection_reason) return '';
@@ -102,10 +104,15 @@ function rejectionLine(request) {
 function paymentLine(request) {
   const status = request.payment_status || 'not_started', amount = request.payable_amount ?? request.total_amount;
   if (status === 'paid') {
-    return `<div class="pay-box pay-done" role="status"><b>الدفع</b><span>تم دفع ${moneyA(amount, request.currency)}${request.payment_method ? ` (${escA(payKindA[request.payment_method] || request.payment_method)})` : ''}${request.paid_at ? ` في ${dateTimeA(request.paid_at)}` : ''}.</span></div>`;
+    return `<div class="pay-box pay-done" role="status"><b>الدفع</b><span>تم دفع ${moneyA(amount, request.currency)}${request.payment_method ? ` (${escA(payKindA[request.payment_method] || request.payment_method)}${payProviderA[request.payment_provider] ? ` عبر ${payProviderA[request.payment_provider]}` : ''})` : ''}${request.paid_at ? ` في ${dateTimeA(request.paid_at)}` : ''}.</span></div>`;
   }
   if (status === 'cod_selected') {
     return `<div class="pay-box pay-done" role="status"><b>الدفع عند الاستلام</b><span>تدفع ${moneyA(amount, request.currency)} للمندوب عند التسليم.</span></div>`;
+  }
+  if (status === 'failed') {
+    // The provider refused the last attempt and said why. Nothing here calls it a payment: the order is paid only when the provider's confirmation arrives.
+    const again = payWindowOpenA(request) ? ' يمكنك المحاولة مرة أخرى من نافذة الدفع التي فتحها المتجر.' : '';
+    return `<div class="pay-box pay-failed"${again ? ' data-pay-watch' : ''} role="status"><div><b>رفض مزود الدفع العملية${request.payment_failed_at ? ` (${dateTimeA(request.payment_failed_at)})` : ''}</b>${request.payment_failure_reason ? `<span>${escA(request.payment_failure_reason)}</span>` : ''}<span>لم تُسجَّل هذه المحاولة دفعًا لطلبك.${again}</span></div></div>`;
   }
   const win = request.payment_window;
   if (stateA(request) === 'store_confirmed' && win && win.state === 'success_claimed') {

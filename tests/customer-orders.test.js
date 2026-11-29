@@ -105,3 +105,20 @@ test('the customer sees only the time of his own cancellation request, as a list
   const serialized = JSON.stringify(array.request);
   for (const secret of ['private reason', 'private-user', 'private']) assert.equal(serialized.includes(secret), false, secret);
 });
+
+test('the provider\'s refusal text and time reach the customer only while the order stands failed, cut to 500 characters, and the select asks for both columns', async () => {
+  const row = status => ({ id: 'session-9', created_at: '2026-11-29T10:00:00Z', store_order_requests: [{ id: 'request-9', tracking_number: 'ELN-20261129-000009', status: 'store_confirmed', subtotal: 100, total_amount: 100, currency: 'EGP', payment_status: status, payment_provider: 'paymob', payment_failure_reason: 'x'.repeat(900), payment_failed_at: '2026-11-29T10:05:00Z', store_order_request_items: [] }] });
+  for (const status of ['failed', 'paid', 'awaiting_payment']) {
+    const { res, requests } = await run('customer', {}, async () => response([row(status)]));
+    assert.equal(res.status, 200);
+    const select = requests.find(item => item.url.pathname === '/rest/v1/checkout_sessions').url.searchParams.get('select');
+    assert.match(select, /payment_failure_reason,payment_failed_at/, 'the query asks for the refusal text and its time');
+    const request = res.body.sessions[0].store_order_requests[0];
+    if (status === 'failed') {
+      assert.equal(request.payment_failure_reason.length, 500, 'the text is cut to 500 characters');
+      assert.equal(request.payment_failed_at, '2026-11-29T10:05:00Z');
+    } else {
+      assert.equal('payment_failure_reason' in request, false, `no refusal text for an order that is ${status}`);
+    }
+  }
+});

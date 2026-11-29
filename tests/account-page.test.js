@@ -287,3 +287,25 @@ test('a payment window being open is watched every ten seconds, only while the t
   await tick(); await tick();
   assert.equal(reads() > before, true, 'an open window is read again, so a cancellation or a confirmation shows by itself');
 });
+
+test('«طلباتي» shows how a payment ended in the customer\'s words: the method and provider that paid, cash on delivery, and the provider\'s own refusal as text', async () => {
+  const p = page({ session: { access_token: 'customer-jwt' } });
+  await tick(); await tick();
+  const paid = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'paid', payment_method: 'card', payment_provider: 'paymob', payable_amount: 10, paid_at: '2026-11-29T10:00:00Z'`)})`);
+  assert.match(paid, /بطاقة عبر Paymob/, 'the method and the provider that confirmed it');
+  const strange = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'paid', payment_method: 'card', payment_provider: '<b>evil</b>', payable_amount: 10`)})`);
+  assert.doesNotMatch(strange, /evil|عبر/, 'a provider the platform does not know by name is left out, never printed as sent');
+  const cod = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'cod_selected', payable_amount: 10`)})`);
+  assert.match(cod, /الدفع عند الاستلام/);
+  const refusal = '<img src=x onerror="window.__xss=1"> رصيد غير كافٍ';
+  const failed = p.run(`paymentLine(${ORDER(`, status: 'store_confirmed', payment_status: 'failed', payable_amount: 10, payment_failure_reason: ${JSON.stringify(refusal)}, payment_failed_at: '2026-11-29T10:05:00Z', payment_window: { state: 'opened' }`)})`);
+  assert.match(failed, /رفض مزود الدفع العملية/);
+  assert.match(failed, /رصيد غير كافٍ/, 'the provider\'s words are shown');
+  assert.doesNotMatch(failed, /<img/, 'and only as text');
+  assert.match(failed, /لم تُسجَّل هذه المحاولة دفعًا لطلبك/, 'a refused attempt is never called a payment');
+  assert.match(failed, /المحاولة مرة أخرى/, 'while the store\'s window is still open the customer is told he may try again');
+  assert.match(failed, /data-pay-watch/, 'the order keeps being read while the window is open, so a second attempt that pays shows by itself');
+  assert.doesNotMatch(failed, /data-pay-window|order-pay|<button/, 'with no button here');
+  const closed = p.run(`paymentLine(${ORDER(`, status: 'cancelled', payment_status: 'failed', payable_amount: 10, payment_failure_reason: 'declined'`)})`);
+  assert.doesNotMatch(closed, /المحاولة مرة أخرى|data-pay-watch/, 'no invitation to try again, and no reading, once the order is closed');
+});

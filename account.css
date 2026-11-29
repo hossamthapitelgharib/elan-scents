@@ -219,3 +219,8 @@ body.acct .archive-form .ghost { min-height: 44px; padding-inline: 22px; }
   body.acct .acct-steps li { font-size: 11px; }
   body.acct .acct-order.is-past .acct-order-top { align-items: flex-start; }
 }
+
+/* The payment provider refused the last attempt: its words, then what that means for the order. */
+body.acct .pay-failed { border-color: #ecc4a4; background: #fff6ef; }
+body.acct .pay-failed b { color: #9a4a12; }
+body.acct .pay-failed span { overflow-wrap: anywhere; }
