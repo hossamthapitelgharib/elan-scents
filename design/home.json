@@ -15,6 +15,7 @@
     "occ",
     "x-52jbo",
     "soon",
+    "x-z200i",
     "stores",
     "x-lfnvi"
   ],
@@ -88,6 +89,17 @@
       "ref": "x-zokh5",
       "kind": "perfume",
       "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/8a43cbbc1b1d80dd7c9c.webp"
+    },
+    {
+      "id": "x-z200i",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-wwmuw",
+      "kind": "perfume",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/bdc4e94d42e9ffe6908f.webp"
     }
   ],
   "texts": {},
@@ -401,6 +413,10 @@
         "h": 130
       },
       "x-rtcze": {
+        "w": 340,
+        "h": 510
+      },
+      "x-z200i": {
         "w": 340,
         "h": 510
       }
