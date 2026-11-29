@@ -18,9 +18,12 @@ insert into public.store_order_request_items (request_id,store_product_id,produc
 select r.id,c.store_product_id,c.product_size_id,c.product_name,1,c.price,c.price,c.currency from public.store_order_requests r cross join idem_context c where r.tracking_number='TEST-IDEMPOTENCY-STORE-20261010';
 
 update public.store_order_requests set status='store_confirmed',updated_at=now() where tracking_number='TEST-IDEMPOTENCY-STORE-20261010';
+insert into public.store_payment_channels (store_id, provider, verification_key, status, verified_at)
+select r.store_id, 'test-provider', 'unit-test-verification-key', 'verified', now() from public.store_order_requests r where r.tracking_number='TEST-IDEMPOTENCY-STORE-20261010'
+on conflict (store_id, provider) do nothing;
 select public.record_payment_event(
   r.store_id,
-  jsonb_build_object('trackingNumber', r.tracking_number, 'eventId', 'idem-pay-evt-20261010', 'eventType', 'payment.succeeded',
+  jsonb_build_object('trackingNumber', r.tracking_number, 'eventId', 'idem-pay-evt-20261010', 'eventType', 'payment.succeeded', 'provider', 'test-provider',
                      'providerTransactionId', 'idem-txn-20261010', 'amount', r.payable_amount, 'currency', 'EGP')) as payment_result
 from public.store_order_requests r where r.tracking_number='TEST-IDEMPOTENCY-STORE-20261010';
 

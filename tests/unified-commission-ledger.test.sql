@@ -55,7 +55,9 @@ begin
   -- (stage 1/2) The store approves, a trusted payment event says the customer paid, and only then may the order ship and the
   -- merchant's own notice match the platform's first notice.
   update public.store_order_requests set status = 'store_confirmed' where id = v_request;
-  perform public.record_payment_event(v_store, jsonb_build_object('trackingNumber', v_tracking, 'eventId', 'commission-pay-evt-1', 'eventType', 'payment.succeeded',
+  -- (stage 2) the payment is confirmed only through a merchant channel the platform has verified; this fixture stands for one.
+  insert into public.store_payment_channels (store_id, provider, verification_key, status, verified_at) values (v_store, 'test-provider', 'unit-test-verification-key', 'verified', now()) on conflict (store_id, provider) do nothing;
+  perform public.record_payment_event(v_store, jsonb_build_object('trackingNumber', v_tracking, 'eventId', 'commission-pay-evt-1', 'eventType', 'payment.succeeded', 'provider', 'test-provider',
     'providerTransactionId', 'commission-txn-1', 'amount', (select payable_amount from public.store_order_requests where id = v_request), 'currency', 'EGP'));
   assert exists (select 1 from public.platform_order_notices where request_id = v_request), 'the platform first notice exists before the merchant reports';
 

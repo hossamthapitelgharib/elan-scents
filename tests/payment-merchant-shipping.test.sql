@@ -2,9 +2,12 @@
 -- (docs/implementation-phase-2-payment-merchant-shipping.ar.md).
 -- Run AFTER the migration (or with the migration text first, in the same transaction), as the project owner. Everything is rolled back.
 -- Synthetic users only; the catalog and the stores are read, and the few catalog rows that change (stock, price) change inside the transaction.
--- Updated 16 Nov 2026 for stage 1 (the merchant's own payment window replaces the customer's payment chooser and the store's payment-method list).
--- Order of the story: no window address -> no approval; merchant approval; the customer opens the merchant's window; a signed event (never the browser) settles it;
--- the FIRST platform notice and the cart; the merchant's notice matched against it; shipping events; delivery proof; a second order; rejection; failure and retry.
+-- Updated 16 Nov 2026 for stage 1 (the merchant's own payment window replaces the customer's payment chooser and the store's payment-method list) and
+-- 28 Nov 2026 for stage 2 (a payment is the provider's own sealed notice through a channel the platform verified, recorded as the provider states it;
+-- the approval takes neither shipping nor a total from the merchant; the rules of the payment itself are tested in neutral-payment-confirmation.test.sql).
+-- Order of the story: no window address -> no approval; merchant approval; the customer opens the merchant's window; a provider notice through a verified channel
+-- (never the browser, never the merchant) settles it; the FIRST platform notice and the cart; the merchant's notice matched against it; shipping events;
+-- delivery proof; rejection; failure and retry.
 begin;
 
 do $$
@@ -33,6 +36,7 @@ declare
   v_id3 uuid;
   v_trk3 text;
   v_notice jsonb;
+  v_paid numeric;
 begin
   select sp.store_id into v_store_a from public.store_products sp join public.stores s on s.id = sp.store_id
    where s.status = 'active' group by sp.store_id having count(*) >= 2 order by sp.store_id limit 1;
@@ -114,6 +118,13 @@ begin
   end;
   begin
     perform public.record_payment_event(v_store_b, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'x1', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TX', 'amount', v_sub));
+    raise exception 'FAIL: a payment was recorded with no provider channel';
+  exception when raise_exception then
+    assert sqlerrm = 'Payment channel is not verified', 'no verified channel, no payment: ' || sqlerrm;
+  end;
+  insert into public.store_payment_channels (store_id, provider, verification_key, status, verified_at) values (v_store_b, 'paymob', 'unit-test-verification-key', 'verified', now());
+  begin
+    perform public.record_payment_event(v_store_b, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'x1', 'eventType', 'payment.succeeded', 'provider', 'paymob', 'providerTransactionId', 'TX', 'amount', v_sub));
     raise exception 'FAIL: a foreign merchant paid the order';
   exception when raise_exception then
     assert sqlerrm = 'Order not found', 'nor mark it paid: ' || sqlerrm;
@@ -134,17 +145,17 @@ begin
     assert sqlerrm = 'A rejection needs a reason', 'rejection needs a reason: ' || sqlerrm;
   end;
   begin
-    perform public.merchant_review_order(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'decision', 'approve', 'total', 1, 'paymentWindowUrl', 'https://pay.example.com/w'));
-    raise exception 'FAIL: a total below the products was accepted';
+    perform public.merchant_review_order(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'decision', 'approve', 'paymentWindowUrl', 'https://elsewhere.example.net/w'));
+    raise exception 'FAIL: a payment window outside the store''s payment hosts was accepted';
   exception when raise_exception then
-    assert sqlerrm = 'Total is below the products total', 'the total cannot undercut the products: ' || sqlerrm;
+    assert sqlerrm like 'The payment window address is not on the store''s list of payment hosts%', 'the window must be on the store''s own payment hosts: ' || sqlerrm;
   end;
-  v_res := public.merchant_review_order(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'decision', 'approve', 'eventId', 'dec-1', 'shipping', 30, 'paymentWindowUrl', 'https://pay.example.com/checkout'));
-  v_total := v_sub + 30;
-  assert v_res->>'status' = 'store_confirmed' and (v_res->>'payableAmount')::numeric = v_total, 'approved; the payable amount is products plus shipping';
+  v_res := public.merchant_review_order(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'decision', 'approve', 'eventId', 'dec-1', 'shipping', 30, 'total', 1, 'paymentWindowUrl', 'https://pay.example.com/checkout'));
+  v_total := v_sub;
+  assert v_res->>'status' = 'store_confirmed' and (v_res->>'payableAmount')::numeric = v_total, 'approved; the approval took neither the shipping nor the total the merchant sent: the products only until the merchant''s window and the provider decide the rest';
   assert (public.merchant_review_order(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'decision', 'approve', 'eventId', 'dec-1', 'shipping', 99, 'paymentWindowUrl', 'https://pay.example.com/other'))->>'duplicate')::boolean, 'a replayed decision changes nothing';
   select * into v_req from public.store_order_requests where id = v_id;
-  assert v_req.approved_at is not null and v_req.payable_amount = v_total and v_req.total_amount = v_total, 'the terms are frozen on the order';
+  assert v_req.approved_at is not null and v_req.payable_amount = v_total and v_req.total_amount = v_total and coalesce(v_req.shipping_amount, 0) = 0, 'the terms are frozen on the order';
   assert (select url from public.payment_windows where request_id = v_id) = 'https://pay.example.com/checkout' and (select state from public.payment_windows where request_id = v_id) = 'issued', 'the merchant''s window is recorded once, with the first decision''s address';
   begin
     update public.store_order_requests set payable_amount = 1 where id = v_id;
@@ -191,18 +202,21 @@ begin
   assert (select payment_status from public.store_order_requests where id = v_id) = 'not_started', 'opening the window is not paying';
   assert (select count(*) from public.platform_order_notices where request_id = v_id) = 0 and (select count(*) from public.cart_items where user_id = v_u1) = 3, 'opening is not paying: no notice, the cart stays';
 
-  -- 8. The signed event settles it. A wrong amount or currency settles nothing; the browser's return changes nothing.
-  v_res := public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'pay-ev-1', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TXN-1', 'amount', v_total - 1, 'provider', 'paymob'));
-  assert v_res->>'outcome' = 'amount_mismatch' and (v_res->>'applied')::boolean is false, 'a wrong amount is recorded and not applied';
-  v_res := public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'pay-ev-2', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TXN-1', 'amount', v_total, 'currency', 'USD', 'provider', 'paymob'));
-  assert v_res->>'outcome' = 'currency_mismatch', 'a wrong currency is recorded and not applied';
+  -- 8. The provider's own sealed notice settles it (a verified channel stands for it: the sealing is the Worker's job, tested in provider-notice.test.js).
+  --    The merchant added its shipping inside its own window, so the provider confirms the products plus shipping; the platform records what the provider states.
+  insert into public.store_payment_channels (store_id, provider, verification_key, status, verified_at) values (v_store_a, 'paymob', 'unit-test-verification-key', 'verified', now());
+  v_paid := v_total + 30;
+  v_res := public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'pay-ev-2', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TXN-1', 'amount', v_paid, 'currency', 'USD', 'provider', 'paymob'));
+  assert v_res->>'outcome' = 'currency_mismatch' and (v_res->>'applied')::boolean is false, 'a wrong currency is recorded and not applied';
   assert (select payment_status from public.store_order_requests where id = v_id) = 'not_started' and (select count(*) from public.platform_order_notices where request_id = v_id) = 0, 'still unpaid; no first notice yet';
-  assert (select count(*) from public.order_payment_events where request_id = v_id) = 2, 'both events are in the log';
+  assert (select count(*) from public.order_payment_events where request_id = v_id) = 1, 'the event is in the log';
   v_res := public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'pay-ev-3', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TXN-1',
-            'paymentReference', 'PAYREF-1', 'amount', v_total, 'currency', 'EGP', 'provider', 'paymob', 'occurredAt', '2026-11-10T10:00:00Z'));
-  assert (v_res->>'applied')::boolean and v_res->>'paymentStatus' = 'paid', 'the signed success is applied';
+            'paymentReference', 'PAYREF-1', 'paymentMethod', 'card', 'amount', v_paid, 'currency', 'EGP', 'provider', 'paymob', 'occurredAt', '2026-11-10T10:00:00Z'));
+  assert (v_res->>'applied')::boolean and v_res->>'paymentStatus' = 'paid', 'the provider''s success is applied';
+  v_total := v_paid;
   select * into v_req from public.store_order_requests where id = v_id;
   assert v_req.payment_status = 'paid' and v_req.payment_method = 'card' and v_req.payment_provider = 'paymob' and v_req.payment_reference = 'PAYREF-1' and v_req.paid_at is not null, 'the payment is recorded on the order';
+  assert v_req.payable_amount = v_paid and v_req.total_amount = v_paid and v_req.shipping_amount is null, 'the confirmed amount is recorded as the provider stated it (the shipping inside it is not split by Elan)';
   assert v_req.merchant_order_number is null and v_req.merchant_invoice_number is null, 'no merchant number just because it was paid';
 
   -- 9. The first platform notice (once, immutable) and the paid lines leaving the cart (once, only this store's).
@@ -315,32 +329,6 @@ begin
   perform set_config('request.jwt.claims', '{}', true);
   perform set_config('request.jwt.claim.sub', '', true);
 
-  -- 13. A second order goes through the same cycle: approved with its own window, paid by a trusted event, first notice, cart, then the same shipping.
-  insert into public.cart_items (user_id, store_product_id, quantity) values (v_u2, a1.id, 1), (v_u2, b1.id, 1);
-  v_res := public.place_store_order_server(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'phase2-key-0002'), v_u2);
-  v_id2 := (v_res->>'id')::uuid; v_trk2 := v_res->>'trackingNumber';
-  perform public.merchant_review_order(v_store_a, jsonb_build_object('trackingNumber', v_trk2, 'decision', 'approve', 'shipping', 20, 'paymentWindowUrl', 'https://pay.example.com/second'));
-  select * into v_req from public.store_order_requests where id = v_id2;
-  v_total2 := v_req.payable_amount;
-  assert v_total2 = v_req.subtotal + 20, 'the second order''s payable amount is products plus shipping';
-  assert (select count(*) from public.platform_order_notices where request_id = v_id2) = 0 and (select count(*) from public.cart_items where user_id = v_u2) = 2, 'approved is not paid: no notice, the cart stays';
-  v_res := public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk2, 'eventId', 'second-ev-1', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TXN-C', 'amount', v_total2, 'provider', 'x'));
-  assert (v_res->>'applied')::boolean, 'the trusted event settles the second order';
-  select * into v_req from public.store_order_requests where id = v_id2;
-  assert v_req.payment_status = 'paid' and v_req.cart_cleared_at is not null, 'recorded on the order, cart cleared';
-  assert (select count(*) from public.platform_order_notices where request_id = v_id2) = 1, 'the first notice exists';
-  assert (select count(*) from public.cart_items where user_id = v_u2 and store_product_id = a1.id) = 0 and (select count(*) from public.cart_items where user_id = v_u2 and store_product_id = b1.id) = 1, 'only the paid store''s line left the cart';
-  select coalesce(jsonb_agg(jsonb_build_object('productSizeId', i.product_size_id, 'quantity', i.quantity, 'unitPrice', i.unit_price, 'currency', i.currency,
-           'total', i.line_total, 'platformOrderNumber', i.platform_order_number) order by i.id), '[]'::jsonb) into v_items from public.store_order_request_items i where i.request_id = v_id2;
-  v_res := public.receive_store_order_notification(jsonb_build_object('trackingNumber', v_trk2, 'status', 'completed', 'subtotal', (select subtotal from public.store_order_requests where id = v_id2),
-     'shipping', 20, 'total', v_total2, 'currency', 'EGP', 'merchantOrderNumber', 'M-2002', 'merchantInvoiceNumber', 'INV-3002', 'paymentReference', 'TXN-C',
-     'customer', jsonb_build_object('id', v_u2, 'name', 'منى سمير فتحي عبد', 'phone', '01112345678', 'address', 'الجيزة'), 'items', v_items,
-     'shipment', jsonb_build_object('carrier', 'Bosta', 'trackingCode', 'BW-9', 'status', 'handed_to_carrier'), 'idempotencyKey', 'p2-second-n1'));
-  assert (v_res->>'matched')::boolean, 'the second order''s notice matches: ' || v_res::text;
-  assert (select merchant_order_number from public.store_order_requests where id = v_id2) = 'M-2002', 'merchant numbers recorded after the match';
-  v_res := public.record_shipment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk2, 'eventId', 'second-sh-1', 'status', 'delivered'));
-  assert (v_res->>'saleProven')::boolean, 'the sale is proven by delivery too';
-
   -- 14. Rejection (reason mandatory, closes the order, no payment afterwards) and a failed payment event that is followed by a good one.
   insert into public.cart_items (user_id, store_product_id, quantity) values (v_u2, a2.id, 1);
   v_res := public.place_store_order_server(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'phase2-key-0003'), v_u2);
@@ -355,7 +343,8 @@ begin
   exception when raise_exception then
     assert sqlerrm like 'Order has no open payment window%', 'no window on a rejected order: ' || sqlerrm;
   end;
-  assert (public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk3, 'eventId', 'rej-pay-1', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TXN-R', 'amount', 100, 'provider', 'x'))->>'outcome') = 'state_rejected', 'a payment event for a rejected order is recorded, not applied';
+  assert (public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk3, 'eventId', 'rej-pay-1', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TXN-R', 'amount', 100, 'provider', 'paymob'))->>'outcome') = 'state_rejected', 'a payment event for a rejected order is recorded, not applied';
+  assert exists (select 1 from public.order_discrepancies where request_id = v_id3 and kind = 'payment_without_approval'), 'and the money that arrived for it is a discrepancy case for the admin';
   assert (select payment_status from public.store_order_requests where id = v_id3) = 'not_started', 'a rejected order never had a payment';
 
   insert into public.cart_items (user_id, store_product_id, quantity) values (v_u1, a2.id, 1);
@@ -366,9 +355,11 @@ begin
   v_res := public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk3, 'eventId', 'fail-1', 'eventType', 'payment.failed', 'reason', 'card declined', 'provider', 'paymob'));
   assert v_res->>'outcome' = 'failed_recorded' and (v_res->>'applied')::boolean is false, 'a signed failure is recorded and applies nothing';
   assert (select payment_status from public.store_order_requests where id = v_id3) = 'not_started', 'a failure inside the window leaves the order unpaid (the window decides what happens next)';
+  assert (select payment_failure_reason from public.store_order_requests where id = v_id3) = 'card declined', 'the provider''s words are kept on the order';
   assert (select count(*) from public.platform_order_notices where request_id = v_id3) = 0 and (select count(*) from public.cart_items where user_id = v_u1 and store_product_id = a2.id) = 1, 'a failed payment writes no notice and keeps the cart';
   v_res := public.record_payment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk3, 'eventId', 'ok-1', 'eventType', 'payment.succeeded', 'providerTransactionId', 'TXN-9', 'amount', v_req.payable_amount, 'provider', 'paymob'));
   assert (v_res->>'applied')::boolean, 'the later success is settled';
+  assert (select payment_failure_reason from public.store_order_requests where id = v_id3) is null, 'and the earlier refusal is cleared';
   assert (select payment_reference from public.store_order_requests where id = v_id3) = 'TXN-9', 'with no separate reference the transaction id is the reference';
 
   -- 15. EGP only, at every step.

@@ -234,7 +234,8 @@ begin
   assert (public.merchant_window_closed(v_store, jsonb_build_object('trackingNumber', v_trk, 'reason', 'timeout'))->>'ignored')::boolean and (select status from public.store_order_requests where id = v_id) = 'store_confirmed', 'the store reporting its window over does not cancel an order whose customer came back with OK: a confirmation may still arrive';
   -- A trusted payment still settles it (the interim signed event, until the neutral adapters of stage 2) and then nothing can cancel it.
   v_amount := 360;
-  v_fin := public.record_payment_event(v_store, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'stage1-evt-1', 'eventType', 'payment.succeeded',
+  insert into public.store_payment_channels (store_id, provider, verification_key, status, verified_at) values (v_store, 'test-provider', 'unit-test-verification-key', 'verified', now()) on conflict (store_id, provider) do nothing;  -- (stage 2) a verified channel of the merchant's provider stands for the provider's own sealed notice
+  v_fin := public.record_payment_event(v_store, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'stage1-evt-1', 'eventType', 'payment.succeeded', 'provider', 'test-provider',
              'providerTransactionId', 'stage1-txn-1', 'amount', v_amount, 'currency', 'EGP'));
   assert (v_fin->>'applied')::boolean, 'a trusted payment event settles the approved order';
   assert (select payment_status from public.store_order_requests where id = v_id) = 'paid', 'paid';
@@ -262,10 +263,11 @@ begin
   assert exists (select 1 from public.notifications where request_id = v_id and user_id = v_u1 and type = 'order_cancelled' and body like 'تم إلغاء المعاملة برغبة العميل%' and payload->>'paymentMade' = 'false' and payload->>'byCustomer' = 'true'), 'the customer is told in the owner''s words';
   assert exists (select 1 from public.notifications where request_id = v_id and recipient_role = 'platform_admin' and type = 'order_cancelled' and body like 'تم إلغاء المعاملة برغبة العميل%'), 'the platform dashboard is told in the same words';
   assert exists (select 1 from public.notifications n join public.store_accounts sa on sa.user_id = n.user_id where n.request_id = v_id and n.type = 'order_cancelled') or not exists (select 1 from public.store_accounts where store_id = v_store), 'the store''s own dashboard users are told when the store has any';
-  -- A payment that arrives for a cancelled order is not applied (a mismatch case for the admin in stage 3).
-  v_fin := public.record_payment_event(v_store, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'stage1-evt-2', 'eventType', 'payment.succeeded',
+  -- A payment that arrives for a cancelled order is not applied (a discrepancy case for the admin since stage 2).
+  v_fin := public.record_payment_event(v_store, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'stage1-evt-2', 'eventType', 'payment.succeeded', 'provider', 'test-provider',
              'providerTransactionId', 'stage1-txn-2', 'amount', 480, 'currency', 'EGP'));
-  assert not (v_fin->>'applied')::boolean and v_fin->>'outcome' = 'state_rejected', 'no payment is applied to a cancelled order';
+  assert not (v_fin->>'applied')::boolean and v_fin->>'outcome' = 'late_after_cancel', 'no payment is applied to a cancelled order (stage 2: it is kept as a discrepancy for the admin)';
+  assert exists (select 1 from public.order_discrepancies where request_id = v_id and kind = 'payment_after_cancel'), 'the money that arrived after the cancellation is a discrepancy case, not lost';
   assert (select payment_status from public.store_order_requests where id = v_id) = 'not_started', 'the order did not become paid';
 
   -- 11. Cancelling in the window (the cancel button of the merchant's page) and the clock.

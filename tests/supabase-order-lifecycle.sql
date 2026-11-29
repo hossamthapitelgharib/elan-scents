@@ -50,9 +50,12 @@ update public.store_order_requests set status='store_confirmed',updated_at=now()
 
 -- The customer pays in the merchant's window; the trusted payment event (the interim signed one, until the neutral adapters of stage 2)
 -- records it and the platform writes its first notice.
+insert into public.store_payment_channels (store_id, provider, verification_key, status, verified_at)
+select r.store_id, 'test-provider', 'unit-test-verification-key', 'verified', now() from public.store_order_requests r where r.tracking_number='TEST-LIFECYCLE-STORE-20261009'
+on conflict (store_id, provider) do nothing;
 select public.record_payment_event(
   r.store_id,
-  jsonb_build_object('trackingNumber', r.tracking_number, 'eventId', 'lifecycle-pay-evt-20261009', 'eventType', 'payment.succeeded',
+  jsonb_build_object('trackingNumber', r.tracking_number, 'eventId', 'lifecycle-pay-evt-20261009', 'eventType', 'payment.succeeded', 'provider', 'test-provider',
                      'providerTransactionId', 'lifecycle-txn-20261009', 'amount', r.payable_amount, 'currency', 'EGP')) as payment_result
 from public.store_order_requests r
 where r.tracking_number='TEST-LIFECYCLE-STORE-20261009';

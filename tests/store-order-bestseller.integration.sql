@@ -88,7 +88,8 @@ begin
   -- first notice exists, and only then can the merchant's own notice match it.
   PERFORM public.merchant_review_order(v_sp.store_id, jsonb_build_object('trackingNumber', v_tracking, 'decision', 'approve', 'shipping', 0,
     'paymentWindowUrl', 'https://merchant.example.invalid/pay/' || v_tracking));
-  PERFORM public.record_payment_event(v_sp.store_id, jsonb_build_object('trackingNumber', v_tracking, 'eventId', 'bestseller-pay-evt-1', 'eventType', 'payment.succeeded',
+  insert into public.store_payment_channels (store_id, provider, verification_key, status, verified_at) values (v_sp.store_id, 'test-provider', 'unit-test-verification-key', 'verified', now()) on conflict (store_id, provider) do nothing;
+  PERFORM public.record_payment_event(v_sp.store_id, jsonb_build_object('trackingNumber', v_tracking, 'eventId', 'bestseller-pay-evt-1', 'eventType', 'payment.succeeded', 'provider', 'test-provider',
     'providerTransactionId', 'bestseller-txn-1', 'amount', (SELECT payable_amount FROM public.store_order_requests WHERE id = v_request_id), 'currency', 'EGP'));
   ASSERT (SELECT count(*) FROM public.platform_order_notices WHERE request_id = v_request_id) = 1, 'the first platform notice exists before the merchant reports';
 
