@@ -407,8 +407,8 @@
       },
       "hero": {
         "style": {
-          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/3fd552e539d2453d8c2c.webp",
-          "color": "#b8860b"
+          "color": "#b8860b",
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/76704efaa6e8e23930ea.jpg"
         }
       },
       "hero:magic": {
