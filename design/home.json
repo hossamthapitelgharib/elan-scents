@@ -351,7 +351,8 @@
       },
       "hero": {
         "style": {
-          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/3fd552e539d2453d8c2c.webp"
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/3fd552e539d2453d8c2c.webp",
+          "color": "#b8860b"
         }
       },
       "hero:magic": {
@@ -359,6 +360,16 @@
           "fontFamily": "Amiri",
           "fontSize": 20,
           "color": "#b8860b"
+        }
+      },
+      "card:1or4dxq": {
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/0ea4fb1db28613c70fe4.webp"
+        }
+      },
+      "card:1ngnbdy": {
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/a4c184b4064b151ff50a.webp"
         }
       }
     },
