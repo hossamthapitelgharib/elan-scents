@@ -92,7 +92,7 @@
       },
       "ref": "x-zokh5",
       "kind": "perfume",
-      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/8a43cbbc1b1d80dd7c9c.webp"
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/7c5e5f36032c804b3827.webp"
     },
     {
       "id": "x-z200i",
@@ -481,6 +481,14 @@
         "w": 340,
         "h": 340,
         "beside": "x-yzl80"
+      },
+      "card:1or4dxq": {
+        "w": 177,
+        "h": 177
+      },
+      "card:1ngnbdy": {
+        "w": 177,
+        "h": 177
       }
     }
   }
