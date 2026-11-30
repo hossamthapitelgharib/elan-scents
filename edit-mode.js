@@ -1177,12 +1177,15 @@
   /* ---------- tools: the editor's menu is built from this list, so a new capability = one new register() call ---------- */
   var TOOLS = [];
   function registerTool(t) { TOOLS = TOOLS.filter(function (x) { return x.id !== t.id; }).concat([t]); }
-  /* The order of the right-click menu (owner, 2026-11-11): what belongs to text first (edit, format, new text block, new text), then pictures and videos
+  /* The order of the right-click menu. Owner, 2026-11-30: «أبعاد العنصر» first, then «فتح الصفحة», then «تعديل المحتوى» (only on a section or perfume card made by the editor),
+     and after them what the owner had asked for on 2026-11-11: what belongs to text first (edit, format, new text block, new text), then pictures and videos
      (upload, delete, new picture), then the banner, the section, the perfume card, the brand and the store; everything else follows in the order it was registered
      (the registered order itself stays the original editor's: tests/fixtures/elan-original-tools-golden.json).
-     «أبعاد العناصر» comes right after those twelve (owner, 2026-11-25: «ضبط الأبعاد أحيانًا لا يعمل»): it was the 19th of 21 and sat below the bottom of the menu on every window height
-     (the menu scrolls inside itself), so on an element it looked as if the item was not there; it is the next thing the owner reaches for after choosing an element. */
-  var MENU_ORDER = ['edit_text', 'format', 'create_text_block', 'create_text', 'media', 'media_delete', 'create_image', 'create_banner', 'create_section', 'create_perfume', 'create_brand', 'create_store', 'size_preset'];
+     «أبعاد العنصر» used to come 13th (owner, 2026-11-25: «ضبط الأبعاد أحيانًا لا يعمل»: it was the 19th of 21 and sat below the bottom of the menu, which scrolls inside itself);
+     first place is the same remedy, and what the owner reaches for most. Four tools are not in the menu any more (owner, 2026-11-30): «نسخ العنصر» (copy), «تنزيل العنصر للمكتبة كملف»
+     (library_download), «ضعه في صف واحد جنب العنصر اللي فوقه» (row_join) and «رجّعه في صف لوحده» (row_split). They stay registered with show:false, like go_back / go_home,
+     so tool.run, the original editor's order and the code that lays rows out keep working. */
+  var MENU_ORDER = ['size_preset', 'open', 'edit_content', 'edit_text', 'format', 'create_text_block', 'create_text', 'media', 'media_delete', 'create_image', 'create_banner', 'create_section', 'create_perfume', 'create_brand', 'create_store'];
   function menuRank(t, at) { var k = MENU_ORDER.indexOf(t.id); return (k === -1 ? MENU_ORDER.length : k) * 1000 + at; }
   function toolList(i) {
     return TOOLS.filter(function (t) { return !t.show || t.show(i); }).map(function (t, at) { return { t: t, rank: menuRank(t, at) }; })
@@ -1216,21 +1219,21 @@
   registerTool({ id: 'media', label: 'رفع صورة أو فيديو داخل العناصر أو الهيرو', ui: 'media', when: function (i) { return !!i && ['text', 'text_block'].indexOf(i.type) === -1; }, run: function (c) { return mediaPrompt(c.id).then(function (src) { setMedia(c.id, src); return null; }); } });
   registerTool({ id: 'media_delete', label: 'حذف ميديا الكارت أو الهيرو إلى الأرشيف', when: function (i) { return !!i && !!i.hasMedia; }, run: deleteMedia });
   registerTool({ id: 'edit_text', label: 'تعديل النص بالكيبورد', when: function (i) { return !!(i && i.textId && i.type !== 'image' && i.type !== 'video'); }, run: function (c) { var id = (c.info && c.info.textId) || c.id; select(id); startText(id); return null; } });
-  registerTool({ id: 'copy', label: 'نسخ العنصر', when: function (i) { return !!(i && (i.isBlock || i.copyKind)); }, run: function (c) { return execute('element.duplicate', { elementId: c.id }, {}); } });
+  registerTool({ id: 'copy', label: 'نسخ العنصر', show: function () { return false; }, when: function (i) { return !!(i && (i.isBlock || i.copyKind)); }, run: function (c) { return execute('element.duplicate', { elementId: c.id }, {}); } });
   registerTool({ id: 'archive', label: 'حذف العنصر إلى الأرشيف', when: has, run: function (c) { archive(c.id); return null; } });
   /* The top bar belongs to the whole site, not to a page: it is not saved to the library or downloaded from it. */
   function notBar(i) { return has(i) && i.kind !== 'top-bar'; }
   registerTool({ id: 'library_save', label: 'حفظ العنصر في المكتبة', when: notBar, run: saveToLibrary });
-  registerTool({ id: 'library_download', label: 'تنزيل العنصر للمكتبة كملف', when: notBar, run: downloadFromLibrary });
+  registerTool({ id: 'library_download', label: 'تنزيل العنصر للمكتبة كملف', show: function () { return false; }, when: notBar, run: downloadFromLibrary });
   registerTool({ id: 'create_image', label: 'إنشاء صورة أو فيديو', ui: 'media_new', sizes: true, sizeUi: 'panel', run: function (c) { if (!c.src) throw new Error('اختاري صورة أو فيديو الأول.'); return createBlock('image', { at: c.at, src: c.src, size: c.size }); } });
   /* A standard size for the selected element (the free drag handle stays as it is): the host shows the saved groups, this applies the choice on the current screen size only. */
-  registerTool({ id: 'size_preset', label: 'أبعاد العناصر', ui: 'size', sizes: true, show: function (i) { return !!i; }, when: function (i) { return !!i && i.kind !== 'top-bar'; }, run: function (c) { return c.size ? applySize(c.id, c.size) : clearSize(c.id); } });
+  registerTool({ id: 'size_preset', label: 'أبعاد العنصر', ui: 'size', sizes: true, show: function (i) { return !!i; }, when: function (i) { return !!i && i.kind !== 'top-bar'; }, run: function (c) { return c.size ? applySize(c.id, c.size) : clearSize(c.id); } });
   /* Rows: two sections, banners or pictures side by side with the platform's fixed gaps (the row and its gaps are laid out by design-layer.js, nothing is dragged into place). */
-  registerTool({ id: 'row_join', label: 'ضعه في صف واحد جنب العنصر اللي فوقه', show: function (i) { return !!(i && i.canRow); }, when: function (i) { return !!(i && i.canRow && i.rowPrev && !i.rowWithPrev); }, run: function (c) { return joinRow(c.id); } });
-  registerTool({ id: 'row_split', label: 'رجّعه في صف لوحده', show: function (i) { return !!(i && i.canRow); }, when: function (i) { return !!(i && i.inRow); }, run: function (c) { return leaveRow(c.id); } });
+  registerTool({ id: 'row_join', label: 'ضعه في صف واحد جنب العنصر اللي فوقه', show: function () { return false; }, when: function (i) { return !!(i && i.canRow && i.rowPrev && !i.rowWithPrev); }, run: function (c) { return joinRow(c.id); } });
+  registerTool({ id: 'row_split', label: 'رجّعه في صف لوحده', show: function () { return false; }, when: function (i) { return !!(i && i.inRow); }, run: function (c) { return leaveRow(c.id); } });
   /* «ظبّط مسافات الصفحة كلها» (owner, 14 Nov 2026: an item of the right-click menu, not a header button). Shown on every right-click, on the page as a whole. */
   registerTool({ id: 'fix_spacing', label: 'ظبّط مسافات الصفحة كلها', show: function () { return true; }, when: function () { return true; }, run: function () { return fixSpacing(); } });
-  registerTool({ id: 'open', label: 'دخول لصفحة', when: function (i) { return !!(i && i.dynamic); }, run: function (c) { enterPage(entryById(c.id)); return null; } });
+  registerTool({ id: 'open', label: 'فتح الصفحة', when: function (i) { return !!(i && i.dynamic); }, run: function (c) { enterPage(entryById(c.id)); return null; } });
   /* Back / home are not in the mouse menu any more: the editor header has the «صفحة سابقة» button for them. The tools stay registered
      (the button runs go_back through tool.run) but show:false keeps them out of the menu. */
   registerTool({ id: 'go_back', show: function () { return false; }, label: 'رجوع للصفحة السابقة', when: inner, run: function () { goBack(); return null; } });

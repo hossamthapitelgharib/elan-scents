@@ -1,5 +1,5 @@
 'use strict';
-/* Dimensions of elements, in relative terms only (owner, 2026-11-10): the right-click item «أبعاد العناصر» opens the common shapes (1:1, 4:3, 9:16, 16:9… as examples) and
+/* Dimensions of elements, in relative terms only (owner, 2026-11-10): the right-click item «أبعاد العنصر» opens the common shapes (1:1, 4:3, 9:16, 16:9… as examples) and
    the chosen element takes the shape; creating a text block or a text asks the same way; dragging the corner handle goes by saved relative sizes («نص العرض»…) with the
    element's own shape and the size written beside the pointer, never a free size. Real Chromium, real editor: the menu entry, the window, the size drawn in the storefront
    preview, one undo step, and the phone. (The panels that have their own «أبعاد…» field are checked in panels.chromium.js.) */
@@ -134,7 +134,7 @@ test('Enter takes "automatic" (no fixed size) and Esc or the cancel button creat
   } finally { await context.close(); }
 });
 
-test('right-click on an element: «أبعاد العناصر» opens the shapes, the element takes the one chosen keeping its width, and "back to the original" gives its own size back (laptop)', async () => {
+test('right-click on an element: «أبعاد العنصر» opens the shapes, the element takes the one chosen keeping its width, and "back to the original" gives its own size back (laptop)', async () => {
   const { context, page, frame } = await openEditor(LAPTOP);
   try {
     await openMenu(page, frame, null);
@@ -145,9 +145,9 @@ test('right-click on an element: «أبعاد العناصر» opens the shapes,
     const natural = await sizeOf(frame, id);
     await frame.evaluate(async (elementId) => { await window.ElanEditMode.execute('element.select', { elementId }); }, id);
     await openMenu(page, frame, id);
-    await menuItem(page, 'أبعاد العناصر').click();
+    await menuItem(page, 'أبعاد العنصر').click();
     await chooser(page).waitFor({ state: 'visible', timeout: 10000 });
-    assert.equal((await page.locator('#elanSizeDlg h3').textContent()).trim(), 'أبعاد العناصر');
+    assert.equal((await page.locator('#elanSizeDlg h3').textContent()).trim(), 'أبعاد العنصر');
     assert.equal((await page.locator('#elanSizeDlg button.auto').textContent()).trim(), 'رجوع للأبعاد الأصلية');
     await shapeButton(page, '1:1').click();
     await chooser(page).waitFor({ state: 'detached', timeout: 10000 });
@@ -156,7 +156,7 @@ test('right-click on an element: «أبعاد العناصر» opens the shapes,
     assert.ok(Math.abs(s.w - natural.w) <= 1 && Math.abs(s.h - s.w) <= 1, 'a square with the width it had: ' + JSON.stringify([natural, s]));
 
     await openMenu(page, frame, id);
-    await menuItem(page, 'أبعاد العناصر').click();
+    await menuItem(page, 'أبعاد العنصر').click();
     await chooser(page).waitFor({ state: 'visible', timeout: 10000 });
     await shapeButton(page, '9:16').click();
     await chooser(page).waitFor({ state: 'detached', timeout: 10000 });
@@ -165,7 +165,7 @@ test('right-click on an element: «أبعاد العناصر» opens the shapes,
     assert.ok(Math.abs(s.w - natural.w) <= 1 && Math.abs(s.h - s.w * 16 / 9) <= 2, 'and a tall one, same width: ' + JSON.stringify(s));
 
     await openMenu(page, frame, id);
-    await menuItem(page, 'أبعاد العناصر').click();
+    await menuItem(page, 'أبعاد العنصر').click();
     await chooser(page).waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('#elanSizeDlg button.auto').click();
     await page.waitForTimeout(500);
@@ -259,7 +259,7 @@ test('the dimensions window marks the size the element has right now before anyt
   const { context, page, frame } = await openEditor(LAPTOP);
   try {
     const id = await createWithShape(page, frame, '1:1');
-    const open = async () => { await frame.evaluate(async (elementId) => { await window.ElanEditMode.execute('element.select', { elementId }); }, id); await openMenu(page, frame, id); await menuItem(page, 'أبعاد العناصر').click(); await chooser(page).waitFor({ state: 'visible', timeout: 10000 }); };
+    const open = async () => { await frame.evaluate(async (elementId) => { await window.ElanEditMode.execute('element.select', { elementId }); }, id); await openMenu(page, frame, id); await menuItem(page, 'أبعاد العنصر').click(); await chooser(page).waitFor({ state: 'visible', timeout: 10000 }); };
 
     await open();
     const sq = await sizeOf(frame, id);

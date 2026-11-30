@@ -61,12 +61,13 @@ test('the menu hands the shapes to the host: a dialog for the tools without a pa
     assert.ok(Array.isArray(by(id).sizes) && by(id).sizes.length === 1 && by(id).sizes[0].id === 'ratio' && by(id).sizes[0].sizes.length === G.RATIOS.length, id + ' offers the common shapes only');
     by(id).sizes[0].sizes.forEach((s) => assert.ok(Array.isArray(s.ratio) && s.label && s.w === undefined, 'a shape, never pixels'));
   });
-  ['format', 'copy', 'archive', 'media'].forEach((id) => assert.equal(by(id).sizes, undefined, id + ' has no dimensions list'));
+  ['format', 'archive', 'media'].forEach((id) => assert.equal(by(id).sizes, undefined, id + ' has no dimensions list'));
+  assert.equal(by('copy'), undefined, '«نسخ العنصر» is not in the menu any more (owner, 2026-11-30)');
   assert.equal(by('size_preset'), undefined, 'nothing is chosen on an empty page: no dimensions entry');
   const made = await b.mode.execute('tool.run', { id: 'create_text_block' });
   await b.mode.execute('element.select', { elementId: made.elementId });
   const own = plain(b.tools.menu(b.mode.state().selected)).find((t) => t.id === 'size_preset');
-  assert.equal(own.label, 'أبعاد العناصر', 'the right-click item is called «أبعاد العناصر»');
+  assert.equal(own.label, 'أبعاد العنصر', 'the right-click item is called «أبعاد العنصر»');
   assert.equal(own.ui, 'size'); assert.equal(own.enabled, true); assert.equal(own.sizeUi, 'dialog'); assert.ok(own.sizes.length > 0);
 });
 

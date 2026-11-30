@@ -1,7 +1,7 @@
 'use strict';
 /* Owner, 2026-11-25: «عنصر القائمة بالماوس (ضبط الأبعاد) أحيانًا لا يعمل».
    What was found when the real right-click was tried in real Chromium, with the real mouse all the way (right-click on the element, the item, the shape in the window):
-   (1) «أبعاد العناصر» was the 19th of 21 items of a menu that holds at most 80% of the window and scrolls inside itself, so on every window height the item was below the bottom edge,
+   (1) «أبعاد العنصر» was the 19th of 21 items of a menu that holds at most 80% of the window and scrolls inside itself, so on every window height the item was below the bottom edge,
        out of sight unless the menu was scrolled; it now comes right after the twelve items the owner ordered, and the menu is compact, so it is seen when the menu opens;
    (2) every action of the menu asks the server about the session first, and one lost answer failed the item with a message only in a small status line; a lost answer is now asked once more,
        and a failure of a menu item is shown in a red message where it can be seen.
@@ -45,7 +45,7 @@ async function rightClick(page, frame, id) {
   const picked = await frame.evaluate(() => { const s = window.ElanEditMode.state().selected; return s && s.id; });
   assert.equal(picked, id, 'the right-click chose the element that was under the mouse');
 }
-const sizeItem = (page) => page.locator('#menu button', { hasText: 'أبعاد العناصر' });
+const sizeItem = (page) => page.locator('#menu button', { hasText: 'أبعاد العنصر' });
 const heightOf = (frame, id) => frame.evaluate((elementId) => { const r = window.ElanDesignLayer.elements().find((x) => x.id === elementId).el.getBoundingClientRect(); return { w: r.width, h: r.height }; }, id);
 async function chooseShape(page, ratio, beforePick) {
   await sizeItem(page).first().click({ timeout: 3000 });
@@ -61,7 +61,7 @@ for (const height of [600, 900]) {
     try {
       await rightClick(page, frame, TITLE);
       const got = await page.evaluate(() => {
-        const m = document.getElementById('menu'), mr = m.getBoundingClientRect(), items = Array.from(m.querySelectorAll('button')), k = items.findIndex((b) => /أبعاد العناصر/.test(b.textContent)), br = items[k] && items[k].getBoundingClientRect();
+        const m = document.getElementById('menu'), mr = m.getBoundingClientRect(), items = Array.from(m.querySelectorAll('button')), k = items.findIndex((b) => /أبعاد العنصر/.test(b.textContent)), br = items[k] && items[k].getBoundingClientRect();
         return { n: items.length, place: k + 1, scrollTop: m.scrollTop, menu: [mr.top, mr.bottom], item: br && [br.top, br.bottom], innerHeight, disabled: items[k] && items[k].disabled };
       });
       assert.ok(got.item, 'the menu of an element has the dimensions item: ' + JSON.stringify(got));
@@ -69,7 +69,7 @@ for (const height of [600, 900]) {
       assert.equal(got.scrollTop, 0, 'the menu was not scrolled');
       assert.ok(got.item[0] >= got.menu[0] - 0.5 && got.item[1] <= got.menu[1] + 0.5, 'the item is inside the part of the menu that is seen: ' + JSON.stringify(got));
       assert.ok(got.item[0] >= 0 && got.item[1] <= got.innerHeight, 'and inside the window: ' + JSON.stringify(got));
-      assert.ok(got.place <= 13, 'it is among the first items (the 13th, after the twelve the owner ordered), it was the 19th: ' + got.place);
+      assert.equal(got.place, 1, 'it is the first item of the menu (owner, 2026-11-30; it was the 13th on 2026-11-25 and the 19th before): ' + got.place);
     } finally { await context.close(); }
   });
 }

@@ -111,7 +111,8 @@ test('the room between two sections of the home page stays small and the same (o
   assert.match(css, /#main > section:not\(#brands\) \{ padding-top: 28px; \}/, 'a section starts 28px under the one before it (it was 46px), brands excepted (the shelf of cards has its own place)');
   assert.match(css, /#main > section \.strip \{ padding-bottom: 12px; \}/, 'a strip of cards leaves 12px under itself (it was 22px)');
   assert.match(css, /#cats > \.cb:last-of-type \{[^}]*margin-bottom: 12px !important;/, 'and the last block of the categories leaves the same 12px');
-  assert.match(read('edit-mode.js'), /var MENU_ORDER = \[[^\]]*'create_store', 'size_preset'\];/, '«أبعاد العناصر» comes right after the twelve items the owner ordered; it was the 19th of 21 and sat below the bottom of the menu on every window height (the browser file editor-menu-size opens the real menu)');
+  assert.match(read('edit-mode.js'), /var MENU_ORDER = \['size_preset', 'open', 'edit_content', 'edit_text',[^\]]*'create_store'\];/, '«أبعاد العنصر» is the first item of the mouse menu, then «فتح الصفحة», then «تعديل المحتوى», then the owner\'s order of 2026-11-11 (owner, 2026-11-30); it was the 19th of 21 and sat below the bottom of the menu on every window height (the browser file editor-menu-size opens the real menu)');
+  for (const id of ['copy', 'library_download', 'row_join', 'row_split']) assert.match(read('edit-mode.js'), new RegExp("registerTool\\(\\{ id: '" + id + "'[^\\n]*show: function \\(\\) \\{ return false; \\}"), id + ' is not in the mouse menu (owner, 2026-11-30) and stays registered');
   assert.match(read('editor/elan-editor.html'), /#menu\{[^']*max-height:calc\(100vh - 16px\)!important[^']*\}#menu button\{margin:2px 0!important/, 'and the menu is compact and as tall as the window, so its items are seen');
 });
 

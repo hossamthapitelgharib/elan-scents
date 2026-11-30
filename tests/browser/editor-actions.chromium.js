@@ -1,6 +1,6 @@
 'use strict';
 /* Three things the owner asked for in the live editor (2026-11-02), in a real Chromium:
-   1. "دخول لصفحة" is a tool of the mouse menu, and the old "open page" chip on the selected element's box is gone.
+   1. "فتح الصفحة" is a tool of the mouse menu, and the old "open page" chip on the selected element's box is gone.
    2. A "صفحة سابقة" button sits in the same row as the "رفع على GitHub" step and the two steps after it: four small ovals of one size on one line
       each, on a phone as well, and only the button with a light gold touch of its own; it leaves the current page for the previous one, one step per press.
    3. The save button turns into a green lamp when it is pressed and the lamp goes off as soon as the upload to GitHub is done. */
@@ -33,7 +33,7 @@ async function openEditor(size, routes) {
 }
 const message = (page) => page.evaluate(() => document.getElementById('bridgeStatus').textContent);
 
-test('"دخول لصفحة" is in the mouse menu and the box of the selected element has no open chip', async () => {
+test('"فتح الصفحة" is in the mouse menu and the box of the selected element has no open chip', async () => {
   const { context, page, frame } = await openEditor(LAPTOP);
   try {
     const target = await frame.evaluate(() => {
@@ -50,8 +50,8 @@ test('"دخول لصفحة" is in the mouse menu and the box of the selected ele
     await page.mouse.click(box.x + target.x * k, box.y + target.y * k, { button: 'right' });
     await page.waitForTimeout(400);
     const items = await page.evaluate(() => Array.from(document.getElementById('menu').children).map((b) => ({ text: b.textContent, off: !!b.disabled })));
-    const enter = items.find((i) => i.text === 'دخول لصفحة');
-    assert.ok(enter, 'the menu lists "دخول لصفحة": ' + items.map((i) => i.text).join(' | '));
+    const enter = items.find((i) => i.text === 'فتح الصفحة');
+    assert.ok(enter, 'the menu lists "فتح الصفحة": ' + items.map((i) => i.text).join(' | '));
   } finally { await context.close(); }
 });
 

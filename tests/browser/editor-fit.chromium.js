@@ -1,6 +1,6 @@
 'use strict';
 /* Owner, 2026-11-11, in real Chromium and the real editor:
-   1. the hero takes «أبعاد العناصر» and the stepped corner drag like every other element;
+   1. the hero takes «أبعاد العنصر» and the stepped corner drag like every other element;
    2. a picture or a video in an element that is resized is the one that adapts (owner, 2026-11-21): the element keeps the width and height that were chosen, and the picture or video is
       resized, larger or smaller, to fill it whole (object-fit: fill / background-size: 100% 100%); «نفس شكل الصورة» is still there to give the element the picture's own shape. Nothing is
       added to the element for this: no blurred copy of the picture, no extra layer, no bars;
@@ -50,7 +50,7 @@ const chooser = (page) => page.locator('#elanSizeDlg');
 const shapeButton = (page, ratio) => page.locator('#elanSizeDlg .grid button').filter({ has: page.locator('.dim', { hasText: new RegExp('^' + ratio + '$') }) });
 async function chooseShape(page, frame, id, ratio) {
   await select(frame, id); await openMenu(page, frame, id);
-  await menuItem(page, 'أبعاد العناصر').click();
+  await menuItem(page, 'أبعاد العنصر').click();
   await chooser(page).waitFor({ state: 'visible', timeout: 10000 });
   if (ratio === 'same') await page.locator('#elanSizeDlg button.same').click(); else if (ratio === 'auto') await page.locator('#elanSizeDlg button.auto').click(); else await shapeButton(page, ratio).click();
   await chooser(page).waitFor({ state: 'detached', timeout: 10000 });
@@ -59,7 +59,7 @@ async function chooseShape(page, frame, id, ratio) {
 const rectOf = (frame, sel) => frame.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }; }, sel);
 const savedOf = (frame, id) => frame.evaluate((elementId) => { const st = window.ElanEditMode.state(), e = (st.design.edits || {})[st.device]; return e && e[elementId] ? JSON.parse(JSON.stringify(e[elementId])) : null; }, id);
 
-test('the hero takes «أبعاد العناصر»: it becomes the chosen shape (the stylesheet no longer holds its height) and everything under it moves up; automatic gives its own size back (phone)', async () => {
+test('the hero takes «أبعاد العنصر»: it becomes the chosen shape (the stylesheet no longer holds its height) and everything under it moves up; automatic gives its own size back (phone)', async () => {
   const { context, page, frame } = await openEditor(PHONE);
   try {
     const hero0 = await rectOf(frame, '#hero'), intro0 = await rectOf(frame, '#intro');
@@ -152,7 +152,7 @@ test('«نفس شكل الصورة» is in the dimensions window only for an ele
     await servePicture(context, page);
     const plain = await frame.evaluate(async () => (await window.ElanEditMode.execute('element.create', { kind: 'text_block' })).elementId);
     await select(frame, plain); await openMenu(page, frame, plain);
-    await menuItem(page, 'أبعاد العناصر').click();
+    await menuItem(page, 'أبعاد العنصر').click();
     await chooser(page).waitFor({ state: 'visible', timeout: 10000 });
     assert.equal(await page.locator('#elanSizeDlg button.same').count(), 0, 'a text block has no picture: no such choice');
     await page.keyboard.press('Escape');
@@ -161,7 +161,7 @@ test('«نفس شكل الصورة» is in the dimensions window only for an ele
     const banner = await frame.evaluate(async (src) => (await window.ElanEditMode.execute('element.create', { kind: 'banner', image: src })).elementId, PICTURE);
     await frame.waitForFunction((id) => { const e = window.ElanDesignLayer.elements().find((x) => x.id === id); return !!(e && window.ElanDesignLayer.mediaSize(e)); }, banner, { timeout: 10000 });   // the picture's own size arrives with the picture
     await select(frame, banner); await openMenu(page, frame, banner);
-    await menuItem(page, 'أبعاد العناصر').click();
+    await menuItem(page, 'أبعاد العنصر').click();
     await chooser(page).waitFor({ state: 'visible', timeout: 10000 });
     assert.equal((await page.locator('#elanSizeDlg button.same').textContent()).trim(), 'نفس شكل الصورة');
     assert.equal(await page.locator('#elanSizeDlg .grid button').first().getAttribute('class').then((c) => /same/.test(c)), true, 'it is the first choice');

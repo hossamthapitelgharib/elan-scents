@@ -98,7 +98,9 @@ test('an image block holding a video is a video element: no keyboard text edit, 
   const sel = b.mode.state().selected;
   assert.equal(sel.type, 'video'); assert.equal(sel.media, WEBM);
   const enabled = Object.fromEntries(b.window.ElanEditTools.menu(sel).map((t) => [t.id, t.enabled]));
-  assert.equal(enabled.edit_text, false); assert.equal(enabled.media_delete, true); assert.equal(enabled.media, true); assert.equal(enabled.copy, true);
+  assert.equal(enabled.edit_text, false); assert.equal(enabled.media_delete, true); assert.equal(enabled.media, true);
+  /* «نسخ العنصر» is not in the mouse menu any more (owner, 2026-11-30); the tool itself still applies to a video block and element.duplicate still copies it */
+  assert.equal(enabled.copy, undefined); assert.equal(!!b.window.ElanEditTools.list().find((t) => t.id === 'copy').when(sel), true);
   const copy = (await b.mode.execute('element.duplicate', { elementId: id })).elementId;
   assert.equal(plain(b.mode.state().design.blocks.find((x) => x.id === copy)).src, WEBM);
   await b.mode.execute('tool.run', { id: 'media_delete', elementId: id });

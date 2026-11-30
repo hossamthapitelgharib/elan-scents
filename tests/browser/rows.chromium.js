@@ -186,7 +186,7 @@ async function routeWithoutRows(context) {
 }
 const savedEdit = (frame, id) => frame.evaluate((elementId) => { const st = window.ElanEditMode.state(), e = (st.design.edits || {}); const out = {}; Object.keys(e).forEach((dev) => { if (e[dev][elementId]) out[dev] = JSON.parse(JSON.stringify(e[dev][elementId])); }); return out; }, id);
 
-test('in the editor: «ضعه في صف واحد جنب العنصر اللي فوقه» makes the row, the saved edit is only {beside}, and «رجّعه في صف لوحده» undoes it', async () => {
+test('in the editor: the join tool (no longer in the menu) makes the row, the saved edit is only {beside}, and the split tool undoes it', async () => {
   const { context, page, frame } = await openEditor(H.WIDTHS[2]);
   try {
     const ids = await frame.evaluate(async () => {
@@ -194,10 +194,11 @@ test('in the editor: «ضعه في صف واحد جنب العنصر اللي ف
       return [a, b];
     });
     await frame.evaluate(async (id) => { await window.ElanEditMode.execute('element.select', { elementId: id }); }, ids[1]);
-    const tools = await frame.evaluate(() => window.ElanEditTools.menu(window.ElanEditMode.state().selected).map((t) => ({ id: t.id, label: t.label, enabled: t.enabled })));
-    const join = tools.find((t) => t.id === 'row_join'), split = tools.find((t) => t.id === 'row_split');
-    assert.ok(join && join.enabled, 'the join tool is in the menu and works: ' + JSON.stringify(tools.map((t) => t.id)));
-    assert.ok(split && !split.enabled, 'the split tool is there but off while the element is alone');
+    /* the two are not in the right-click menu any more (owner, 2026-11-30) but stay registered: tool.run still makes and undoes a row, and their \`when\` still tells which one applies */
+    const tools = await frame.evaluate(() => window.ElanEditTools.menu(window.ElanEditMode.state().selected).map((t) => t.id));
+    assert.ok(!tools.some((id) => id.startsWith('row_')), 'neither row tool is in the menu: ' + JSON.stringify(tools));
+    const flags = () => frame.evaluate(() => { const i = window.ElanEditMode.state().selected; return window.ElanEditTools.list().filter((t) => t.id.startsWith('row_')).map((t) => [t.id, !!t.when(i)]); });
+    assert.deepEqual(await flags(), [['row_join', true], ['row_split', false]], 'join applies and split does not while the element is alone');
     assert.equal(await frame.locator('[data-elan-row]').count(), 0);
     await frame.evaluate(async (id) => { await window.ElanEditMode.execute('tool.run', { id: 'row_join', elementId: id }); }, ids[1]);
     await page.waitForTimeout(400);
@@ -209,8 +210,7 @@ test('in the editor: «ضعه في صف واحد جنب العنصر اللي ف
     const geo = await frame.evaluate(() => { const [p, q] = Array.from(document.querySelector('[data-elan-row]').children).map((n) => n.getBoundingClientRect()).sort((x, y) => x.left - y.left); const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--elan-gap-x)'; document.body.appendChild(probe); const g = probe.getBoundingClientRect().width; probe.remove(); return { gap: q.left - p.right, g, same: Math.abs(p.width - q.width) }; });
     assert.ok(Math.abs(geo.gap - geo.g) <= 1, 'the gap is the platform\'s: ' + JSON.stringify(geo));
     assert.ok(geo.same <= 1, 'with no size chosen the two share the row equally: ' + JSON.stringify(geo));
-    const after = await frame.evaluate(() => window.ElanEditTools.menu(window.ElanEditMode.state().selected).filter((t) => t.id.startsWith('row_')).map((t) => [t.id, t.enabled]));
-    assert.deepEqual(after, [['row_join', false], ['row_split', true]], 'join is off (already beside it), split is on');
+    assert.deepEqual(await flags(), [['row_join', false], ['row_split', true]], 'join is off (already beside it), split is on');
     await frame.evaluate(async (id) => { await window.ElanEditMode.execute('tool.run', { id: 'row_split', elementId: id }); }, ids[1]);
     await page.waitForTimeout(400);
     assert.equal(await frame.locator('[data-elan-row]').count(), 0, 'the row is gone');

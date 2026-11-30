@@ -1,7 +1,7 @@
 'use strict';
 /* Opens the editor of a running site in a real Chromium, signs in as the owner and compares the panels with the owner's original editor file
    (tests/fixtures/elan-original-panels-golden.json): every look the original draws (colours, type, borders, radius) must be drawn by the live
-   panel too, and each panel must be as wide. It also checks the menu has "دخول لصفحة", the header has "صفحة سابقة" next to the GitHub step and the
+   panel too, and each panel must be as wide. It also checks the menu has "فتح الصفحة", the header has "صفحة سابقة" next to the GitHub step and the
    save button has its lamp. It never presses save and never changes anything. A phone-sized window is checked too (the platform fills the width).
    Used by .github/workflows/live-editor-check.yml, which gives the owner's e-mail and password from repository secrets (never written anywhere):
      EDITOR_LIVE_EMAIL, EDITOR_LIVE_PASSWORD, SITE_URL. tests/browser/live-editor-check.chromium.js runs the same code against the local test server. */
@@ -95,7 +95,7 @@ async function check({ context, base, login, accessKey, shots, loginWaitMs }) {
 
   /* the menu */
   let labels = await openMenu(page, frame);
-  if (!labels.includes('دخول لصفحة')) bad('the menu has no "دخول لصفحة": ' + labels.join(' | ')); else say('ok   the menu lists "دخول لصفحة"');
+  if (!labels.includes('فتح الصفحة')) bad('the menu has no "فتح الصفحة": ' + labels.join(' | ')); else say('ok   the menu lists "فتح الصفحة"');
   if (await frame.evaluate(() => !!document.querySelector('.eo-open'))) bad('the element box still has the open-page chip');
   await page.keyboard.press('Escape');
 

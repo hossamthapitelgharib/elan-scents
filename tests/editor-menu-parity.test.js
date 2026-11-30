@@ -37,7 +37,11 @@ function stack(b) {
   return b.layer.elements();
 }
 const menuFor = (b, id) => { if (id) b.mode.execute('element.select', { elementId: id }); else b.mode.execute('element.select', { elementId: null }).catch(() => {}); const i = id ? b.mode.state().selected : null; return b.tools.menu(i); };
-const row = (menu) => Object.fromEntries(menu.map((t) => [t.id, t.enabled]));
+/* Four tools are not in the menu any more (owner, 2026-11-30) but stay registered: what the original editor enabled on an element is read from the tools themselves (\`when\`), not from the menu. */
+const HIDDEN = ['copy', 'library_download', 'row_join', 'row_split'];
+const row = (b, id) => { menuFor(b, id); const i = id ? b.mode.state().selected : null; return Object.fromEntries(b.tools.list().map((t) => [t.id, t.when ? !!t.when(i) : true])); };
+/* the first items of the menu: «أبعاد العنصر» (only when an element is chosen), then «فتح الصفحة» (always listed, off where there is nothing to open), then the owner's order */
+const LEAD = (el) => (el ? ['size_preset', 'open'] : ['open']);
 
 test('the menu keeps the original editor tools in the original order, new ones after them', async () => {
   const b = await liveEditor();
@@ -49,11 +53,13 @@ test('the menu keeps the original editor tools in the original order, new ones a
   stack(b);
   const idsOn = (el) => plain(b.tools.menu(el).map((t) => t.id));
   /* the menu SHOWS them in the owner's order (see the next test); the registered order above stays the original editor's */
-  const after = (ids) => ids.slice(OWNER_ORDER.length);
-  assert.deepEqual(after(idsOn(null)), ['create_occasion', 'create_note', 'copy', 'archive', 'library_save', 'library_download', 'fix_spacing', 'open'], 'an empty page: "دخول لصفحة" is listed (the owner asked for it in the menu) but no back / home');
-  assert.deepEqual(after(idsOn({ dynamic: true })), ['size_preset', 'create_occasion', 'create_note', 'copy', 'archive', 'library_save', 'library_download', 'fix_spacing', 'open'], '«أبعاد العناصر» is the first after the owner\'s twelve (owner, 2026-11-25)');
+  const after = (ids, el) => ids.slice(LEAD(el).length + OWNER_ORDER.length);
+  assert.deepEqual(idsOn(null).slice(0, 1), ['open'], 'an empty page: «فتح الصفحة» is listed (the owner asked for it in the menu) but no back / home');
+  assert.deepEqual(after(idsOn(null), null), ['create_occasion', 'create_note', 'archive', 'library_save', 'fix_spacing'], 'after the owner\'s twelve: what is left of the registered tools once the four hidden ones are out');
+  assert.deepEqual(idsOn({ dynamic: true }).slice(0, 2), ['size_preset', 'open'], '«أبعاد العنصر» then «فتح الصفحة» lead the menu of an element (owner, 2026-11-30)');
+  assert.deepEqual(after(idsOn({ dynamic: true }), { dynamic: true }), ['create_occasion', 'create_note', 'archive', 'library_save', 'fix_spacing']);
   const open = (el) => plain(b.tools.menu(el).find((t) => t.id === 'open'));
-  assert.equal(open(null).label, 'دخول لصفحة');
+  assert.equal(open(null).label, 'فتح الصفحة');
   assert.equal(open(null).enabled, false, 'nothing to enter on an empty area');
   assert.equal(open({ dynamic: false }).enabled, false, 'a plain element has no page of its own');
   assert.equal(open({ dynamic: true }).enabled, true, 'a card, brand or store opens its page');
@@ -65,17 +71,18 @@ test('the menu shows text items first, then picture and video, banner, section, 
   const ids = (el) => plain(b.tools.menu(el).map((t) => t.id));
   for (const el of [null, menuFor(b, card.id) && b.mode.state().selected]) {
     const got = ids(el);
-    assert.deepEqual(got.slice(0, OWNER_ORDER.length), OWNER_ORDER, 'the first twelve are the owner\'s order');
-    /* «أبعاد العناصر» (only when an element is chosen) comes right after them, so it is never below the bottom of the menu (owner, 2026-11-25) */
-    const lead = el ? OWNER_ORDER.concat(['size_preset']) : OWNER_ORDER;
-    assert.deepEqual(got.slice(0, lead.length), lead, el ? 'the dimensions item is the 13th on an element' : 'nothing is added to the empty-area menu');
-    const rest = got.slice(lead.length), registered = plain(b.tools.list().map((t) => t.id)).filter((id) => !lead.includes(id) && rest.includes(id));
+    const lead = LEAD(el);
+    assert.deepEqual(got.slice(0, lead.length), lead, el ? '«أبعاد العنصر» is the first item of an element\'s menu and «فتح الصفحة» the second (owner, 2026-11-30)' : 'on the empty area only «فتح الصفحة» leads, and it is off');
+    assert.deepEqual(got.slice(lead.length, lead.length + OWNER_ORDER.length), OWNER_ORDER, 'then the owner\'s order');
+    const rest = got.slice(lead.length + OWNER_ORDER.length), registered = plain(b.tools.list().map((t) => t.id)).filter((id) => !lead.includes(id) && !OWNER_ORDER.includes(id) && rest.includes(id));
     assert.deepEqual(rest, registered, 'the rest keep the order they were registered in');
   }
-  const labels = plain(b.tools.menu(null).map((t) => t.label));
+  const labels = plain(b.tools.menu(null).map((t) => t.label)).slice(1);
   assert.match(labels[0], /تعديل النص/); assert.match(labels[1], /تنسيق النص/);
   assert.match(labels[4], /رفع صورة/); assert.match(labels[6], /إنشاء صورة/); assert.match(labels[7], /بانر/);
   assert.match(labels[8], /سيكشن/); assert.match(labels[9], /كارت عطر/); assert.match(labels[10], /براند/); assert.match(labels[11], /متجر/);
+  const onCard = plain(b.tools.menu(b.mode.state().selected).map((t) => t.label));
+  assert.equal(onCard[0], 'أبعاد العنصر'); assert.equal(onCard[1], 'فتح الصفحة');
   assert.equal(plain(b.tools.list().map((t) => t.id)).slice(0, 17).join(), GOLDEN_IDS.join(), 'the registered (original) order is untouched');
 });
 
@@ -92,21 +99,33 @@ test('the mouse menu has no back / home entries even on an inner page: the heade
   assert.ok(registered.includes('go_back') && registered.includes('go_home'), 'the tools stay registered: the header button runs go_back through tool.run');
 });
 
+test('«نسخ العنصر» «تنزيل العنصر للمكتبة كملف» «ضعه في صف واحد…» «رجّعه في صف لوحده» are not in the mouse menu, on any element or on the empty area, and stay registered (owner, 2026-11-30)', async () => {
+  const b = await liveEditor(); const els = stack(b);
+  const card = els.find((e) => e.kind === 'card');
+  const registered = plain(b.tools.list().map((t) => t.id));
+  for (const el of [null, { dynamic: true }, { isBlock: true, canRow: true, rowPrev: 'x', inRow: true }, (menuFor(b, card.id), b.mode.state().selected)]) {
+    const ids = plain(b.tools.menu(el).map((t) => t.id)), labels = plain(b.tools.menu(el).map((t) => t.label));
+    HIDDEN.forEach((id) => { assert.ok(!ids.includes(id), id + ' is not in the menu for ' + JSON.stringify(el && el.id)); assert.ok(registered.includes(id), id + ' stays registered (tool.run, the original editor order)'); });
+    ['نسخ العنصر', 'تنزيل العنصر للمكتبة كملف', 'ضعه في صف واحد جنب العنصر اللي فوقه', 'رجّعه في صف لوحده'].forEach((l) => assert.ok(!labels.includes(l), l));
+    assert.ok(ids.includes('library_save'), '«حفظ العنصر في المكتبة» stays');
+  }
+});
+
 test('on a card, a title and the empty page the tools are enabled exactly as in the original editor', async () => {
   const b = await liveEditor(); const els = stack(b);
   const card = els.find((e) => e.kind === 'card'), title = els.find((e) => e.id === 'sec:brands:title');
   for (const [name, id, golden_type] of [['card', card.id, 'card'], ['title', title.id, 'text']]) {
-    const got = GOLDEN_IDS.map((tid) => row(menuFor(b, id))[tid]);
+    const got = GOLDEN_IDS.map((tid) => row(b, id)[tid]);
     assert.deepEqual(got, flags(golden.menu_by_element[golden_type]), name + ' menu');
   }
-  const empty = GOLDEN_IDS.map((tid) => row(b.tools.menu(null))[tid]);
+  const empty = GOLDEN_IDS.map((tid) => row(b, null)[tid]);
   assert.deepEqual(empty, flags(golden.mouse.empty_area_menu), 'empty area menu: only the creation tools');
-  assert.equal(row(b.tools.menu(null)).create_image, true);
+  assert.equal(row(b, null).create_image, true);
 });
 
 test('a section is as in the original, except that it cannot be copied yet (its content comes from the catalogue)', async () => {
   const b = await liveEditor(); stack(b);
-  const got = row(menuFor(b, 'sec:brands'));
+  const got = row(b, 'sec:brands');
   const want = flags(golden.menu_by_element.section);
   GOLDEN_IDS.forEach((tid, i) => { if (tid !== 'copy') assert.equal(got[tid], want[i], tid); });
   assert.equal(got.copy, false);
@@ -119,7 +138,7 @@ test('text blocks, banners and images created by the editor follow the original 
   const made = {};
   for (const [name, opts] of [['text_block', { kind: 'text_block' }], ['banner', { kind: 'banner', title: 'عنوان' }], ['image', { kind: 'image', src: '/assets/cards/a.webp' }]]) {
     made[name] = (await b.mode.execute('element.create', opts)).elementId;
-    const got = GOLDEN_IDS.map((tid) => row(menuFor(b, made[name]))[tid]);
+    const got = GOLDEN_IDS.map((tid) => row(b, made[name])[tid]);
     assert.deepEqual(got, flags(golden.menu_by_element[name]), name);
   }
 });
