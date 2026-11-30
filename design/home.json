@@ -21,6 +21,7 @@
     "soon",
     "x-z200i",
     "stores",
+    "x-q63tg",
     "x-lfnvi"
   ],
   "blocks": [
@@ -144,6 +145,17 @@
       },
       "ref": "x-mv1rz",
       "kind": "section"
+    },
+    {
+      "id": "x-q63tg",
+      "type": "banner",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "title": {},
+      "subtitle": {},
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/708439a7b1c2c01dca4d.webp"
     }
   ],
   "texts": {},
@@ -489,6 +501,10 @@
       "card:1ngnbdy": {
         "w": 177,
         "h": 266
+      },
+      "x-q63tg": {
+        "w": 390,
+        "h": 130
       }
     }
   }
