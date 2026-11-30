@@ -232,3 +232,77 @@ for (const size of H.WIDTHS) {
     } finally { await context.close(); }
   });
 }
+
+/* Owner's design, 2026-11-29 (found by `inner-trail`: «الرئيسية» of the trail brought the visitor back to a page 52px or 1300px different from the one he left): a card whose section is not there is
+   taken off the page. The page is laid out again from its saved edits whenever he goes back home, and that used to bring such a card back as an empty 340px square: (1) the answer "no such section"
+   can come from the cache while the card is still being built, so it was "taken off" before it was on the page and then landed there; (2) a card that had been in a row was put back by the row's
+   undo even though it had left; (3) the gaps the edits measured with the card there stayed on the sections around it. Here two cards of a missing section sit in a row and one sits alone,
+   between real sections: after a visit to an inner page and back, nothing of them is on the page, and the page is exactly as tall and each real card exactly where it was. */
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px a card whose section is not there stays off the page after a visit to an inner page and back (in a row or alone), and nothing moves', async () => {
+    const design = {
+      version: 1,
+      blocks: [
+        { id: 'x-gone1', type: 'smart', ref: 'x-nobody1', kind: 'section', style: { align: 'center', size: 'md' } },
+        { id: 'x-gone2', type: 'smart', ref: 'x-nobody2', kind: 'section', style: { align: 'center', size: 'md' } },
+        { id: 'x-real', type: 'smart', ref: 'x-sec01', kind: 'section', style: { align: 'center', size: 'md' } },
+        { id: 'x-gone3', type: 'smart', ref: 'x-nobody3', kind: 'perfume', style: { align: 'center', size: 'md' } }
+      ],
+      order: ['x-gone1', 'x-gone2', 'x-real', 'x-gone3'],
+      edits: { all: { 'x-gone1': { w: 300, h: 300 }, 'x-gone2': { beside: 'x-gone1', w: 300, h: 300 }, 'x-real': { w: 300, h: 300 }, 'x-gone3': { w: 300, h: 300 } } }
+    };
+    const { context, page } = await openHome(size, design);
+    try {
+      /* the card of a section that IS there takes a moment to say its name; the missing ones go once the page has asked for them (a second `set` answers from the cache, the sooner path) */
+      await page.evaluate((d) => ElanDesignLayer.set(d), design);
+      await page.waitForFunction(() => document.querySelectorAll('[data-elan-id^="x-gone"]').length === 0, null, { timeout: 8000 });
+      await H.quiet(page);
+      const read = () => page.evaluate(() => {
+        document.documentElement.style.scrollBehavior = 'auto';
+        const real = document.querySelector('[data-elan-id="x-real"]'), r = real.getBoundingClientRect();
+        return { gone: document.querySelectorAll('[data-elan-id^="x-gone"]').length, rows: document.querySelectorAll('[data-elan-row]').length, height: document.documentElement.scrollHeight, real: Math.round((r.top + scrollY) * 10) / 10,
+          next: Math.round((document.querySelector('#occ') ? document.querySelector('#occ').getBoundingClientRect().top + scrollY : -1) * 10) / 10 };
+      });
+      const before = await read();
+      assert.equal(before.gone, 0, 'the cards of a missing section are not on the page');
+      assert.equal(before.rows, 0, 'and an empty row is not left holding the room');
+      await page.evaluate(() => { window.scrollTo(0, 1500); go('sec|occ'); });
+      await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
+      await page.click('#view .bc a[data-bc="0"]');
+      await page.waitForFunction(() => !document.body.classList.contains('inner'), null, { timeout: 4000 });
+      await page.waitForTimeout(300);   // (the page lays its edits out again a moment after a card leaves it: nothing the page raises an event for)
+      const after = await read();
+      assert.deepEqual(after, before, 'after the visit the page is the one he left: no empty card came back, and nothing moved');
+    } finally { await context.close(); }
+  });
+}
+
+/* The rows themselves, with real cards: a visit to an inner page undoes the rows (an inner page has its own layout of the edits), and coming back lays them out again, so the two rows of two cards
+   and the gaps between them are exactly what he left (the cards used to come back as four single cards under each other, other gaps). */
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px two rows of two section cards are still two rows, in the same place, after a visit to an inner page and back (by «الرئيسية» and by the menu)', async () => {
+    const { context, page } = await openHome(size, fourCards());
+    try {
+      await page.waitForTimeout(500);
+      const read = () => page.evaluate(() => {
+        document.documentElement.style.scrollBehavior = 'auto';
+        return { rows: document.querySelectorAll('[data-elan-row]').length, height: document.documentElement.scrollHeight,
+          cards: ['c1', 'c2', 'c3', 'c4'].map((n) => { const r = document.querySelector('[data-elan-id="x-' + n + '"]').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top + scrollY), Math.round(r.width), Math.round(r.height)]; }) };
+      });
+      const before = await read();
+      assert.equal(before.rows, 2);
+      await page.evaluate(() => { window.scrollTo(0, 1200); go('sec|occ'); });
+      await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
+      await page.click('#view .bc a[data-bc="0"]');
+      await page.waitForFunction(() => !document.body.classList.contains('inner'), null, { timeout: 4000 });
+      await page.waitForTimeout(200);
+      assert.deepEqual(await read(), before, 'back by «الرئيسية»: the same rows, the same places');
+      await page.evaluate(() => go('sec|occ'));
+      await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
+      await page.evaluate(() => document.getElementById('menu').onclick({ target: document.body }));   // the menu's own way home (it takes the inner page off)
+      await page.waitForFunction(() => !document.body.classList.contains('inner'), null, { timeout: 4000 });
+      await page.waitForTimeout(200);
+      assert.deepEqual(await read(), before, 'back by the menu: the same rows, the same places');
+    } finally { await context.close(); }
+  });
+}

@@ -172,6 +172,9 @@
   /* A card whose section is gone leaves the page. If it stood in a row, the row it leaves empty goes with it (an empty row kept its fixed gap above it: a hole of 28–54px on the page, and the
      editor's row tools found a «row» with nobody in it), and what is left is spaced again. */
   function dropCard(root) {
+    /* The answer "no such section" can come from the cache at once, while the card is still being built and is not on the page yet: taking it off then does nothing, and the empty card (a dead
+       340px square) would land on the page right after. It goes the moment it is on the page. */
+    if (!root.parentNode) { Promise.resolve().then(function () { if (root.parentNode) dropCard(root); }); return; }
     var row = root.parentNode;
     root.remove();
     if (row && row.hasAttribute && row.hasAttribute('data-elan-row')) { if (!row.children.length && row.parentNode) row.parentNode.removeChild(row); respace(); }
@@ -523,7 +526,8 @@
         main.replaceChild(ph, e.el); row.appendChild(e.el);
         return { el: e.el, ph: ph };
       });
-      rowUndo.push(function () { moved.forEach(function (m) { if (m.ph.parentNode) m.ph.parentNode.replaceChild(m.el, m.ph); }); if (row.parentNode) row.parentNode.removeChild(row); });
+      /* what is still in the row goes back where it was; what left it (a card whose section is not there is taken off the page) stays gone, it is not brought back as an empty card */
+      rowUndo.push(function () { moved.forEach(function (m) { if (!m.ph.parentNode) return; if (m.el.parentNode === row) m.ph.parentNode.replaceChild(m.el, m.ph); else m.ph.parentNode.removeChild(m.ph); }); if (row.parentNode) row.parentNode.removeChild(row); });
       list.forEach(function (e) {
         rowKeep(e.el);
         e.el.style.transform = '';
