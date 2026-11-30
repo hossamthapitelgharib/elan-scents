@@ -205,7 +205,7 @@ test('in the editor a picture goes on the card of a perfume by one click and com
 
 /* Owner, 2026-11-29: four section cards, each set to 1:1 in the editor, came out as tall strips on a phone («بيرفض وبيستمر على ٥:٧ تقريبا») and the rows were far apart. Cards beside each other share the
    room of the row, so the row shrinks their width; their height used to stay the pixels chosen on a wider screen (340×340 became 170×340). The shape the owner picks is the thing that must hold: the height
-   follows the width. And the rows sit one page-rhythm (54px, the gap between sections since 2026-11-25) apart, not 80. */
+   follows the width. The rows sit the platform's row gap (--elan-gap-y, 80px: the owner took it back from 54px on 2026-11-30) apart; the test reads the gap from the page, so it pins the shape and the agreement, not a number. */
 const SQUARE = { w: 340, h: 340 };
 const fourCards = () => ({
   version: 1,
@@ -214,7 +214,7 @@ const fourCards = () => ({
   edits: { all: { 'x-c1': SQUARE, 'x-c2': Object.assign({ beside: 'x-c1' }, SQUARE), 'x-c3': SQUARE, 'x-c4': Object.assign({ beside: 'x-c3' }, SQUARE) } }
 });
 for (const size of H.WIDTHS) {
-  test('at ' + size.width + 'px four section cards at 1:1, two to a row, stay square and the two rows are 54px apart', async () => {
+  test('at ' + size.width + 'px four section cards at 1:1, two to a row, stay square and the two rows are one row gap apart', async () => {
     const { context, page, errors } = await openHome(size, fourCards());
     try {
       await page.waitForTimeout(500);
@@ -225,8 +225,8 @@ for (const size of H.WIDTHS) {
       for (const c of m.cards) assert.ok(Math.abs(c.w / c.h - 1) < 0.01, 'a 1:1 card stays 1:1 whatever the row does to its width: ' + Math.round(c.w) + '×' + Math.round(c.h));
       assert.ok(m.cards[0].w <= 340.5 && m.cards[0].w > 150, 'and it is not wider than the size chosen: ' + m.cards[0].w);
       assert.ok(Math.abs(m.cards[0].top - m.cards[1].top) < 1.5 && Math.abs(m.cards[2].top - m.cards[3].top) < 1.5, 'two to a row');
-      assert.equal(m.gap, 54, 'the page rhythm between rows is the one between its sections');
-      assert.ok(Math.abs(m.cards[2].top - m.cards[0].bottom - 54) <= 1.5, 'the second row starts 54px under the first: ' + (m.cards[2].top - m.cards[0].bottom));
+      assert.ok(m.gap > 0, 'the platform defines the row gap');
+      assert.ok(Math.abs(m.cards[2].top - m.cards[0].bottom - m.gap) <= 1.5, 'the second row starts one row gap (' + m.gap + 'px) under the first: ' + (m.cards[2].top - m.cards[0].bottom));
       assert.ok(m.wide, 'no sideways scroll');
       assert.deepEqual(errors, []);
     } finally { await context.close(); }

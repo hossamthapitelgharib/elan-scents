@@ -33,9 +33,9 @@
     /* The frame is the fixed thing and the picture or video adapts to it (owner, 2026-11-21): it is resized, larger or smaller, to the frame's own width and height and fills it whole, so nothing is cut and no colour or blurred copy is made up behind it. */
     '[data-elan-fit]{isolation:isolate}.elan-image[data-elan-fit]{overflow:hidden;border-radius:12px}',
     '[data-elan-fit] img,[data-elan-fit] video{display:block;object-fit:contain}',
-    /* The platform's two fixed gaps (owner, 2026-11-12): the space between one row of the page and the next (--elan-gap-y: the page's own rhythm between sections: 54px since 2026-11-25, when the owner found 80px too much (a row of section cards was 26px further apart than the sections around it); it was 14px + 22px + 46px of padding ≈ 80px on 2026-11-12)
+    /* The platform's two fixed gaps (owner, 2026-11-12): the space between one row of the page and the next (--elan-gap-y: 80px; it was 14px + 22px + 46px of padding ≈ 80px on 2026-11-12. It was 54px for one day (29 Nov), and on 2026-11-30 the owner found the room around his cards too small (the perfume card under the brands, his four section cards, and the sections after them) and asked for the old one back: do not narrow it again unless he asks)
        and the space between two things in one row (--elan-gap-x: the gap the platform already leaves between its cards). Rows built by the editor use these and nothing else. */
-    ':root{--elan-gap-y:54px;--elan-gap-x:var(--cg,16px)}',
+    ':root{--elan-gap-y:80px;--elan-gap-x:var(--cg,16px)}',
     '.elan-row{display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-start;column-gap:var(--elan-gap-x);box-sizing:border-box;width:100%;max-width:1200px;margin-inline:auto;padding-inline:var(--cp,16px)}',
     '.elan-row>*{margin:0!important;min-width:0;max-width:100%;flex:1 1 0!important}',
     '.elan-row>.elan-block{padding-inline:0;max-width:100%}',
@@ -435,7 +435,7 @@
   }
   function shown(n) { return !!n && n.nodeType === 1 && getComputedStyle(n).display !== 'none'; }
   function px(v) { return parseFloat(v) || 0; }
-  function gapY() { var v = px(getComputedStyle(document.documentElement).getPropertyValue('--elan-gap-y')); return v > 0 ? v : 54; }
+  function gapY() { var v = px(getComputedStyle(document.documentElement).getPropertyValue('--elan-gap-y')); return v > 0 ? v : 80; }
   /* A box that can be seen on its own (a background, a border, a shadow, a banner): its edge is what the eye meets, so no padding of its own counts as empty room. */
   function painted(n, cs, top) {
     if (n.classList && n.classList.contains('elan-banner')) return true;
