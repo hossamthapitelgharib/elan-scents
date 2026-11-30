@@ -105,7 +105,7 @@ for (const size of H.WIDTHS) {
     try {
       await design(page, 0); await H.quiet(page);   // a made-up design without offsets: what the stylesheet gives each section
       const got = await page.evaluate(() => {
-        const out = [], secs = Array.from(document.querySelectorAll('#main > section')).filter((e) => e.id !== 'brands');   // in the order of the page
+        const out = [], secs = Array.from(document.querySelectorAll('#main > section')).filter((e) => e.id !== 'brands' && getComputedStyle(e).display !== 'none');   // in the order of the page (a section that is not on the page, like «قريبًا» with nothing to announce, has no gap)
         for (let i = 1; i < secs.length; i++) {
           const h = secs[i].querySelector('h3'); if (!h || getComputedStyle(h).display === 'none') continue;
           let low = -1; secs[i - 1].querySelectorAll('.card, .empty, .pf, .ph').forEach((e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); if (b.width > 4 && b.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none') low = Math.max(low, b.bottom + scrollY); });

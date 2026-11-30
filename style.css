@@ -1038,3 +1038,7 @@ html.elan-editing .elan-smartcard[data-elan-media] > .st { color: #fff; text-sha
 /* nothing to open (a section with no perfume, a perfume that is not on sale): a visitor does not see a dead end, the editor shows the card faded */
 .elan-block.elan-smart.elan-smartcard.elan-unavail { display: none; }
 .elan-block.elan-smart.elan-smartcard.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
+/* «قريبًا» / «إصدارات مرتقب وصولها» (owner, 30 Nov 2026): the section exists only while at least one store announces a NEW perfume (one no store sells now and the platform never showed before). With none, a visitor
+   does not see the section at all (no title, no empty strip); the editor shows it faded so the owner can still move and style it. */
+#main > section.elan-nodata { display: none; }
+html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
