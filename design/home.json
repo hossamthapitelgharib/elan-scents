@@ -92,7 +92,7 @@
       },
       "ref": "x-zokh5",
       "kind": "perfume",
-      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/7c5e5f36032c804b3827.webp"
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/38f4322704e6736ee53b.webp"
     },
     {
       "id": "x-z200i",
@@ -408,7 +408,7 @@
       "hero": {
         "style": {
           "color": "#b8860b",
-          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/76704efaa6e8e23930ea.jpg"
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/695f3d42f3a7ae01f450.webp"
         }
       },
       "hero:magic": {
@@ -484,11 +484,11 @@
       },
       "card:1or4dxq": {
         "w": 177,
-        "h": 177
+        "h": 266
       },
       "card:1ngnbdy": {
         "w": 177,
-        "h": 177
+        "h": 266
       }
     }
   }
