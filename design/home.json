@@ -155,7 +155,7 @@
       },
       "title": {},
       "subtitle": {},
-      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/708439a7b1c2c01dca4d.webp"
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/af8aab972d4acb659799.webp"
     }
   ],
   "texts": {},
@@ -439,6 +439,11 @@
         "style": {
           "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/a4c184b4064b151ff50a.webp"
         }
+      },
+      "x-q63tg": {
+        "style": {
+          "background": "#ffffff"
+        }
       }
     },
     "mobile": {
@@ -504,7 +509,7 @@
       },
       "x-q63tg": {
         "w": 390,
-        "h": 130
+        "h": 167
       }
     }
   }
