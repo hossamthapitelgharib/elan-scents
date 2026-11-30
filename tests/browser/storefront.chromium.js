@@ -134,12 +134,13 @@ test('the menu page has no lines between its items and its close button looks li
   } finally { await context.close(); }
 });
 
-test('every menu entry that is a section opens that section\'s own page; only «عن» and «تواصل معنا» scroll to their place on the home page', async () => {
+test('every menu entry that is a section opens that section\'s own page; «عن Élan Scents» and «تواصل معنا» are not in the menu any more (owner, 2026-11-30)', async () => {
   const { context, page, errors } = await visit(H.WIDTHS[0]);
   try {
     const links = await page.evaluate(() => ({ pages: [...document.querySelectorAll('#menu a[data-go]')].map((a) => a.getAttribute('data-go')), anchors: [...document.querySelectorAll('#menu a[href^="#"]:not(.mlogo)')].map((a) => a.getAttribute('href')) }));
     assert.deepEqual(links.pages, ['sec|all', 'sec|brands', 'sec|offers', 'sec|new', 'sec|cats', 'sec|master', 'sec|occ', 'sec|notes', 'sec|stores'], 'the menu entries that are sections open pages');
-    assert.deepEqual(links.anchors, ['#about', '#contact'], 'only the two parts of the home page that have no page of their own are anchors');
+    assert.deepEqual(links.anchors, [], 'no entry of the menu is an anchor: «عن Élan Scents» and «تواصل معنا» were taken out of the menu (they stay at the foot of the home page)');
+    assert.equal(await page.evaluate(() => !!(document.getElementById('about') && document.getElementById('contact'))), true, 'the two places themselves are still on the home page');
     for (const go of links.pages) {
       await page.evaluate(() => { document.body.classList.remove('inner'); document.getElementById('mb').click(); });
       await page.waitForTimeout(400);
@@ -153,14 +154,6 @@ test('every menu entry that is a section opens that section\'s own page; only «
       assert.equal(r.open, false, go + ': the menu closes');
       assert.equal(r.crumb, r.expected, go + ': the page is the section\'s own page (breadcrumb «' + r.expected + '»)');
       assert.equal(await page.evaluate(() => document.querySelectorAll('#view h3').length), 0, go + ': and it has no title of its own');
-    }
-    for (const id of ['about', 'contact']) {
-      await page.evaluate(() => { document.body.classList.add('inner'); document.getElementById('mb').click(); });
-      await page.waitForTimeout(400);
-      await page.evaluate((x) => document.querySelector('#menu a[href="#' + x + '"]').click(), id);
-      await page.waitForTimeout(500);
-      const r = await page.evaluate(() => ({ inner: document.body.classList.contains('inner'), open: document.getElementById('menu').classList.contains('open') }));
-      assert.deepEqual(r, { inner: false, open: false }, '#' + id + ': back on the home page, menu closed');
     }
     assert.deepEqual(errors, [], 'no page error');
   } finally { await context.close(); }
