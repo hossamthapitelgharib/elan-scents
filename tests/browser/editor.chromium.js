@@ -39,7 +39,7 @@ const ARRIVED = async () => {
 /* what a section looks like: id, width and height in css px */
 const SHAPE = () => {
   const out = [], hero = document.getElementById('hero');
-  const take = (id, el) => { const r = el.getBoundingClientRect(); out.push({ id, w: Math.round(r.width), h: Math.round(r.height) }); };
+  const take = (id, el) => { const r = el.getBoundingClientRect(); out.push({ id, w: Math.round(r.width), h: Math.round(r.height), nodata: el.classList.contains('elan-nodata') }); };
   if (hero) take('hero', hero);
   document.querySelectorAll('#main > section[id]').forEach((s) => take(s.id, s));
   return { inner: innerWidth, high: innerHeight, shape: out };
@@ -82,6 +82,13 @@ for (const size of H.WIDTHS) {
         assert.deepEqual(inEditor.shape.map((s) => s.id), onPhone.shape.map((s) => s.id), 'the same sections in the same order');
         inEditor.shape.forEach((s, i) => {
           const p = onPhone.shape[i];
+          /* A section with nothing to show («قريبًا» while no store announces a new perfume) is not on the visitor's page at all, but the owner's editor draws it faded so it can still be moved and retitled (owner, 30 Nov): the one difference that is meant, so it is checked as that and not measured. */
+          if (s.nodata || p.nodata) {
+            assert.ok(s.nodata && p.nodata, s.id + ' has nothing to show in both or in neither');
+            assert.equal(p.w, 0, s.id + ' is not on the phone page');
+            assert.ok(s.w > 0, s.id + ' is drawn in the editor for the owner');
+            return;
+          }
           assert.ok(Math.abs(s.w - p.w) <= 1, s.id + ' is ' + s.w + 'px wide in the editor and ' + p.w + 'px on the phone');
           assert.ok(Math.abs(s.h - p.h) <= 2, s.id + ' is ' + s.h + 'px high in the editor and ' + p.h + 'px on the phone');
         });
