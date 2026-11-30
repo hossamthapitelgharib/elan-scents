@@ -39,6 +39,15 @@
     '.elan-row{display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-start;column-gap:var(--elan-gap-x);box-sizing:border-box;width:100%;max-width:1200px;margin-inline:auto;padding-inline:var(--cp,16px)}',
     '.elan-row>*{margin:0!important;min-width:0;max-width:100%;flex:1 1 0!important}',
     '.elan-row>.elan-block{padding-inline:0;max-width:100%}',
+    /* A group of cards made together (owner, 2026-11-30): inside it the cards are the platform's own distance apart, both across and down (--cg, the gap between perfumes in a strip and in the page of all
+       perfumes); the 80px (--elan-gap-y) is between the group and what is above and below it, set by spaceRows like every other row of the page. A grid keeps the card's width (up to 340) so the gap
+       between two cards is exactly --cg, and a strip is one row that scrolls sideways, as the perfume strips do. */
+    '.elan-group{box-sizing:border-box;width:100%;max-width:1200px;margin-inline:auto;padding:0 var(--cp,16px)}',
+    '.elan-group>*{margin:0!important;min-width:0;max-width:none!important}',
+    '.elan-group-grid{display:grid;grid-template-columns:repeat(var(--gcols,2),minmax(0,340px));justify-content:center;align-items:start;gap:var(--cg,16px)}',
+    '.elan-group-grid>*{width:auto!important}',
+    '.elan-group-strip{--elan-strip-w:min(340px,45.5vw);display:flex;flex-wrap:nowrap;gap:var(--cg,16px);overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-block:6px}',
+    '.elan-group-strip>*{flex:0 0 auto!important;scroll-snap-align:start}',
     '.elan-float{position:relative;height:0;max-width:none;margin:0;padding:0;overflow:visible;z-index:100}',
     '.elan-float p{position:absolute;top:0;inset-inline-start:16px;width:320px;min-height:90px;max-width:calc(100% - 32px);margin:0;padding:8px;box-sizing:border-box}'
   ].join('\n');
@@ -177,7 +186,7 @@
     if (!root.parentNode) { Promise.resolve().then(function () { if (root.parentNode) dropCard(root); }); return; }
     var row = root.parentNode;
     root.remove();
-    if (row && row.hasAttribute && row.hasAttribute('data-elan-row')) { if (!row.children.length && row.parentNode) row.parentNode.removeChild(row); respace(); }
+    if (row && row.hasAttribute && (row.hasAttribute('data-elan-row') || row.hasAttribute('data-elan-group-box'))) { if (!row.children.length && row.parentNode) row.parentNode.removeChild(row); respace(); }
   }
   function fillSmart(root, ref) {
     loadSection(ref, function (hit) { if (hit) paintSmart(root, hit.def.name, hit.list()); else dropCard(root); });
@@ -211,6 +220,8 @@
       say(hit.def.name, perfume ? (first && first.brand ? String(first.brand) : '') : (count ? String(count) : ''), perfume ? (first && list.length ? 'prod|' + first.id : '') : 'sx|' + b.ref, count);
     });
   }
+  /* The editor changed what a section holds (its name, its perfumes): the answer kept for it (a minute) is dropped, so the next painting asks again. */
+  function forgetSection(ref) { delete smartCache[ref]; }
   /* What the page of a section card lists: { name, list } read from the same place as the card, or null when the section is gone. */
   function sectionPage(ref, done) {
     loadSection(ref, function (hit) { done(hit ? { name: hit.def.name, list: hit.list() } : null); });
@@ -246,6 +257,7 @@
     if (b.type === 'smart') {
       root.classList.add('elan-smart');
       root.setAttribute('data-elan-ref', b.ref || '');
+      if (b.group && isCardKind(b.kind)) root.setAttribute('data-elan-group', b.group);
       if (isCardKind(b.kind)) { root.classList.add('elan-smartcard'); root.setAttribute('data-elan-kind', b.kind); fillSmartCard(root, b); }
       else fillSmart(root, b.ref);
     } else if (b.type === 'text') {
@@ -427,11 +439,11 @@
     var was = el.getAttribute('style'); el.__elanRowStyle = was;
     rowUndo.push(function () { delete el.__elanRowStyle; if (was === null) el.removeAttribute('style'); else el.setAttribute('style', was); });
   }
-  /* The page's top-level things in the order they are read, a row's members in place of the row. */
+  /* The page's top-level things in the order they are read, a row's (or a group's) members in place of the row. */
   function topNodes(main) {
     var out = [];
     Array.prototype.forEach.call(main.children, function (c) {
-      if (c.hasAttribute && c.hasAttribute('data-elan-row')) Array.prototype.forEach.call(c.children, function (m) { out.push(m); });
+      if (c.hasAttribute && (c.hasAttribute('data-elan-row') || c.hasAttribute('data-elan-group-box'))) Array.prototype.forEach.call(c.children, function (m) { out.push(m); });
       else out.push(c);
     });
     return out;
@@ -480,7 +492,7 @@
     Array.prototype.forEach.call(main.children, function (c) {
       if (!shown(c) || (c.classList && c.classList.contains('elan-float'))) return;
       var row = c.hasAttribute('data-elan-row');
-      units.push({ el: c, row: row, managed: row || c.hasAttribute('data-elan-custom') || rowManaged.indexOf(c) !== -1 });
+      units.push({ el: c, row: row, managed: row || c.hasAttribute('data-elan-group-box') || c.hasAttribute('data-elan-custom') || rowManaged.indexOf(c) !== -1 });
     });
     units.forEach(function (u) {
       if (!u.row) { u.airT = airOf(u.el, true); u.airB = airOf(u.el, false); return; }
@@ -496,6 +508,32 @@
       if (!(u.managed || (prev && prev.managed))) return;
       var want = prev ? G - prev.airB - u.airT : Math.max(0, G - u.airT);
       rowKeep(u.el); u.el.style.setProperty('margin-top', Math.round(want * 100) / 100 + 'px', 'important');
+    });
+  }
+  /* A group of cards made together: the cards that name a group in `group` are gathered, in the order they have on the page, into one box at the place of the first of them. A grid is `rows` rows
+     (so ceil(cards / rows) columns), a strip one row that scrolls. Each card keeps its own picture and its own place in the page's order; the width is the box's and the shape is the card's own
+     saved size if it has one, else the one the group was made with, else the card's usual 4:3. Everything done here is undone with the rows (unrows), and a card that leaves the page takes an empty box with it. */
+  function buildGroups() {
+    var main = document.getElementById('main'), defs = (design && design.groups) || {};
+    if (!main || document.body.classList.contains('inner') || !Object.keys(defs).length) return;
+    Object.keys(defs).forEach(function (gid) {
+      var def = defs[gid], list = Array.prototype.filter.call(main.children, function (c) { return c.getAttribute && c.getAttribute('data-elan-group') === gid && c.hasAttribute('data-elan-id'); });
+      if (!list.length || !list.some(shown)) return;
+      var strip = def.mode === 'strip', rows = Math.min(Math.max(1, def.rows || 1), list.length), box = document.createElement('div');
+      box.className = 'elan-group elan-group-' + (strip ? 'strip' : 'grid'); box.setAttribute('data-elan-group-box', gid);
+      if (!strip) box.style.setProperty('--gcols', String(Math.ceil(list.length / rows)));
+      main.insertBefore(box, list[0]);
+      var moved = list.map(function (el) { var ph = document.createComment('elan-group'); main.replaceChild(ph, el); box.appendChild(el); return { el: el, ph: ph }; });
+      rowUndo.push(function () { moved.forEach(function (m) { if (!m.ph.parentNode) return; if (m.el.parentNode === box) m.ph.parentNode.replaceChild(m.el, m.ph); else m.ph.parentNode.removeChild(m.ph); }); if (box.parentNode) box.parentNode.removeChild(box); });
+      list.forEach(function (el) {
+        rowKeep(el); el.style.transform = '';
+        var rw = parseFloat(el.style.getPropertyValue('width')), rh = parseFloat(el.style.getPropertyValue('height'));
+        var shape = rw > 0 && rh > 0 ? rw + ' / ' + rh : def.ratio ? def.ratio[0] + ' / ' + def.ratio[1] : '';
+        if (strip) el.style.setProperty('width', 'var(--elan-strip-w)', 'important');
+        else if (el.style.getPropertyValue('width')) el.style.setProperty('width', 'auto', 'important');
+        if (el.style.getPropertyValue('height')) el.style.setProperty('height', 'auto', 'important');
+        if (shape) el.style.setProperty('aspect-ratio', shape, 'important');
+      });
     });
   }
   /* Put every element that names another one in {beside} into one row with it. `managed` lists the built-in sections the owner resized (they are spaced like the rest). */
@@ -878,6 +916,7 @@
       });
       fitStripCards(fresh);
     }
+    try { buildGroups(); } catch (e) { /* groups are optional: the cards stay one under the other */ }
     try { buildRows(beside, managed); } catch (e) { /* rows are optional: the page stays as the edits left it */ }
   }
 
@@ -1050,7 +1089,7 @@
     return true;
   }
 
-  window.ElanDesignLayer = { smartReport: smartReport, sectionPage: sectionPage, topNodes: topNodes, airOf: airOf, gapY: gapY, apply: apply, set: set, pageKey: pageKey, defaultKey: function () { var k = pageKey(); return k ? ED.defaultKeyOf(k) : null; }, current: function () { return design; }, applyEdits: applyEdits, elements: elements, textTarget: textTarget, goTargetOf: goTargetOf, mediaSize: mediaSize, liveSize: liveSize, endLive: function (entry) { endLive(entry && entry.el); } };
+  window.ElanDesignLayer = { smartReport: smartReport, sectionPage: sectionPage, forgetSection: forgetSection, topNodes: topNodes, airOf: airOf, gapY: gapY, apply: apply, set: set, pageKey: pageKey, defaultKey: function () { var k = pageKey(); return k ? ED.defaultKeyOf(k) : null; }, current: function () { return design; }, applyEdits: applyEdits, elements: elements, textTarget: textTarget, goTargetOf: goTargetOf, mediaSize: mediaSize, liveSize: liveSize, endLive: function (entry) { endLive(entry && entry.el); } };
 
   // A different screen size means a different set of free-form edits.
   window.addEventListener('resize', function () {

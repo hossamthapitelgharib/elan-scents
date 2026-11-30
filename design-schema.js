@@ -26,6 +26,11 @@
   function isDefaultKey(key) { return typeof key === 'string' && /^(?:brand|store|prod):\*$/.test(key); }
   var REF_RE = /^[a-z0-9][a-z0-9_-]{0,59}$/;
   var BLOCK_ID_RE = /^x-[a-z0-9_-]{1,36}$/;
+  /* A group of cards made together («إنشاء سيكشن» / «إنشاء كارت عطر» with more than one card, owner 2026-11-30): its cards stay separate blocks (each with its own picture, its own size, its own place in
+     `order`) and name the group in `group`; the layout (a grid of `rows` rows, or one strip) and the shape all of them take unless one is resized on its own live once in `groups`. */
+  var GROUP_ID_RE = /^g-[a-z0-9_-]{1,36}$/;
+  var GROUP_MODES = ['grid', 'strip'];
+  var GROUP_LIMITS = { cards: 12, rows: 12, ratio: 64 };
   var COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
   var HREF_RE = /^(?:\/(?!\/)|#|https:\/\/)[^\s"'<>\\]*$/;
   var LANGS = ['ar', 'en'];
@@ -143,7 +148,10 @@
           var cvid = videoUrl(raw.video);
           if (cvid) b.video = cvid; else errors.push(where + ': video not allowed');
         }
-      }
+        if (raw.group !== undefined) {
+          if (typeof raw.group === 'string' && GROUP_ID_RE.test(raw.group)) b.group = raw.group; else errors.push(where + ': invalid group');
+        }
+      } else if (raw.group !== undefined) errors.push(where + ': only a section or perfume card can be in a group');
     } else {
       var src = anyMediaUrl(raw.src);   // an image block shows a picture or a video
       if (!src) { errors.push(where + ': image src not allowed'); return null; }
@@ -243,6 +251,30 @@
     return out;
   }
 
+  /* groups: { "g-abc": { mode: 'grid' | 'strip', rows: 1..12, ratio: [w, h] } }; the ratio is optional (without it the cards keep the card's own 4:3) */
+  function groupsOf(raw, errors) {
+    var out = {};
+    if (raw === undefined) return out;
+    if (!isObj(raw)) { errors.push('groups must be an object'); return out; }
+    var ids = Object.keys(raw);
+    if (ids.length > LIMITS.blocks) errors.push('too many groups');
+    ids.slice(0, LIMITS.blocks).forEach(function (id) {
+      var g = raw[id], where = 'groups.' + id;
+      if (!GROUP_ID_RE.test(id)) { errors.push(where + ': invalid id'); return; }
+      if (!isObj(g)) { errors.push(where + ': not an object'); return; }
+      var d = { mode: oneOf(g.mode, GROUP_MODES, 'grid'), rows: 1 };
+      if (g.mode !== undefined && GROUP_MODES.indexOf(g.mode) === -1) errors.push(where + '.mode: invalid');
+      if (g.rows !== undefined) {
+        if (typeof g.rows === 'number' && g.rows % 1 === 0 && g.rows >= 1 && g.rows <= GROUP_LIMITS.rows) d.rows = g.rows; else errors.push(where + '.rows: invalid');
+      }
+      if (g.ratio !== undefined) {
+        var r = g.ratio;
+        if (Array.isArray(r) && r.length === 2 && r.every(function (n) { return typeof n === 'number' && n % 1 === 0 && n >= 1 && n <= GROUP_LIMITS.ratio; })) d.ratio = [r[0], r[1]]; else errors.push(where + '.ratio: invalid');
+      }
+      out[id] = d;
+    });
+    return out;
+  }
   function cardOrderOf(raw, errors, where) {
     var out = {};
     if (!isObj(raw)) { errors.push(where + ': not an object'); return out; }
@@ -379,6 +411,19 @@
       var cards = cardOrderOf(input.cardOrder, errors, 'cardOrder');
       if (Object.keys(cards).length) design.cardOrder = cards;
     }
+    var gs = groupsOf(input.groups, errors);
+    /* a card names a group that exists (and groups live on the home page only); a group nobody is in is dropped */
+    var used = {};
+    design.blocks.forEach(function (b) {
+      if (b.group === undefined) return;
+      if (!has(gs, b.group)) { errors.push('blocks.' + b.id + ': group "' + b.group + '" is not defined'); delete b.group; return; }
+      used[b.group] = (used[b.group] || 0) + 1;
+    });
+    Object.keys(design.pages || {}).forEach(function (key) {
+      (design.pages[key].blocks || []).forEach(function (b) { if (b.group !== undefined) { errors.push('pages.' + key + ': a group is on the home page only'); delete b.group; } });
+    });
+    Object.keys(gs).forEach(function (id) { if (used[id]) { design.groups = design.groups || {}; design.groups[id] = gs[id]; } });
+    if (design.groups && Object.keys(used).some(function (id) { return used[id] > GROUP_LIMITS.cards; })) errors.push('a group holds ' + GROUP_LIMITS.cards + ' cards at most');
 
     var ok = isObj(input) && input.version === VERSION && (!strict || errors.length === 0);
     return { ok: ok, design: design, errors: errors };
@@ -387,7 +432,7 @@
   function isEmpty(design) {
     return !design || (!Object.keys(design.sections || {}).length && !(design.blocks || []).length &&
       !(design.order || []).length && !Object.keys(design.texts || {}).length && !Object.keys(design.pages || {}).length &&
-      !Object.keys(design.edits || {}).length && !Object.keys(design.cardOrder || {}).length);
+      !Object.keys(design.edits || {}).length && !Object.keys(design.cardOrder || {}).length && !Object.keys(design.groups || {}).length);
   }
 
   /* Canonical text that gets committed. Throws if it would be unsafe to commit. */
@@ -435,6 +480,7 @@
 
   return {
     VERSION: VERSION, BUILTIN: BUILTIN, TEXT_KEYS: TEXT_KEYS, LIMITS: LIMITS, isVideoUrl: isVideoUrl,
+    GROUP_ID_RE: GROUP_ID_RE, GROUP_LIMITS: GROUP_LIMITS,
     DEVICES: DEVICES, FONTS: FONTS, DEVICE_FONTS: DEVICE_FONTS, LOCAL_FONTS: LOCAL_FONTS, WEB_FONTS: WEB_FONTS, EFFECTS: EFFECTS, BREAKPOINTS: BREAKPOINTS, EDIT_ID_RE: EDIT_ID_RE,
     normalize: normalize, isEmpty: isEmpty, serialize: serialize, plan: plan, applyTexts: applyTexts,
     deviceOf: deviceOf, editFor: editFor,
