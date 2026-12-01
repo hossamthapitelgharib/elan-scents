@@ -1,9 +1,9 @@
--- Real-database test of «قريبًا» / «إصدارات مرتقب وصولها» as a NEW perfume only (migration supabase/migrations/<version>_soon_only_new_perfumes.sql; owner, 30 Nov 2026).
+-- Real-database test of «قريبًا» / «إصدارات مرتقب وصولها» as a NEW perfume only (migrations supabase/migrations/<version>_soon_only_new_perfumes.sql, 30 Nov 2026, and <version>_new_arrivals_exclusive.sql, 1 Dec 2026, which moved the memory to one row per perfume AND store).
 -- Run on the live database as the project owner inside this one transaction; every fixture row is synthetic and the final ROLLBACK discards all of it.
 --
 --   * a store's "coming soon" perfume is announced only if no store offers it for sale NOW at ANY size (it used to be only at the same size), and the platform never had a sale row for it BEFORE;
 --   * a perfume that was on sale and is flipped back to "coming soon" is not new: it is not announced;
---   * the memory of what was shown (private.product_first_offered) is written when a store's row becomes a real sale row (price, not "coming soon"), judged on the row as it is when the
+--   * the memory of what was shown (private.product_store_offered) is written when a store's row becomes a real sale row (price, not "coming soon"), judged on the row as it is when the
 --     transaction ends (the entry point inserts a row and sets its "coming soon" word in a second statement), and is filled for every perfume that already had such a row;
 --   * the memory is server-only: no client role can read or write it.
 begin;
@@ -43,7 +43,7 @@ begin
     select exists (select 1 from private.fn_catalog_coming_soon_announcements() a where a.product_id = p_product);
   $s$;
   create function pg_temp.stamped(p_product uuid) returns boolean language sql as $s$
-    select exists (select 1 from private.product_first_offered f where f.product_id = p_product);
+    select exists (select 1 from private.product_store_offered f where f.product_id = p_product);
   $s$;
   perform set_config('soon.brand', v_brand, true);
 
@@ -126,18 +126,18 @@ begin
   select count(*) into n_unmarked from public.products p
    where exists (select 1 from public.store_products sp join public.product_sizes z on z.id = sp.product_size_id
                   where z.product_id = p.id and sp.is_coming_soon is not true and sp.price is not null and sp.price > 0)
-     and not exists (select 1 from private.product_first_offered f where f.product_id = p.id);
+     and not exists (select 1 from private.product_store_offered f where f.product_id = p.id);
   perform pg_temp.must(n_unmarked = 0, n_unmarked || ' perfumes have a sale row and are not marked as shown');
   set constraints all deferred;
 
   -----------------------------------------------------------------------------------------------------------------------
   -- 8. The memory is server-only.
   -----------------------------------------------------------------------------------------------------------------------
-  perform pg_temp.must(not has_table_privilege('anon', 'private.product_first_offered', 'select') and not has_table_privilege('authenticated', 'private.product_first_offered', 'select')
-                       and not has_table_privilege('anon', 'private.product_first_offered', 'insert') and not has_table_privilege('authenticated', 'private.product_first_offered', 'insert')
-                       and not has_table_privilege('authenticated', 'private.product_first_offered', 'update') and not has_table_privilege('authenticated', 'private.product_first_offered', 'delete'),
+  perform pg_temp.must(not has_table_privilege('anon', 'private.product_store_offered', 'select') and not has_table_privilege('authenticated', 'private.product_store_offered', 'select')
+                       and not has_table_privilege('anon', 'private.product_store_offered', 'insert') and not has_table_privilege('authenticated', 'private.product_store_offered', 'insert')
+                       and not has_table_privilege('authenticated', 'private.product_store_offered', 'update') and not has_table_privilege('authenticated', 'private.product_store_offered', 'delete'),
     'no client role touches the memory');
-  perform pg_temp.must(not has_function_privilege('anon', 'private.stamp_product_first_offered()', 'execute') and not has_function_privilege('authenticated', 'private.stamp_product_first_offered()', 'execute'),
+  perform pg_temp.must(not has_function_privilege('anon', 'private.stamp_product_store_offered()', 'execute') and not has_function_privilege('authenticated', 'private.stamp_product_store_offered()', 'execute'),
     'no client role runs the trigger function');
   raise exception 'REPORT soon only new: all checks passed';
 end
