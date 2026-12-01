@@ -96,12 +96,18 @@ const hasSession = (page) => page.evaluate(() => { try { return !!JSON.parse(loc
 
     // 3. the account, through the menu
     const signup = await fillAuth(page, 'signup', { name: NAME, email: EMAIL, password: PASSWORD, confirm: PASSWORD });
+    const answered = page.waitForResponse((r) => /\/auth\/v1\/signup/.test(r.url()), { timeout: 20000 }).catch(() => null);
     await signup.locator('button[type="submit"]').click();
-    await page.waitForTimeout(4000);   // the answer of the auth service is not reflected by any element until the notice is drawn
+    const reply = await answered;
+    let replyBody = {}; if (reply) replyBody = await reply.json().catch(() => ({}));
+    await page.waitForTimeout(2500);   // the notice or the toast is drawn after the answer, and no element says when
     let state = await sheetState(page);
+    const toastText = await page.evaluate(() => { const t = document.getElementById('toast'); return t ? t.innerText.replace(/\s+/g, ' ').trim() : ''; });
     const signedAtOnce = await hasSession(page);
-    step('sign up', true, `signed in at once: ${signedAtOnce}; screen: ${state.kind} | ${state.text}`);
+    const accepted = !!reply && reply.status() < 300;
+    step('sign up', accepted, `auth service: ${reply ? reply.status() : 'no answer'} ${accepted ? '(user id: ' + !!replyBody.id + ', session: ' + !!replyBody.access_token + ')' : JSON.stringify({ error_code: replyBody.error_code || replyBody.code, msg: replyBody.msg || replyBody.message })}; toast: ${toastText}; signed in at once: ${signedAtOnce}; screen: ${state.kind} | ${state.text}`);
     await snap(page, '02-after-signup');
+    if (!accepted) throw new Error('the auth service did not accept the sign-up');
 
     // 4. e-mail confirmation happens outside (the address cannot receive mail)
     if (!signedAtOnce) {
