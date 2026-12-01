@@ -517,8 +517,8 @@
     var main = document.getElementById('main'), defs = (design && design.groups) || {};
     if (!main || document.body.classList.contains('inner') || !Object.keys(defs).length) return;
     Object.keys(defs).forEach(function (gid) {
-      var def = defs[gid], list = Array.prototype.filter.call(main.children, function (c) { return c.getAttribute && c.getAttribute('data-elan-group') === gid && c.hasAttribute('data-elan-id'); });
-      if (!list.length || !list.some(shown)) return;
+      var def = defs[gid], list = Array.prototype.filter.call(main.children, function (c) { return c.getAttribute && c.getAttribute('data-elan-group') === gid && c.hasAttribute('data-elan-id') && shown(c); });   // a card the owner archived takes no place in the grid
+      if (!list.length) return;
       var strip = def.mode === 'strip', rows = Math.min(Math.max(1, def.rows || 1), list.length), box = document.createElement('div');
       box.className = 'elan-group elan-group-' + (strip ? 'strip' : 'grid'); box.setAttribute('data-elan-group-box', gid);
       if (!strip) box.style.setProperty('--gcols', String(Math.ceil(list.length / rows)));

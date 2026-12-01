@@ -75,6 +75,7 @@ class Element {
   replaceChild(child, old) { if (child.parentNode) child.remove(); const at = this.children.indexOf(old); child.parentNode = this; this.children.splice(at, 1, child); old.parentNode = null; return old; }
   replaceChildren(...children) { this.textContent = ''; this.append(...children); }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((c) => c !== this); this.parentNode = null; }
+  removeChild(child) { if (child.parentNode === this) child.remove(); return child; }
   contains(node) { return this === node || this.children.some((c) => c.contains(node)); }
   matches(selector) {
     const parts = selector.trim().split(/\s+/); const last = parts.pop();

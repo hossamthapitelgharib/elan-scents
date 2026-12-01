@@ -150,7 +150,16 @@
     });
     if (!Object.keys(scope.edits).length) delete scope.edits;
   }
+  /* A group nobody is in any more is dropped (the last card of it went), and a card never names a group that is not there. */
+  function tidyGroups() {
+    if (!work.groups) return;
+    var used = {};
+    (work.blocks || []).forEach(function (b) { if (b.group && work.groups[b.group]) used[b.group] = true; else if (b.group) delete b.group; });
+    Object.keys(work.groups).forEach(function (id) { if (!used[id]) delete work.groups[id]; });
+    if (!Object.keys(work.groups).length) delete work.groups;
+  }
   function tidy() {
+    tidyGroups();
     scopes().forEach(tidyScope);
     Object.keys(work.pages || {}).forEach(function (key) { var pg = work.pages[key]; if (!(pg.blocks || []).length && !pg.edits && !pg.cardOrder) delete work.pages[key]; });
     if (work.pages && !Object.keys(work.pages).length) delete work.pages;
@@ -273,7 +282,7 @@
     if (blk && blk.type === 'image' && ED.isVideoUrl && ED.isVideoUrl(blk.src)) type = 'video';
     var shown = mediaOf(e), media = shown.url, rf = rowFacts(e);
     return {
-      id: e.id, name: e.name, kind: e.kind, type: type, text: String(node.textContent || '').trim().slice(0, 120), media: media, hasMedia: shown.has, canText: !!layer.textTarget(e), textId: textProxy(e), copyKind: blk ? null : copyKindOf(e), isBlock: !!blk, dynamic: !!dynamicTarget(e), canRow: rf.can, rowPrev: rf.prev, rowWithPrev: rf.with, inRow: rf.inRow,
+      id: e.id, name: e.name, kind: e.kind, type: type, text: String(node.textContent || '').trim().slice(0, 120), media: media, hasMedia: shown.has, canText: !!layer.textTarget(e), textId: textProxy(e), copyKind: blk ? null : copyKindOf(e), isBlock: !!blk, sectionCard: blk && isMediaCard(blk) ? { ref: blk.ref, kind: blk.kind } : null, dynamic: !!dynamicTarget(e), canRow: rf.can, rowPrev: rf.prev, rowWithPrev: rf.with, inRow: rf.inRow,
       style: {
         fontFamily: st.fontFamily || (cs.fontFamily || '').split(',')[0].replace(/["']/g, '').trim(),
         fontSize: st.fontSize || Math.round(parseFloat(cs.fontSize) || 16),
@@ -412,7 +421,7 @@
     var all = entries(), dev = device(), list = [];
     layer.topNodes(main).forEach(function (n) {
       var hit = all.filter(function (x) { return x.el === n && (x.kind === 'section' || x.kind === 'block'); })[0];
-      if (hit && boxOf(n)) list.push(hit);
+      if (hit && boxOf(n) && !(n.parentNode && n.parentNode.hasAttribute && n.parentNode.hasAttribute('data-elan-group-box'))) list.push(hit);   // the cards of a group are laid out by the group, not joined into rows
     });
     var mw = main.getBoundingClientRect().width || 0, joins = [], run = 1, i;
     function offset(id) { return ['all', dev].some(function (d) { var b = work.edits && work.edits[d], t = b && b[id]; return !!(t && (t.dx || t.dy)); }); }
@@ -1012,6 +1021,29 @@
     return { elementId: id };
   }
 
+  /* Several cards made together (owner, 2026-11-30): each is its own block (own picture, own size, own place in the order), all of them one group that lays them out as a grid of rows or as one strip.
+     The cards go one after the other at the place a single card would go; everything is ONE undo step. `cards` are the sections already created in the catalog ({ ref }), `size` the common shape. */
+  function createGroup(p) {
+    var cards = Array.isArray(p.cards) ? p.cards : [], max = ED.GROUP_LIMITS.cards, kind = p.semanticKind === 'perfume' ? 'perfume' : 'section';
+    if (cards.length < 1 || cards.length > max) throw new Error('عدد الكروت من 1 إلى ' + max + '.');
+    var mode = p.mode === 'strip' ? 'strip' : 'grid', def = { mode: mode, rows: mode === 'grid' ? Math.min(Math.max(1, Math.round(+p.rows || 1)), cards.length) : 1 };
+    var shape = p.size && p.size.ratio, a = Math.round(+(shape && shape[0])), c = Math.round(+(shape && shape[1]));
+    if (a >= 1 && c >= 1 && a <= ED.GROUP_LIMITS.ratio && c <= ED.GROUP_LIMITS.ratio) def.ratio = [a, c];
+    else if (p.size) throw new Error('أبعاد غير صالحة.');   // one shape for all the cards: a ratio; refused before anything is made
+    var gid = 'g-' + rid(), made = cards.map(function (x) {
+      var b = { id: 'x-' + rid(), type: 'smart', ref: x && x.ref, style: { align: 'center', size: 'md' }, kind: kind, group: gid };
+      if (x && x.image) { if (ED.isVideoUrl && ED.isVideoUrl(x.image)) b.video = x.image; else b.image = x.image; }
+      return b;
+    });
+    var probe = ED.normalize({ version: ED.VERSION, blocks: clone(made), groups: (function () { var g = {}; g[gid] = def; return g; })() }, { strict: true });
+    if (!probe.ok || probe.design.blocks.length !== made.length) throw new Error('بيانات المجموعة غير صالحة.');
+    var order = insertAfterSelected(made[0].id, p.at, false), at0 = order.indexOf(made[0].id);
+    order.splice.apply(order, [at0 + 1, 0].concat(made.slice(1).map(function (b) { return b.id; })));
+    mutate(function (d) { made.forEach(function (b) { d.blocks.push(b); }); d.order = order; d.groups = d.groups || {}; d.groups[gid] = def; });
+    select(made[0].id);
+    return { group: gid, elementIds: made.map(function (b) { return b.id; }) };
+  }
+
   /* A brand just created in the catalog: the page redraws with the catalog as it is now (the same refresh it makes by itself every minute), so its card is in the brand strip at once, and the card is selected. */
   async function showCatalogCard(p) {
     var name = String((p && p.brand) || '').trim();
@@ -1071,7 +1103,9 @@
 
   function libraryElement(c) {
     var b = work.blocks.filter(function (x) { return x.id === c.id; })[0];
-    return clone(b || c.info || { id: c.id, type: 'element' });
+    var copy = clone(b || c.info || { id: c.id, type: 'element' });
+    delete copy.group;   // a card saved to the library is one card: the group it was laid out in is not part of it
+    return copy;
   }
   async function saveToLibrary(c) {
     var read = await editorFetch('/api/editor-data?action=library');
@@ -1095,6 +1129,7 @@
   function libraryBlock(payload, restoreId) {
     var candidate = payload && payload.format === 'elan-element-v1' ? payload.element : payload;
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate) || ['text', 'banner', 'image', 'smart'].indexOf(candidate.type) === -1) throw new Error('العنصر المحفوظ ليس بلوكًا قابلًا للإدراج.');
+    candidate = clone(candidate); delete candidate.group;   // an older saved card may still name the group it came from; it enters the page on its own
     var normalized = ED.normalize({ version: ED.VERSION, blocks: [candidate] }, { strict: true });
     if (!normalized.ok || !normalized.design.blocks || normalized.design.blocks.length !== 1) throw new Error('تعريف العنصر المحفوظ غير صالح لهذا التصميم.');
     var block = clone(normalized.design.blocks[0]);
@@ -1227,6 +1262,8 @@
   registerTool({ id: 'library_download', label: 'تنزيل العنصر للمكتبة كملف', show: function () { return false; }, when: notBar, run: downloadFromLibrary });
   registerTool({ id: 'create_image', label: 'إنشاء صورة أو فيديو', ui: 'media_new', sizes: true, sizeUi: 'panel', run: function (c) { if (!c.src) throw new Error('اختاري صورة أو فيديو الأول.'); return createBlock('image', { at: c.at, src: c.src, size: c.size }); } });
   /* A standard size for the selected element (the free drag handle stays as it is): the host shows the saved groups, this applies the choice on the current screen size only. */
+  /* «تعديل المحتوى»: a section or perfume card made in the editor opens the panel it was made in, filled with what it holds (the host shows it: ui 'edit_content'). Owner, 2026-11-30. */
+  registerTool({ id: 'edit_content', label: 'تعديل المحتوى', ui: 'edit_content', show: function (i) { return !!(i && i.sectionCard); }, when: function (i) { return !!(i && i.sectionCard); } });
   registerTool({ id: 'size_preset', label: 'أبعاد العنصر', ui: 'size', sizes: true, show: function (i) { return !!i; }, when: function (i) { return !!i && i.kind !== 'top-bar'; }, run: function (c) { return c.size ? applySize(c.id, c.size) : clearSize(c.id); } });
   /* Rows: two sections, banners or pictures side by side with the platform's fixed gaps (the row and its gaps are laid out by design-layer.js, nothing is dragged into place). */
   registerTool({ id: 'row_join', label: 'ضعه في صف واحد جنب العنصر اللي فوقه', show: function () { return false; }, when: function (i) { return !!(i && i.canRow && i.rowPrev && !i.rowWithPrev); }, run: function (c) { return joinRow(c.id); } });
@@ -1287,6 +1324,8 @@
       case 'element.setText': { var e4 = need(p.elementId || selectedId); mutate(function () { var t = edit('all', e4.id); t.text = t.text || {}; t.text[lang()] = String(p.text || '').slice(0, 600); }); return null; }
       case 'element.setMedia': { var e5 = need(p.elementId || selectedId); setMedia(e5.id, p.src || await mediaPrompt(e5.id)); return null; }
       case 'element.create': return createBlock(p.kind, p);
+      case 'group.create': return createGroup(p);
+      case 'section.refresh': { if (!p.ref) throw new Error('معرّف السيكشن مطلوب.'); if (layer.forgetSection) layer.forgetSection(String(p.ref)); repaint(); return null; }
       case 'catalog.show': return showCatalogCard(p);
       case 'element.duplicate': {
         var e6 = need(p.elementId || selectedId), src = work.blocks.filter(function (b) { return b.id === e6.id; })[0];
