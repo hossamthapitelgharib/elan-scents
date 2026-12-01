@@ -82,6 +82,8 @@ test('an art card keeps its frame whatever the picture put in it: a tall and a w
     await page.evaluate(() => {
       const cards = document.querySelectorAll('#occ .card.art');
       const a = cards[0].querySelector('.artbg img'), b = cards[1].querySelector('.artbg img');
+      /* the cards are far down the page and their pictures are loading="lazy": a swapped one far from the screen is not fetched until the visitor nears it (it did not load in about one run in four), so it is made eager here: the test is about the frame, not about when a picture loads */
+      a.loading = 'eager'; b.loading = 'eager';
       a.removeAttribute('srcset'); a.src = __pic(400, 800); b.removeAttribute('srcset'); b.src = __pic(900, 300);   // 1:2 and 3:1
     });
     await page.waitForFunction(() => Array.from(document.querySelectorAll('#occ .card.art .artbg img')).slice(0, 2).every((i) => i.complete && i.naturalWidth > 0 && /^data:/.test(i.currentSrc || i.src)), null, { timeout: 10000 });
@@ -107,7 +109,7 @@ test('the categories cards keep the frame the page (or the owner\'s saved sizes)
     const catSel = '#cats .card.art';
     const before = await frame(catSel);
     if (before) {
-      await page.evaluate((q) => { const im = document.querySelector(q + ' .artbg img'); im.removeAttribute('srcset'); im.src = __pic(300, 900); }, catSel);   // a 1:3 picture
+      await page.evaluate((q) => { const im = document.querySelector(q + ' .artbg img'); im.loading = 'eager'; im.removeAttribute('srcset'); im.src = __pic(300, 900); }, catSel);   // a 1:3 picture
       await page.waitForFunction((q) => { const i = document.querySelector(q + ' .artbg img'); return i && i.complete && /^data:/.test(i.currentSrc || i.src); }, catSel, { timeout: 10000 });
       await settle(page);
       const after = await page.evaluate((q) => { const c = document.querySelector(q), r = c.getBoundingClientRect(), im = c.querySelector('.artbg img'), ir = im.getBoundingClientRect(); return { w: r.width, h: r.height, imgW: ir.width, imgH: ir.height, fit: getComputedStyle(im).objectFit }; }, catSel);
@@ -153,7 +155,7 @@ test('a card the owner gave a size in the editor keeps the width AND the height 
       const edits = { all: {} }; edits.all[entry.id] = { w: 280, h: 280 };
       ElanDesignLayer.set({ version: 1, edits });   // redraws the page: the card is a new one
       const now = document.querySelector('#occ .card.art'), im = now.querySelector('.artbg img');
-      im.removeAttribute('srcset'); im.src = __pic(400, 600);
+      im.loading = 'eager'; im.removeAttribute('srcset'); im.src = __pic(400, 600);
       ElanDesignLayer.applyEdits();                 // paints the size again, now on the new picture
     });
     await page.waitForFunction(() => { const i = document.querySelector('#occ .card.art .artbg img'); return i && i.complete && /^data:/.test(i.currentSrc || i.src); }, null, { timeout: 10000 });
