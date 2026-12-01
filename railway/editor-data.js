@@ -406,13 +406,12 @@ function normalizeSectionTimer(value) {
   throw Object.assign(new Error('invalid_section_timer'), { status: 400 });
 }
 
-async function createSection(ctx, input) {
-  const section = input && input.section;
+const SECTION_REF = /^x-[a-z0-9_-]{1,36}$/i;
+
+/* What a section body says, checked and normalised: the same rules whether the section is being made or its content is being changed. */
+async function parseSection(ctx, section) {
   const name = String(section && section.name || '').trim().slice(0, 200);
   if (!name) throw Object.assign(new Error('section_name_required'), { status: 400 });
-  const requestedId = section && section.element_id;
-  if (requestedId != null && (typeof requestedId !== 'string' || !/^x-[a-z0-9_-]{1,36}$/i.test(requestedId))) throw Object.assign(new Error('invalid_section_element_id'), { status: 400 });
-  const elementId = requestedId || ('x-' + crypto.randomUUID().replace(/-/g, ''));
   const mode = section.selection_mode == null ? 'auto' : section.selection_mode;
   if (!['auto', 'manual'].includes(mode)) throw Object.assign(new Error('invalid_section_selection_mode'), { status: 400 });
   const timer = normalizeSectionTimer(section.timer);
@@ -428,6 +427,15 @@ async function createSection(ctx, input) {
     const available = new Set((await perfumes(ctx, {})).map((row) => row.product_size_id));
     if (productSizeIds.some((id) => !available.has(id))) throw Object.assign(new Error('section_item_not_available'), { status: 400 });
   }
+  return { name, mode, timer, purpose, filters, productSizeIds };
+}
+
+async function createSection(ctx, input) {
+  const section = input && input.section;
+  const requestedId = section && section.element_id;
+  if (requestedId != null && (typeof requestedId !== 'string' || !SECTION_REF.test(requestedId))) throw Object.assign(new Error('invalid_section_element_id'), { status: 400 });
+  const { name, mode, timer, purpose, filters, productSizeIds } = await parseSection(ctx, section || {});
+  const elementId = requestedId || ('x-' + crypto.randomUUID().replace(/-/g, ''));
   const rows = await sb(ctx, 'editor_sections', '', 'POST', [{
     element_id: elementId,
     name,
@@ -452,6 +460,61 @@ async function createSection(ctx, input) {
   return { ok: true, ref: elementId, section: created, itemCount: productSizeIds.length };
 }
 
+function refOf(input) {
+  const ref = input && input.ref;
+  if (typeof ref !== 'string' || !SECTION_REF.test(ref)) throw Object.assign(new Error('invalid_section_element_id'), { status: 400 });
+  return ref;
+}
+async function sectionRow(ctx, ref) {
+  const rows = await sb(ctx, 'editor_sections', '?element_id=eq.' + encodeURIComponent(ref) + '&status=eq.active&select=id,element_id,name,purpose,selection_mode,filters,timer_mode,starts_at,ends_at,duration_hours&limit=1');
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row || !row.id) throw Object.assign(new Error('section_not_found'), { status: 404 });
+  return row;
+}
+
+/* «تعديل المحتوى»: what a section card holds now, in the shape the creation panel fills itself from (the perfumes with their names; one the catalogue no longer offers comes back with no name). */
+async function getSection(ctx, input) {
+  const ref = refOf(input), row = await sectionRow(ctx, ref);
+  const items = await sb(ctx, 'editor_section_items', '?section_id=eq.' + encodeURIComponent(row.id) + '&select=product_size_id,sort_order&order=sort_order.asc');
+  const ids = (Array.isArray(items) ? items : []).map((x) => x.product_size_id);
+  const known = new Map();
+  if (ids.length) (await perfumes(ctx, {})).forEach((p) => known.set(p.product_size_id, p));
+  const timer = row.timer_mode === 'window' ? { mode: 'window', starts_at: row.starts_at, ends_at: row.ends_at }
+    : row.timer_mode === 'duration' ? { mode: 'duration', duration_hours: row.duration_hours, ends_at: row.ends_at } : { mode: 'none' };
+  return {
+    ok: true,
+    section: {
+      ref, name: row.name, purpose: row.purpose, selection_mode: row.selection_mode, filters: row.filters && typeof row.filters === 'object' ? row.filters : {}, timer,
+      items: ids.map((id) => { const p = known.get(id); return { product_size_id: id, product_id: p ? p.product_id : null, name: p ? p.name : null, size_label: p ? (p.size_label || null) : null }; })
+    }
+  };
+}
+
+/* Changes what a section card holds, in place: the same record, so every card that shows it follows. The perfumes are replaced as a set; a failure while putting the new ones in puts the old ones back. */
+async function updateSection(ctx, input) {
+  const ref = refOf(input), row = await sectionRow(ctx, ref);
+  const { name, mode, timer, purpose, filters, productSizeIds } = await parseSection(ctx, input.section || {});
+  /* a timer of «a duration from the first save» that was not changed keeps the moment it already counts to: editing the name must not restart it */
+  const keepClock = timer.timer_mode === 'duration' && row.timer_mode === 'duration' && Number(row.duration_hours) === timer.duration_hours && row.ends_at;
+  const patch = { name, purpose, selection_mode: mode, filters, ...timer, ...(keepClock ? { ends_at: row.ends_at } : {}) };
+  const oldItems = await sb(ctx, 'editor_section_items', '?section_id=eq.' + encodeURIComponent(row.id) + '&select=product_size_id,sort_order&order=sort_order.asc');
+  const rows = await sb(ctx, 'editor_sections', '?id=eq.' + encodeURIComponent(row.id), 'PATCH', patch);
+  if (!Array.isArray(rows) || !rows[0]) throw Object.assign(new Error('section_update_unconfirmed'), { status: 502 });
+  const put = (list) => list.length ? sb(ctx, 'editor_section_items', '', 'POST', list.map((id, sortOrder) => ({ section_id: row.id, product_size_id: id, sort_order: sortOrder }))) : Promise.resolve([]);
+  const was = (Array.isArray(oldItems) ? oldItems : []).map((x) => x.product_size_id);
+  if (JSON.stringify(was) !== JSON.stringify(productSizeIds)) {
+    await sb(ctx, 'editor_section_items', '?section_id=eq.' + encodeURIComponent(row.id), 'DELETE');
+    try {
+      const made = await put(productSizeIds);
+      if (!Array.isArray(made) || made.length !== productSizeIds.length) throw Object.assign(new Error('section_items_unconfirmed'), { status: 502 });
+    } catch (error) {
+      try { await sb(ctx, 'editor_section_items', '?section_id=eq.' + encodeURIComponent(row.id), 'DELETE'); await put(was); } catch (_) { /* best effort: the old perfumes go back */ }
+      throw error;
+    }
+  }
+  return { ok: true, ref, section: rows[0], itemCount: productSizeIds.length };
+}
+
 module.exports = async function editorData(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return reply(res, 405, { ok: false, error: 'method_not_allowed' });
   try {
@@ -466,6 +529,8 @@ module.exports = async function editorData(req, res) {
     if (action === 'library.delete' && req.method === 'POST') return reply(res, 200, await deleteLibraryItem(ctx, input));
     if (action === 'catalog.create' && req.method === 'POST') return reply(res, 200, await createCatalogRecord(ctx, input));
     if (action === 'section.create' && req.method === 'POST') return reply(res, 200, await createSection(ctx, input));
+    if (action === 'section.get') return reply(res, 200, await getSection(ctx, input));
+    if (action === 'section.update' && req.method === 'POST') return reply(res, 200, await updateSection(ctx, input));
     if (action === 'cleanup.run' && req.method === 'POST') return reply(res, 200, await cleanupSweep(ctx));
     if (action === 'cleanup.keep' && req.method === 'POST') return reply(res, 200, await cleanupKeep(ctx, input));
     if (action === 'cleanup.discard' && req.method === 'POST') return reply(res, 200, await cleanupDiscard(ctx, input));
