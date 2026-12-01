@@ -7,7 +7,7 @@
 -- the approval takes neither shipping nor a total from the merchant; the rules of the payment itself are tested in neutral-payment-confirmation.test.sql).
 -- Order of the story: no window address -> no approval; merchant approval; the customer opens the merchant's window; a provider notice through a verified channel
 -- (never the browser, never the merchant) settles it; the FIRST platform notice and the cart; the merchant's notice matched against it; shipping events;
--- delivery proof; rejection; failure and retry.
+-- the merchant's shipping reports (the carrier's notices and the delivery proof are in carrier-notices.test.sql); rejection; failure and retry.
 begin;
 
 do $$
@@ -274,10 +274,11 @@ begin
     raise exception 'FAIL: merchant number written outside a match';
   exception when raise_exception then null; end;
 
-  -- 11. Shipping events (signed, logged, in order); delivery with a waybill is the documented receipt.
-  v_res := public.record_shipment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'sh-1', 'status', 'in_transit', 'note', 'left the warehouse'));
-  assert v_res->>'shippingStatus' = 'in_transit' and (v_res->>'saleProven')::boolean is false, 'in transit; the sale is not proven yet';
-  assert (public.record_shipment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'sh-1', 'status', 'in_transit'))->>'duplicate')::boolean, 'a replayed shipping event is ignored';
+  -- 11. Shipping events (signed, logged, in order). Since 30 Nov 2026 the merchant reports only what is its own (preparing, handed to the carrier, delayed, cancelled);
+  -- in transit, out for delivery, delivered and returned are the carrier's to report, and only the carrier's notice proves a sale (carrier-notices.test.sql).
+  v_res := public.record_shipment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'sh-1', 'status', 'delayed', 'note', 'holiday'));
+  assert v_res->>'shippingStatus' = 'delayed' and (v_res->>'saleProven')::boolean is false, 'delayed; the sale is not proven';
+  assert (public.record_shipment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'sh-1', 'status', 'delayed'))->>'duplicate')::boolean, 'a replayed shipping event is ignored';
   begin
     perform public.record_shipment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'sh-2', 'status', 'preparing'));
     raise exception 'FAIL: shipping went backwards';
@@ -290,15 +291,17 @@ begin
   exception when raise_exception then
     assert sqlerrm = 'Invalid shipping status', 'only known statuses: ' || sqlerrm;
   end;
-  assert (select sale_proven_at from public.store_order_requests where id = v_id) is null, 'no proof before delivery';
-  v_res := public.record_shipment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'sh-4', 'status', 'delivered', 'occurredAt', '2026-11-12T12:00:00Z'));
-  assert (v_res->>'saleProven')::boolean, 'delivery with a waybill proves the sale';
-  select * into v_req from public.store_order_requests where id = v_id;
-  assert v_req.sale_proven_at = '2026-11-12T12:00:00Z'::timestamptz, 'the proof time is the carrier''s delivery time';
-  assert (select delivery_verification_source from public.store_shipments where request_id = v_id) = 'carrier_api', 'verified by the signed delivered event';
+  begin
+    perform public.record_shipment_event(v_store_a, jsonb_build_object('trackingNumber', v_trk, 'eventId', 'sh-4', 'status', 'delivered', 'occurredAt', '2026-11-12T12:00:00Z'));
+    raise exception 'FAIL: the merchant reported a delivery';
+  exception when raise_exception then
+    assert sqlerrm = 'Only the carrier reports this shipping status', 'the merchant cannot report a delivery: ' || sqlerrm;
+  end;
+  assert (select sale_proven_at from public.store_order_requests where id = v_id) is null and (select delivery_verified_at from public.store_shipments where request_id = v_id) is null
+     and (select shipping_status from public.store_shipments where request_id = v_id) = 'delayed', 'the merchant''s reports prove no sale';
   select count(*) into v_n from public.store_shipment_events where request_id = v_id;
-  assert v_n = 3, 'the matched notice, in transit and delivered are in the log: ' || v_n;
-  assert (select count(*) from public.store_shipment_events where request_id = v_id and source = 'merchant_notice') = 1 and (select count(*) from public.store_shipment_events where request_id = v_id and source = 'merchant_api') = 2, 'each event says where it came from';
+  assert v_n = 2, 'the matched notice and the delay are in the log: ' || v_n;
+  assert (select count(*) from public.store_shipment_events where request_id = v_id and source = 'merchant_notice') = 1 and (select count(*) from public.store_shipment_events where request_id = v_id and source = 'merchant_api') = 1, 'each event says where it came from';
   begin
     update public.store_shipment_events set note = 'x' where request_id = v_id;
     raise exception 'FAIL: the shipping log changed';
