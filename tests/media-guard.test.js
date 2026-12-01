@@ -190,6 +190,39 @@ test('cards beside each other keep the shape the owner picked, and rows are 80px
   assert.match(css3, /@media \(hover:hover\)\{\.chip:hover\{/, 'no sticky hover after a tap on a phone');
 });
 
+test('the header menu has no «عن Élan Scents» or «تواصل معنا»; the mouse menu starts with «أبعاد العنصر», «فتح الصفحة», «تعديل المحتوى» and lost copy, download and the two row items (owner, 30 Nov; editor-menu-parity and editor-groups run it)', () => {
+  const core = read('app-core.js'), mode = read('edit-mode.js');
+  assert.match(core, /var MENU_ORDER=\[1,2,3,4,6,5,7,8,9,10\]/, 'the menu page lists only the ten entries it kept');
+  assert.doesNotMatch(core, /MENU_ANCHOR/, 'no anchor entries (about, contact) in the menu');
+  assert.match(mode, /var MENU_ORDER = \['size_preset', 'open', 'edit_content', 'edit_text'/, 'size, page, content first');
+  assert.match(mode, /registerTool\(\{ id: 'size_preset', label: 'أبعاد العنصر'/);
+  assert.match(mode, /registerTool\(\{ id: 'open', label: 'فتح الصفحة'/);
+  assert.match(mode, /registerTool\(\{ id: 'edit_content', label: 'تعديل المحتوى', ui: 'edit_content', show: function \(i\) \{ return !!\(i && i\.sectionCard\); \}/, '«تعديل المحتوى» only on a section or perfume card');
+  for (const id of ['copy', 'library_download', 'row_join', 'row_split']) assert.match(mode, new RegExp("registerTool\\(\\{ id: '" + id + "'[^\\n]*show: function \\(\\) \\{ return false; \\}"), id + ' is not in the menu any more');
+  assert.match(mode, /delete copy\.group;/, 'a card saved to the library is one card, not a member of a group');
+});
+
+test('cards made together are ONE group: --cg inside, 80px around, every card its own block; the panel makes 1 to 12 of them in one undo step, and «تعديل المحتوى» changes the same record at once (owner, 30 Nov; section-groups, panels, editor-groups and editor-section-update run it)', () => {
+  const css = layer, panel = read('editor/editor-live-create.js'), data = read('railway/editor-data.js'), mode = read('edit-mode.js'), schema = read('design-schema.js');
+  assert.match(css, /\.elan-group-grid\{[^}]*gap:var\(--cg,16px\)/, 'the cards of a grid are a platform gap apart');
+  assert.match(css, /\.elan-group-strip\{[^}]*gap:var\(--cg,16px\);overflow-x:auto/, 'a strip scrolls with the same gap');
+  assert.match(css, /\.elan-group>\*\{margin:0!important/, 'no margin between the cards of a group: only the platform gap');
+  assert.match(layer, /&& shown\(c\); \}\);   \/\/ a card the owner archived takes no place in the grid/, 'an archived card leaves the grid');
+  assert.match(schema, /GROUP_LIMITS = \{ cards: 12,/, 'twelve cards at most in a group');
+  assert.match(mode, /case 'group\.create': return createGroup\(p\);/);
+  assert.match(mode, /mutate\(function \(d\) \{ made\.forEach\(function \(b\) \{ d\.blocks\.push\(b\); \}\); d\.order = order; d\.groups = d\.groups \|\| \{\}; d\.groups\[gid\] = def; \}\);/, 'all the blocks and the group in ONE mutation (one undo step)');
+  assert.match(panel, /var GROUP_MAX = 12;/);
+  for (const text of ['عدد الكروت', 'طريقة العرض', 'عدد الصفوف', 'شبكة (صفوف)', 'شريط واحد قابل للتمرير', "'كارت ' + (idx + 1) + ' من ' + n", 'تعديل محتوى السيكشن', 'تعديل محتوى كارت العطر', 'حفظ التعديل', 'فورًا']) assert.ok(panel.includes(text), text);
+  assert.match(panel, /live\.request\('group\.create'/, 'several cards: one group.create after the sections are made');
+  assert.match(panel, /live\.request\('element\.create', \{ kind: 'smart'/, 'one card: as before');
+  assert.match(panel, /showInPage\('section\.refresh'/, 'after an edit the page draws the section again from the catalog');
+  assert.match(data, /action === 'section\.update' && req\.method === 'POST'/);
+  assert.match(data, /action === 'section\.get'/);
+  assert.match(data, /'\?id=eq\.' \+ encodeURIComponent\(row\.id\), 'PATCH', patch/, 'the same record is patched, no second one is made');
+  assert.match(read('elan-host-bridge.js'), /'element\.create','group\.create','section\.refresh'/, 'the page accepts the two new actions from the editor');
+  for (const f of ['section-groups.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f + ' is there');
+});
+
 test('the design the owner saves from the editor keeps passing the schema (a saved design that the page refuses is a page without his edits)', () => {
   const ED = require('../design-schema.js');
   const result = ED.normalize(JSON.parse(read('design/home.json')), { strict: true });
