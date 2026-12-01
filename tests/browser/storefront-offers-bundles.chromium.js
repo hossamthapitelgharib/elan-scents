@@ -79,6 +79,8 @@ async function openStore(size, touch) {
     const table = url.pathname.replace('/rest/v1/', '');
     return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(TABLES[table] || []) });
   });
+  /* an empty design: the shapes below are the page's own (5:7); the owner resizes his cards from the editor and saves, and a size he chose (177×266 on a phone) is his decision, not a failure of this file */
+  await context.route('**/design/home.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 1 }) }));
   const errors = []; const page = await context.newPage(); H.watchErrors(page, errors);
   await page.goto(H.SITE + '/', { waitUntil: 'load' });
   await page.waitForFunction(() => typeof PERFUMES !== 'undefined' && PERFUMES.length === 2 && typeof BUNDLES !== 'undefined' && BUNDLES.length === 2, null, { timeout: 15000 });
