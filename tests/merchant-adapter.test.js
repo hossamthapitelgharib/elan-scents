@@ -183,6 +183,7 @@ test('every rule the database raises on purpose has its own safe answer', () => 
     'event must be activity or provider_window': [422, 'invalid_window_event'],
     'Payment is required before shipping': [409, 'payment_required'],
     'Invalid shipping transition': [409, 'invalid_shipping_transition'],
+    'Only the carrier reports this shipping status': [422, 'carrier_reports_this_status'],
     'Carrier and waybill are required': [422, 'carrier_and_waybill_required'],
     'A provider transaction id is required': [422, 'transaction_id_required'],
     'Order is not waiting for payment': [409, 'order_not_waiting_for_payment'],

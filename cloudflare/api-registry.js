@@ -5,6 +5,7 @@
 module.exports = {
   api: {
     'config': () => require('../api/config.js'),
+    'carrier-notice-bosta': () => require('../api/carrier-notice-bosta.js'),
     'confirm-store-order-purchase': () => require('../api/confirm-store-order-purchase.js'),
     'customer-activity': () => require('../api/customer-activity.js'),
     'customer-best-sellers': () => require('../api/customer-best-sellers.js'),
