@@ -72,10 +72,15 @@ test('new: only a merchant section or label that IS the phrase says it; the prod
   const sec = (title, handle) => ({ title, handle: handle || title.toLowerCase().replace(/\s+/g, '-') });
   for (const name of ['New Arrivals', 'NEW IN', 'Latest Release', 'Latest', 'Just Landed', 'NewLaunch', 'وصل حديثًا', 'وصل حديثاً', 'إصدارات جديدة', 'أحدث الإصدارات'])
     assert.equal(describe({ title: 'x', description: '', sections: [sec(name)] }).newArrival, true, name);
+  // every way of saying it counts (owner, 1 Dec 2026: «اخر اصدار = الاصدار الاخير = وصل حديثا = بعد طول انتظار = جديد = أول عرض في الأسواق … وغيره من التعبيرات اللي تحتوي على نفس الهدف»)
+  for (const name of ['Latest Releases', 'The Latest Release', 'Last Release', 'Newest Release', 'New Releases', 'Latest Arrivals', 'Fresh Arrivals', 'Brand New', 'Newly Arrived', 'Recently Added', 'Just In', 'Just Launched',
+    'Long Awaited', 'Long-Awaited Perfumes', 'The Wait Is Over', 'Finally Here', 'Worth the Wait', 'First in the Market', 'World Premiere', 'Debut', "What's New",
+    'آخر إصدار', 'اخر الإصدارات', 'الإصدار الأخير', 'أحدث إصدار', 'جديد', 'جديدنا', 'وصل للتو', 'وصلنا مؤخرًا', 'أخيرًا وصل', 'بعد طول انتظار', 'طال انتظاره', 'أول عرض في الأسواق', 'لأول مرة في الأسواق', 'إطلاق جديد', 'أحدث الإطلاقات'])
+    assert.equal(describe({ title: 'x', description: '', sections: [sec(name)] }).newArrival, true, name);
   for (const tag of ['new', 'New', 'NewLaunch', 'NEW ARRIVALS'])
     assert.equal(describe({ title: 'x', description: '', sections: [], tags: [tag] }).newArrival, true, tag);
   // ordinary sections and the title do not; a collection that merely has "new" in ITS OWN name is not a statement that its products are new
-  for (const name of ['Best Sellers', 'Lattafa', 'For Him', 'Renew', 'Sunset', 'NEW IBRAQ SUMMER COLLECTION', 'The New Arah', 'New Zealand Honey', 'Newton'])
+  for (const name of ['Best Sellers', 'Lattafa', 'For Him', 'Renew', 'Sunset', 'NEW IBRAQ SUMMER COLLECTION', 'The New Arah', 'New Zealand Honey', 'Newton', 'Last', 'Recent', 'Fresh', 'Fresh Citrus', 'Latest Trends in Oud', 'Debut Collection by Lattafa', 'الجديد في العود', 'أخيرا'])
     assert.equal(describe({ title: 'x', description: '', sections: [sec(name)] }).newArrival, false, name);
   assert.equal(describe({ title: 'THE NEW KING\'S BUNDLE', description: 'a new scent', sections: [] }).newArrival, false);
   assert.equal(describe({ title: 'x', description: '', tags: ['BFS_26', 'EDP', 'Mens', 'best'] }).newArrival, false);
