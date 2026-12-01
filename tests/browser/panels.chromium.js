@@ -32,7 +32,10 @@ async function openEditor(size, cloud) {
     if (action === 'perfumes') return json({ ok: true, rows: F.PERFUMES });
     if (action === 'library' && lib.fail) return json({ ok: false, error: 'سابابيس لا يردّ' });
     if (action === 'library') return json({ ok: true, library: { media: lib.media, archive: lib.archive, savedElements: lib.savedElements, revision: REVISION } });
+    if (lib.bodies) lib.bodies.push({ action, body });
     if (action === 'section.create' && lib.createOk) return json({ ok: true, ref: body.section && body.section.element_id });
+    if (action === 'section.get' && lib.sectionGet) return json({ ok: true, section: lib.sectionGet });
+    if (action === 'section.update' && lib.updateOk) return json({ ok: true, ref: body.ref });
     if (action === 'library.delete') {
       deleted.push({ kind: body.kind, id: body.id });
       const list = { archive: 'archive', saved: 'savedElements', media: 'media' }[body.kind];
@@ -91,9 +94,10 @@ async function chooseTool(page, frame, re) {
   if (await page.locator('#elanSizeDlg').count()) { await page.keyboard.press('Enter'); await page.waitForTimeout(900); }
 }
 const closeDialogs = (page) => page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
-/* the «أبعاد السيكشن / البانر / الصورة…» field is the owner's addition (2026-11-10) and is not in the original panels: they are measured without it (it has its own tests below) */
+/* the «أبعاد السيكشن / البانر / الصورة…» field is the owner's addition (2026-11-10) and is not in the original panels: they are measured without it (it has its own tests below);
+   the same for «عدد الكروت وطريقة عرضها» and the card stepper of the section panel (owner, 2026-11-30: .groupField) */
 const shape = async (page, selector) => {
-  await page.evaluate((sel) => document.querySelectorAll(sel + ' .ratioField').forEach((n) => n.remove()), selector);
+  await page.evaluate((sel) => document.querySelectorAll(sel + ' .ratioField, ' + sel + ' .groupField').forEach((n) => n.remove()), selector);
   return page.evaluate(F.describePanel, { selector, props: F.PROPS });
 };
 const isAi = (e) => /الذكاء الاصطناعي/.test(e.text);
@@ -646,6 +650,150 @@ test('the picture panel has «أبعاد الصورة» (and «أبعاد الب
     assert.equal(await frame.evaluate(() => window.ElanEditMode.state().design.blocks.length), before + 1, 'the picture was created');
     const made = await lastBlockInfo(frame);
     assert.ok(made.w > 0 && Math.abs(made.h - made.w * 3 / 4) <= 1, 'in 4:3: ' + JSON.stringify(made));
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+/* Several cards at once (owner, 2026-11-30): «عدد الكروت» (1 to 12), shown as a grid of rows or as one strip, one size for all; the content of each card is chosen one by one in the same fields
+   («كارت 1 من 4»); they are made as ONE group. «تعديل المحتوى» opens the same panel on a card that exists. */
+const COUNT = 'dialog.sectionPanelClean input[aria-label="عدد الكروت"]', SHOW = 'dialog.sectionPanelClean select[aria-label="طريقة العرض"]', ROWS = 'dialog.sectionPanelClean input[aria-label="عدد الصفوف"]';
+const setNumber = async (page, selector, n) => { await page.locator(selector).fill(String(n)); await page.locator(selector).press('Tab'); await page.waitForTimeout(150); };
+const stepLabel = (page) => page.locator('dialog.sectionPanelClean .stepLabel').textContent().then((t) => t.trim());
+async function fillCard(page, name) {
+  await page.evaluate(() => { const s = document.querySelector('dialog.sectionPanelClean fieldset select'); s.value = 'automatic'; s.dispatchEvent(new Event('change')); });
+  await page.locator('dialog.sectionPanelClean .sectionGrid input').nth(0).fill(name);
+  await page.locator('dialog.sectionPanelClean .sectionGrid input').nth(1).fill('غرض ' + name);
+}
+/* the cards made since `known` (the ids the page had when the test began): the design the owner saved has groups of its own, which these tests do not look at */
+const idsNow = (frame) => frame.evaluate(() => window.ElanEditMode.state().design.blocks.map((b) => b.id));
+const groupOf = (frame, known) => frame.evaluate((ids) => { const d = window.ElanEditMode.state().design; return { groups: d.groups || null, cards: d.blocks.filter((b) => b.group && !ids.includes(b.id)).map((b) => ({ id: b.id, ref: b.ref, group: b.group, kind: b.kind })) }; }, known || []);
+
+test('four cards at once: count, rows, one size, each card filled in turn and kept when the owner goes back; they are made as one group', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [] };
+  const { context, page, frame, errors, calls } = await openEditor(null, lib);
+  try {
+    const known = await idsNow(frame);
+    await chooseTool(page, frame, /إنشاء سيكشن/);
+    assert.equal(await page.locator('dialog.sectionPanelClean .cardStepper').isVisible(), false, 'one card: no stepper');
+    assert.equal(await page.locator(SHOW).isVisible(), false, 'one card: nothing to choose about how they are shown');
+    await setNumber(page, COUNT, 4);
+    assert.equal(await stepLabel(page), 'كارت 1 من 4');
+    assert.equal(await page.locator(SHOW).inputValue(), 'grid', 'a grid is the first choice');
+    await setNumber(page, ROWS, 2);
+    assert.match(await page.locator('dialog.sectionPanelClean .groupField .notice').first().textContent(), /4 كروت في صفين/);
+    const field = page.locator('dialog.sectionPanelClean .ratioField');
+    assert.match((await field.locator('.ratioHead').textContent()).trim(), /أبعاد الكروت/, 'one size for all of them');
+    await chip(field, '1:1').click();
+    for (let i = 0; i < 4; i++) {
+      if (i) await page.locator('dialog.sectionPanelClean .cardStepper button', { hasText: 'التالي' }).click();
+      assert.equal(await stepLabel(page), 'كارت ' + (i + 1) + ' من 4');
+      assert.equal(await page.locator('dialog.sectionPanelClean .sectionGrid input').nth(0).inputValue(), '', 'a card that was not filled starts empty');
+      await fillCard(page, 'كارت ' + (i + 1));
+    }
+    await page.locator('dialog.sectionPanelClean [data-card-chip="0"]').click();
+    assert.equal(await stepLabel(page), 'كارت 1 من 4');
+    assert.equal(await page.locator('dialog.sectionPanelClean .sectionGrid input').nth(0).inputValue(), 'كارت 1', 'what was typed in a card is there when the owner comes back to it');
+    assert.equal(await page.locator('dialog.sectionPanelClean .actions .primary').textContent(), 'حفظ 4 كروت');
+    const before = await frame.evaluate(() => window.ElanEditMode.state().design.blocks.length);
+    await page.locator('dialog.sectionPanelClean .actions .primary').click();
+    await page.waitForTimeout(1500);
+    assert.equal(calls.filter((c) => c === 'section.create').length, 4, 'four sections were made in the catalog: ' + calls.join(','));
+    const made = lib.bodies.filter((x) => x.action === 'section.create').map((x) => x.body.section);
+    assert.deepEqual(made.map((s) => s.name), ['كارت 1', 'كارت 2', 'كارت 3', 'كارت 4'], 'in the order of the cards');
+    assert.equal(await frame.evaluate(() => window.ElanEditMode.state().design.blocks.length), before + 4, 'four blocks on the page');
+    const g = await groupOf(frame, known);
+    assert.equal(g.cards.length, 4); assert.equal(new Set(g.cards.map((c) => c.group)).size, 1, 'all in one group');
+    assert.deepEqual(g.cards.map((c) => c.ref), made.map((s) => s.element_id), 'each card shows its own section');
+    assert.deepEqual(g.groups[g.cards[0].group], { mode: 'grid', rows: 2, ratio: [1, 1] });
+    assert.equal(await page.locator('dialog.sectionPanelClean').count(), 0, 'the panel closed');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('a card with something missing is named and shown, and nothing is made until every card is complete; fewer cards keeps what was typed for the ones that go', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [] };
+  const { context, page, frame, errors, calls } = await openEditor(null, lib);
+  try {
+    await chooseTool(page, frame, /إنشاء سيكشن/);
+    await setNumber(page, COUNT, 3);
+    await fillCard(page, 'أول');
+    await page.locator('dialog.sectionPanelClean [data-card-chip="2"]').click();
+    await fillCard(page, 'ثالث');
+    await page.locator('dialog.sectionPanelClean .actions .primary').click();
+    await page.waitForTimeout(500);
+    assert.match(await page.locator('dialog.sectionPanelClean [data-error]').textContent(), /كارت 2: /, 'it says which card');
+    assert.equal(await stepLabel(page), 'كارت 2 من 3', 'and shows it');
+    assert.ok(!calls.includes('section.create'), 'nothing was made');
+    await setNumber(page, COUNT, 2);
+    assert.equal(await stepLabel(page), 'كارت 2 من 2');
+    await setNumber(page, COUNT, 3);
+    await page.locator('dialog.sectionPanelClean [data-card-chip="2"]').click();
+    assert.equal(await page.locator('dialog.sectionPanelClean .sectionGrid input').nth(0).inputValue(), 'ثالث', 'the card that went away is back as it was');
+    await setNumber(page, COUNT, 99);
+    assert.equal(await page.locator(COUNT).inputValue(), '12', 'twelve at most');
+    await setNumber(page, COUNT, 0);
+    assert.equal(await page.locator(COUNT).inputValue(), '1');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('a strip is one row: the rows field goes away and the group is saved as a strip; a perfume card panel makes several cards too, one perfume each', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [] };
+  const { context, page, frame, errors } = await openEditor(null, lib);
+  try {
+    const known = await idsNow(frame);
+    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await setNumber(page, COUNT, 2);
+    assert.equal(await page.locator(ROWS).isVisible(), true);
+    await page.locator(SHOW).selectOption('strip');
+    assert.equal(await page.locator(ROWS).isVisible(), false, 'a strip has no rows to choose');
+    for (let i = 0; i < 2; i++) {
+      if (i) await page.locator('dialog.sectionPanelClean .cardStepper button', { hasText: 'التالي' }).click();
+      await page.locator('dialog.sectionPanelClean [data-per-perfume]').nth(i).locator('button').click();
+    }
+    await page.locator('dialog.sectionPanelClean .actions .primary').click();
+    await page.waitForTimeout(1500);
+    const made = lib.bodies.filter((x) => x.action === 'section.create').map((x) => x.body.section);
+    assert.deepEqual(made.map((s) => s.name), ['عطر أول', 'عطر ثان'], 'each card is the perfume picked for it');
+    assert.ok(made.every((s) => s.purpose === 'perfume' && s.selection_mode === 'manual' && Object.keys(s.filters).length === 0));
+    const g = await groupOf(frame, known);
+    assert.deepEqual(g.cards.map((c) => c.kind), ['perfume', 'perfume']);
+    assert.deepEqual(g.groups[g.cards[0].group], { mode: 'strip', rows: 1 }, 'no shape chosen: none is written');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('«تعديل المحتوى» opens the same panel filled with what the card holds, without the cards\' count, and saves into the same record', async () => {
+  const saved = { ref: 'x-old1', name: 'عروض الأسبوع', purpose: 'عروض', selection_mode: 'auto', filters: { brand: 'براند أ', min: 100 },
+    timer: { mode: 'duration', duration_hours: 48 }, items: [] };
+  const lib = { media: [], archive: [], savedElements: [], sectionGet: saved, updateOk: true, bodies: [] };
+  const { context, page, frame, errors, calls } = await openEditor(null, lib);
+  try {
+    await frame.evaluate(() => { const f = window.ElanDesignLayer.forgetSection; window.__forgot = []; window.ElanDesignLayer.forgetSection = (r) => { window.__forgot.push(r); return f(r); }; });
+    await page.evaluate(() => window.elanLiveEditContent({ id: 'x', sectionCard: { ref: 'x-old1', kind: 'section' } }));
+    await page.waitForTimeout(900);
+    const dlg = page.locator('dialog.sectionPanelClean');
+    assert.equal((await dlg.locator('h3').textContent()).trim(), 'تعديل محتوى السيكشن');
+    assert.equal(await dlg.locator(COUNT).count(), 0, 'no number of cards to choose: the card exists');
+    assert.equal(await dlg.locator('.ratioField').count(), 0, 'the size is changed from «أبعاد العنصر»');
+    assert.match(await dlg.locator('.groupField').first().textContent(), /فورًا/, 'it says the change shows in the site at once');
+    assert.equal(await dlg.locator('.sectionGrid input').nth(0).inputValue(), 'عروض الأسبوع');
+    assert.equal(await dlg.locator('.sectionGrid input').nth(1).inputValue(), 'عروض');
+    assert.equal(await dlg.locator('fieldset select').first().inputValue(), 'automatic', 'it chooses by filters, as it was saved');
+    assert.equal(await dlg.locator('.filterGrid select').first().inputValue(), 'b1', 'the brand it was saved with is the one selected');
+    assert.equal(await dlg.locator('.filterGrid input[type=number]').first().inputValue(), '100');
+    assert.equal(await dlg.locator('.toggle input').isChecked(), true, 'the timer is on');
+    assert.equal(await dlg.locator('input[type=number][min="1"]').last().inputValue(), '2', '48 hours are shown as 2 days');
+    assert.equal(await dlg.locator('.actions .primary').textContent(), 'حفظ التعديل');
+    await dlg.locator('.sectionGrid input').nth(0).fill('عروض جديدة');
+    await dlg.locator('.actions .primary').click();
+    await page.waitForTimeout(1200);
+    assert.ok(calls.includes('section.update') && !calls.includes('section.create'), 'the same record is updated, no new one is made: ' + calls.join(','));
+    const sent = lib.bodies.filter((x) => x.action === 'section.update')[0].body;
+    assert.equal(sent.ref, 'x-old1'); assert.equal(sent.section.name, 'عروض جديدة'); assert.equal(sent.section.selection_mode, 'auto');
+    assert.deepEqual(sent.section.filters, { brand: 'براند أ', min: 100 }); assert.deepEqual(sent.section.timer, { mode: 'duration', duration_hours: 48 });
+    assert.deepEqual(await frame.evaluate(() => window.__forgot), ['x-old1'], 'the page forgot what it remembered of the section and draws it again from the catalog');
+    assert.equal(await page.locator('dialog.sectionPanelClean').count(), 0, 'the panel closed');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
