@@ -12,12 +12,23 @@ function start(port) {
       if (String(data).includes('listening')) resolve(p);
     });
     p.on('error', reject);
+    /* a port another test already holds makes the server exit without ever saying "listening"; without this the promise hangs and the runner reports the whole file as cancelled */
+    p.on('exit', (code) => reject(new Error('server exited before listening (code ' + code + ') on port ' + port)));
   });
 }
 
+/* a random port can collide with another test running at the same time, so try a few */
+async function startOnFreePort() {
+  let last;
+  for (let i = 0; i < 5; i++) {
+    const port = 39000 + Math.floor(Math.random() * 1000);
+    try { return { port, server: await start(port) }; } catch (e) { last = e; }
+  }
+  throw last;
+}
+
 test('Railway serves only the allow-listed editor geometry asset, not the private editor page', async () => {
-  const port = 39000 + Math.floor(Math.random() * 1000);
-  const server = await start(port);
+  const { port, server } = await startOnFreePort();
   try {
     const base = 'http://127.0.0.1:' + port;
     const asset = await fetch(base + '/editor/editor-geometry.js?v=20261016-04');

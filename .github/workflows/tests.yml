@@ -44,19 +44,21 @@ jobs:
 
   # The same pages in a real Chromium (phone 390, tablet 820, laptop 1366): the storefront and the owner's editor.
   # A separate job so the fast Node suite above stays the quick signal; needs no secret and reaches no live service.
-  # Split over four runners: one runner took about 4.5 minutes alone (every other job here is under 30 seconds), and the
+  # Split over six runners: one runner took about 4.5 minutes alone (every other job here is under 30 seconds), and the
   # files do not depend on each other (each starts its own server, port and browser), so the wall time is the slowest
-  # quarter, not the sum. Node deals the files out by position (`--test-shard=i/4`); the four numbers below and the
-  # `/4` must stay equal or some files would never run: tests/ci-browser-shards.test.js fails if they drift apart.
+  # part, not the sum. Four parts measured 1.0 / 1.6 / 0.8 / 2.2 minutes of tests (Node deals files out by position, so
+  # the editor files landed together), and each runner also pays about 40 seconds of setup, so six is where adding
+  # more stops paying. The numbers in the matrix and the `/6` must stay equal or some files would never run:
+  # tests/ci-browser-shards.test.js fails if they drift apart.
   browser:
-    name: browser (${{ matrix.shard }}/4)
+    name: browser (${{ matrix.shard }}/6)
     # Pinned to ubuntu-24.04 for stable browser dependencies; Playwright is locked in package-lock.json.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -74,8 +76,8 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run the real-browser tests (quarter ${{ matrix.shard }} of 4)
-        run: node --test --test-concurrency=3 --test-shard=${{ matrix.shard }}/4 tests/browser/*.chromium.js
+      - name: Run the real-browser tests (part ${{ matrix.shard }} of 6)
+        run: node --test --test-concurrency=3 --test-shard=${{ matrix.shard }}/6 tests/browser/*.chromium.js
 
   # Bounded local load/stress checks: loopback only, no live service and no secrets.
   load:
