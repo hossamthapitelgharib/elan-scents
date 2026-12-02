@@ -86,6 +86,18 @@ async function installFakeServer(context, world, options = {}) {
         log: [{ id: id(511), channelId: id(502), provider: 'kashier', eventType: 'payment', outcome: 'applied', trackingNumber: 'ELN-TEST-0001', amount: 4350, currency: 'EGP', receivedAt: ago(30) }]
       });
     }
+    if (pathName === '/api/platform-carrier-channels') {
+      if (method === 'PUT') return json(route, { ok: true, channel: { id: id(531), storeId: id(91), carrier: 'bosta', status: 'pending_test', created: false }, secret: 'f'.repeat(64) });
+      if (method !== 'GET') return json(route, { ok: true });
+      return json(route, {
+        ok: true, carriers: ['bosta'], noticeUrls: { bosta: '/api/carrier-notice-bosta' },
+        channels: [
+          { id: id(531), storeId: id(91), storeName: EVIL, carrier: 'bosta', status: 'pending_test', verifiedAt: null, lastEventAt: null, notes: 'ملاحظة <b>تجريبية</b>' },
+          { id: id(532), storeId: id(92), storeName: 'VeryLongStoreNameWithoutAnySpaceInItAtAll_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', carrier: 'bosta', status: 'verified', verifiedAt: ago(600), lastEventAt: ago(30), notes: '' }
+        ],
+        log: [{ id: id(541), channelId: id(532), carrier: 'bosta', waybill: '48089608', reference: 'ELN-20261201-000001', stateCode: 45, status: 'delivered', codAmount: 1250.5, deliveryProven: true, outcome: 'applied', receivedAt: ago(30) }]
+      });
+    }
     if (pathName === '/api/platform-discrepancies') return json(route, { ok: true, total: 1, hasMore: false, discrepancies: [{ id: id(521), storeName: 'عطور النخبة', trackingNumber: 'ELN-TEST-0002', kind: 'payment_unmatched', status: 'open', openedAt: ago(90), detail: { amount: 1200, currency: 'EGP' } }] });
     if (pathName === '/api/platform-store-unlinked') return json(route, { notices: [], events: [] });
     return json(route, { ok: true });

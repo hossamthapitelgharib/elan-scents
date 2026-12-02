@@ -33,7 +33,11 @@ const AdminAlerts = (() => {
     payment_channel_test: { label: 'إشعار على قناة دفع لم تُفعَّل', sound: true, href: '#payments', tone: 'warn' },
     payment_unmatched: { label: 'إشعار دفع بلا طلب مطابق', sound: true, href: '#payments', tone: 'warn' },
     payment_unsupported: { label: 'حدث دفع لا يُعالَج', sound: false, href: '#payments', tone: 'info' },
-    order_discrepancy: { label: 'حالة اختلاف في دفع طلب', sound: true, href: '#payments', tone: 'warn' },
+    order_discrepancy: { label: 'حالة اختلاف في طلب', sound: true, href: '#payments', tone: 'warn' },
+    /* The same, for the merchants' carrier channels: a notice on a channel nobody has switched on, one that names no order of that store, and a lost or damaged shipment. */
+    carrier_channel_test: { label: 'إشعار على قناة شحن لم تُفعَّل', sound: true, href: '#payments', tone: 'warn' },
+    carrier_unmatched: { label: 'إشعار شحن بلا طلب مطابق', sound: true, href: '#payments', tone: 'warn' },
+    carrier_exception: { label: 'شركة الشحن أبلغت عن مشكلة في شحنة', sound: true, href: '#payments', tone: 'warn' },
     customer_registered: { label: 'عميل جديد', sound: false, href: '#customers', tone: 'info' }
   };
   const kindOf = type => KINDS[type] || { label: 'رسالة', sound: true, href: '#messages', tone: 'info' };

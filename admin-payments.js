@@ -1,8 +1,9 @@
-/* «قنوات الدفع»: the page where the platform admin links each store's own payment provider and reads what arrived through it.
+/* «قنوات الدفع والشحن»: the page where the platform admin links each store's own payment provider and shipping company and reads what arrived through them.
    A channel is the provider (Paymob, Kashier) a store has contracted with, as it notifies Élan: the store hands over the key that proves a notice really came
    from its provider, the admin enters it here once, and the channel is switched on only after a signed test notice has arrived on it. The key goes in and never
    comes out: nothing on this page can show it, and the server never sends it. Below the channels: the latest notices that reached them, and the cases the
-   platform could not match (read only). Every text that came from the database goes through escP. The names stay inside this function so the page shares
+   platform could not match (read only). Shipping channels work the same way with one difference: a carrier signs nothing, so the platform MAKES the secret
+   the carrier will send in its webhook header and shows it here once (right after «سرّ جديد»), and only its hash is kept. Every text that came from the database goes through escP. The names stay inside this function so the page shares
    the admin panel's global scope without colliding with the other page scripts. */
 const AdminPayments = (() => {
   const PAGE = 30;
@@ -24,6 +25,22 @@ const AdminPayments = (() => {
     currency_mismatch: 'بعملة غير الجنيه'
   };
   const EVENT = { 'payment.succeeded': 'دفع ناجح', 'payment.failed': 'دفع مرفوض', unsupported: 'حدث آخر' };
+  const CARRIER_NAMES = { bosta: 'Bosta' };
+  const CARRIER_STATUS = {
+    pending_test: { label: 'بانتظار إشعار من شركة الشحن', tone: 'wait', hint: 'سلّم السرّ للمتجر ليضعه في إعدادات الويب هوك لدى شركة الشحن، واطلب منه شحنة تجريبية. حين يصل أول إشعار فعّل القناة. إلى أن تُفعَّل لا يُطبَّق أي إشعار على أي طلب.' },
+    verified: { label: 'مفعّلة', tone: 'ok', hint: 'ما تبلّغ به شركة الشحن عن شحنات إيلان يُسجَّل على الطلب بكلمات الناقل، والتسليم المؤكَّد منها هو الذي يُعتدّ به لاعتماد البيع. وهو بيّنة من حساب المتجر لدى الناقل لا توقيع مستقل منه.' },
+    disabled: { label: 'متوقفة', tone: 'bad', hint: 'لا تستقبل شيئًا. إصدار سرّ جديد لها يعيدها بانتظار إشعار.' }
+  };
+  const CARRIER_OUTCOME = {
+    test_received: 'إشعار تجريبي (لم يُطبَّق)',
+    unmatched_reference: 'مرجعه يشبه مرجع إيلان ولا يطابق طلبًا',
+    waybill_conflict: 'بوليصة مختلفة عن المسجّلة (لم يُطبَّق)',
+    applied: 'سُجّل على الشحنة',
+    ignored_out_of_order: 'حالة أقدم من الحالية (لم يُطبَّق)',
+    state_rejected: 'حالة الطلب لا تقبله (حالة اختلاف)',
+    logged_only: 'سُجّل فقط'
+  };
+  const SHIP = { handed_to_carrier: 'سُلّمت للناقل', in_transit: 'في الطريق', out_for_delivery: 'خرجت للتسليم', delivered: 'تم التسليم', delayed: 'متأخرة', returned: 'مرتجعة', cancelled: 'ملغاة' };
   const KIND = {
     payment_after_cancel: 'وصل تأكيد دفع بعد أن أُلغي الطلب',
     payment_without_approval: 'وصل تأكيد دفع لطلب لم يوافق عليه المتجر',
@@ -32,6 +49,12 @@ const AdminPayments = (() => {
     cod_after_cancel: 'أبلغ المتجر بالدفع عند الاستلام لطلب أُلغي',
     double_payment: 'وصل تأكيد دفع ثانٍ لطلب مدفوع',
     payment_currency: 'وصل تأكيد دفع بعملة غير الجنيه',
+    carrier_after_cancel: 'أبلغت شركة الشحن عن شحنة طلب أُلغي أو لم يوافق عليه المتجر',
+    carrier_unpaid: 'أبلغت شركة الشحن عن شحنة طلب لم يُدفع ولم يُختر له الدفع عند الاستلام',
+    carrier_waybill_conflict: 'بوليصة شركة الشحن تخالف البوليصة المسجّلة لشحنة الطلب',
+    cod_amount_missing: 'سُلّم طلب الدفع عند الاستلام ولم ترسل شركة الشحن المبلغ المحصَّل',
+    cod_amount_mismatch: 'المبلغ الذي حصّلته شركة الشحن يخالف مبلغ الطلب',
+    delivery_unconfirmed: 'قالت شركة الشحن «سُلّم» بلا علامة إثبات التسليم، فلم يُثبَّت بيع',
     other: 'حالة اختلاف'
   };
   const ERRORS = {
@@ -42,9 +65,12 @@ const AdminPayments = (() => {
     invalid_store_id: 'اختر المتجر أولًا.',
     store_not_found: 'المتجر غير موجود.',
     channel_not_found: 'القناة غير موجودة أو متوقفة.',
-    no_test_notice: 'لم يصل بعد إشعار تجريبي موقَّع على هذه القناة، فلا يمكن تفعيلها. اطلب من المتجر عملية تجريبية ثم حاول ثانية.'
+    no_test_notice: 'لم يصل بعد إشعار تجريبي موقَّع على هذه القناة، فلا يمكن تفعيلها. اطلب من المتجر عملية تجريبية ثم حاول ثانية.',
+    unsupported_carrier: 'شركة الشحن هذه غير مدعومة حاليًا.',
+    invalid_carrier: 'اسم شركة الشحن غير صالح.',
+    no_carrier_notice: 'لم يصل بعد أي إشعار من شركة الشحن على هذه القناة، فلا يمكن تفعيلها. اطلب من المتجر شحنة تجريبية ثم حاول ثانية.'
   };
-  const state = { channels: [], log: [], stores: [], providers: Object.keys(PROVIDER_NAMES), noticeUrls: {}, cases: [], total: 0, hasMore: false, status: 'open', busy: false, storesLoaded: false };
+  const state = { channels: [], log: [], stores: [], providers: Object.keys(PROVIDER_NAMES), noticeUrls: {}, carriers: Object.keys(CARRIER_NAMES), carrierChannels: [], carrierLog: [], carrierNoticeUrls: {}, cases: [], total: 0, hasMore: false, status: 'open', busy: false, storesLoaded: false };
 
   const label = (map, key) => (key ? map[key] || String(key) : '—');
   const providerName = key => label(PROVIDER_NAMES, key);
@@ -121,6 +147,51 @@ const AdminPayments = (() => {
     return `<div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>الوقت</th><th>المتجر</th><th>الحدث</th><th>رقم التتبع</th><th>المبلغ</th><th>ما حدث له</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
+  const carrierName = key => label(CARRIER_NAMES, key);
+  function carrierNoticeUrl(carrier) {
+    const path = state.carrierNoticeUrls[carrier];
+    return path ? `${location.origin}${path}` : '';
+  }
+
+  /* One carrier channel. The secret is not here and cannot be: it is shown once, in the box above the list, right after it is made. */
+  function carrierMarkup(channel) {
+    const status = CARRIER_STATUS[channel.status] || CARRIER_STATUS.disabled;
+    const url = carrierNoticeUrl(channel.carrier);
+    const actions = [];
+    if (channel.status === 'pending_test') actions.push(`<button type="button" class="ghost" data-carrier-action="verify" data-channel-id="${escP(channel.id)}">تفعيل القناة</button>`);
+    if (channel.status !== 'disabled') actions.push(`<button type="button" class="ghost" data-carrier-action="disable" data-channel-id="${escP(channel.id)}">إيقاف</button>`);
+    actions.push(`<button type="button" class="ghost" data-carrier-action="rotate" data-store-id="${escP(channel.storeId)}" data-carrier="${escP(channel.carrier)}">سرّ جديد</button>`);
+    return `<article class="channel-card" data-carrier-card="${escP(channel.id)}">`
+      + `<header><div><h3>${escP(channel.storeName || 'متجر غير معروف')}</h3><p>${escP(carrierName(channel.carrier))}</p></div>${chip(status.label, status.tone)}</header>`
+      + `<p class="channel-hint">${escP(status.hint)}</p>`
+      + `<dl class="channel-facts"><div><dt>فُعّلت</dt><dd>${escP(dateP(channel.verifiedAt))}</dd></div><div><dt>آخر إشعار وصل</dt><dd>${escP(dateP(channel.lastEventAt))}</dd></div>`
+      + `<div><dt>العنوان الذي يُضبط عند شركة الشحن</dt><dd class="channel-url">${ltr(url)}</dd></div>`
+      + `<div><dt>ما يضعه المتجر عند الناقل</dt><dd>السرّ في مفتاح التفويض (Authorization) للويب هوك، ورقم تتبع إيلان في مرجع الشحنة (businessReference) عند إنشاء كل شحنة.</dd></div>`
+      + `${channel.notes ? `<div><dt>ملاحظات</dt><dd>${escP(channel.notes)}</dd></div>` : ''}</dl>`
+      + `<div class="channel-actions">${actions.join('')}</div></article>`;
+  }
+
+  function carriersMarkup(channels) {
+    if (!channels.length) return '<p class="empty-state">لا توجد قنوات شحن بعد. أنشئ قناة المتجر الأول من النموذج أعلاه.</p>';
+    return `<div class="channel-grid">${channels.map(carrierMarkup).join('')}</div>`;
+  }
+
+  /* The latest notices that reached the carrier channels, newest first. */
+  function carrierLogMarkup(rows, channels) {
+    if (!rows.length) return '<p class="empty-state">لم يصل أي إشعار من شركات الشحن بعد.</p>';
+    const byId = new Map(channels.map(channel => [channel.id, channel]));
+    const body = rows.map(row => {
+      const channel = byId.get(row.channelId);
+      const store = channel && channel.storeName ? channel.storeName : '—';
+      const tone = row.outcome === 'applied' ? 'ok' : (row.outcome === 'test_received' ? 'info' : 'wait');
+      const code = row.stateCode === null || row.stateCode === undefined ? '' : `<small> · رقم ${escP(row.stateCode)}</small>`;
+      const proof = row.deliveryProven ? chip('ثبّت البيع', 'ok') : '—';
+      return `<tr><td>${escP(dateP(row.receivedAt))}</td><td>${escP(store)}<small> · ${escP(carrierName(row.carrier))}</small></td><td>${ltr(row.waybill)}</td><td>${ltr(row.reference)}</td>`
+        + `<td>${escP(row.status ? label(SHIP, row.status) : 'حالة لا تغيّر الشحنة')}${code}</td><td>${proof}</td><td>${chip(label(CARRIER_OUTCOME, row.outcome), tone)}</td></tr>`;
+    }).join('');
+    return `<div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>الوقت</th><th>المتجر</th><th>البوليصة</th><th>مرجع إيلان</th><th>حالة الشحنة</th><th>إثبات التسليم</th><th>ما حدث له</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
   /* The cases the platform could not match. Read only. */
   function casesMarkup(cases) {
     if (!cases.length) return '<p class="empty-state">لا توجد حالات اختلاف بهذه الحالة.</p>';
@@ -134,14 +205,17 @@ const AdminPayments = (() => {
   }
 
   function fillStores(stores) {
-    const select = $('#channelStore');
-    if (!select || state.storesLoaded) return;
+    if (state.storesLoaded) return;
     state.storesLoaded = true;
-    stores.filter(store => store && store.id && store.name).forEach(store => {
-      const option = document.createElement('option');
-      option.value = store.id;
-      option.textContent = store.name;
-      select.appendChild(option);
+    ['#channelStore', '#carrierStore'].forEach(selector => {
+      const select = $(selector);
+      if (!select) return;
+      stores.filter(store => store && store.id && store.name).forEach(store => {
+        const option = document.createElement('option');
+        option.value = store.id;
+        option.textContent = store.name;
+        select.appendChild(option);
+      });
     });
   }
 
@@ -156,6 +230,19 @@ const AdminPayments = (() => {
     if (list) list.innerHTML = channelsMarkup(state.channels);
     const log = $('#channelLog');
     if (log) log.innerHTML = logMarkup(state.log, state.channels);
+  }
+
+  function fillCarriers() {
+    const select = $('#carrierName');
+    if (!select) return;
+    select.innerHTML = state.carriers.map(name => `<option value="${escP(name)}">${escP(carrierName(name))}</option>`).join('');
+  }
+
+  function drawCarriers() {
+    const list = $('#carrierList');
+    if (list) list.innerHTML = carriersMarkup(state.carrierChannels);
+    const log = $('#carrierLog');
+    if (log) log.innerHTML = carrierLogMarkup(state.carrierLog, state.carrierChannels);
   }
 
   function drawCases() {
@@ -175,6 +262,16 @@ const AdminPayments = (() => {
     drawChannels();
   }
 
+  async function loadCarriers() {
+    const data = await getJson('/api/platform-carrier-channels');
+    state.carrierChannels = Array.isArray(data.channels) ? data.channels : [];
+    state.carrierLog = Array.isArray(data.log) ? data.log : [];
+    state.carrierNoticeUrls = data.noticeUrls && typeof data.noticeUrls === 'object' ? data.noticeUrls : {};
+    if (Array.isArray(data.carriers) && data.carriers.length) state.carriers = data.carriers;
+    fillCarriers();
+    drawCarriers();
+  }
+
   async function loadCases(append) {
     const params = new URLSearchParams({ status: state.status, limit: String(PAGE), offset: String(append ? state.cases.length : 0) });
     const data = await getJson(`/api/platform-discrepancies?${params}`);
@@ -188,7 +285,7 @@ const AdminPayments = (() => {
   async function load() {
     clearError();
     if (!state.storesLoaded) getJson('/api/platform-stores').then(data => fillStores(Array.isArray(data.stores) ? data.stores : [])).catch(() => {});
-    await Promise.all([loadChannels(), loadCases(false)]);
+    await Promise.all([loadChannels(), loadCarriers(), loadCases(false)]);
   }
 
   async function act(button) {
@@ -241,7 +338,108 @@ const AdminPayments = (() => {
     }
   }
 
+  /* The carrier secret is shown in one place, as text (never markup), and only until the admin hides it or makes another one. The page keeps no copy of it. */
+  function showSecret(secret) {
+    const box = $('#carrierSecretBox');
+    const code = $('#carrierSecret');
+    if (!box || !code) return;
+    code.textContent = String(secret || '');
+    box.hidden = false;
+    if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'center' });
+  }
+
+  function hideSecret() {
+    const box = $('#carrierSecretBox');
+    const code = $('#carrierSecret');
+    if (code) code.textContent = '';
+    if (box) box.hidden = true;
+  }
+
+  async function copySecret() {
+    const code = $('#carrierSecret');
+    const secret = code ? code.textContent : '';
+    if (!secret) return;
+    try {
+      await navigator.clipboard.writeText(secret);
+      sayCarrier('نُسخ السرّ.');
+    } catch (_) {
+      sayCarrier('تعذّر النسخ تلقائيًا؛ حدّد السرّ يدويًا وانسخه.');
+    }
+  }
+
+  function sayCarrier(text) { const box = $('#carrierResult'); if (box) { box.textContent = text || ''; box.hidden = !text; } }
+
+  const hasCarrierChannel = (storeId, carrier) => state.carrierChannels.some(channel => channel.storeId === storeId && channel.carrier === carrier);
+  const ROTATE_WARNING = 'إصدار سرّ جديد يُبطل السرّ القديم فورًا، فتفشل إشعارات شركة الشحن حتى يضع المتجر السرّ الجديد في إعدادات الويب هوك. هل تريد المتابعة؟';
+
+  async function issueSecret(body, created) {
+    hideSecret();
+    clearError();
+    sayCarrier('');
+    const data = await sendJson('/api/platform-carrier-channels', 'PUT', body);
+    showSecret(data.secret);
+    sayCarrier(created ? 'أُنشئت القناة بانتظار إشعار من شركة الشحن. هذا هو السرّ، ولن يظهر مرة أخرى: سلّمه للمتجر الآن.' : 'صدر سرّ جديد وأُبطل القديم. هذا السرّ لن يظهر مرة أخرى: سلّمه للمتجر الآن.');
+    await loadCarriers();
+  }
+
+  async function actCarrier(button) {
+    const action = button.dataset.carrierAction;
+    if (action === 'rotate') {
+      if (typeof window.confirm === 'function' && !window.confirm(ROTATE_WARNING)) return;
+      button.disabled = true;
+      try {
+        await issueSecret({ storeId: button.dataset.storeId || '', carrier: button.dataset.carrier || '' }, false);
+      } catch (error) {
+        showError(error);
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
+    if (action === 'disable' && typeof window.confirm === 'function' && !window.confirm('إيقاف قناة الشحن هذه؟ لن يُسجَّل عليها أي إشعار حتى يصدر لها سرّ جديد ويصل إشعار.')) return;
+    button.disabled = true;
+    clearError();
+    try {
+      await sendJson('/api/platform-carrier-channels', 'POST', { channelId: button.dataset.channelId, action });
+      sayCarrier(action === 'verify' ? 'فُعّلت القناة.' : 'أُوقفت القناة.');
+      await loadCarriers();
+    } catch (error) {
+      showError(error);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function saveCarrier(form) {
+    const submit = form.querySelector('button[type=submit]');
+    const body = { storeId: String(form.elements.storeId.value || ''), carrier: String(form.elements.carrier.value || '') };
+    const notes = String(form.elements.notes.value || '').trim();
+    if (notes) body.notes = notes;
+    const exists = hasCarrierChannel(body.storeId, body.carrier);
+    if (exists && typeof window.confirm === 'function' && !window.confirm(ROTATE_WARNING)) return;
+    if (submit) submit.disabled = true;
+    try {
+      await issueSecret(body, !exists);
+    } catch (error) {
+      showError(error);
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  }
+
   function bind() {
+    const carrierForm = $('#carrierForm');
+    if (carrierForm) {
+      carrierForm.addEventListener('submit', event => { event.preventDefault(); saveCarrier(carrierForm); });
+      $('#carrierList').addEventListener('click', event => {
+        const button = event.target.closest('[data-carrier-action]');
+        if (button) actCarrier(button);
+      });
+      const copy = $('#carrierSecretCopy');
+      if (copy) copy.addEventListener('click', () => { copySecret(); });
+      const hide = $('#carrierSecretHide');
+      if (hide) hide.addEventListener('click', hideSecret);
+    }
     const form = $('#channelForm');
     if (!form) return;
     form.addEventListener('submit', event => { event.preventDefault(); save(form); });
@@ -257,5 +455,5 @@ const AdminPayments = (() => {
 
   bind();
   AdminPages.register('payments', { load, onError: showError });
-  return { channelMarkup, channelsMarkup, logMarkup, casesMarkup, explain };
+  return { channelMarkup, channelsMarkup, logMarkup, casesMarkup, carrierMarkup, carriersMarkup, carrierLogMarkup, explain };
 })();

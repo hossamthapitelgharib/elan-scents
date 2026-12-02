@@ -111,6 +111,42 @@ test('the payment channels page shows each channel with its notice address, keep
   } finally { await panel.context.close(); }
 });
 
+test('the carrier channels: cards with the notice address, made-up markup inert, and the secret shown once as text, then hidden for good', async () => {
+  const panel = await openPanel(H.WIDTHS[2]);
+  try {
+    const dialogs = [];
+    panel.page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.accept(); });
+    await open(panel, '#payments');
+    await panel.page.waitForSelector('#carrierList .channel-card');
+    assert.equal(await panel.page.locator('#carrierList .channel-card').count(), 2);
+    assert.equal(await panel.page.locator('#carrierList [data-carrier-action="verify"]').count(), 1, 'only the channel still waiting for its first notice offers activation');
+    assert.ok((await panel.page.textContent('#carrierList')).includes('/api/carrier-notice-bosta'), 'the address to give the store is shown');
+    assert.equal(await panel.page.evaluate(() => window.__xss), undefined, 'a hostile store name never ran');
+    assert.equal(await panel.page.locator('#carrierList img, #carrierList b').count(), 0, 'markup in a name or a note stays text');
+    assert.equal(await panel.page.locator('#carrierLog tbody tr').count(), 1, 'the notice log lists what arrived');
+    assert.match(await panel.page.textContent('#carrierLog'), /ثبّت البيع/);
+    assert.equal(await panel.page.locator('#carrierSecretBox').isHidden(), true, 'no secret before one is made');
+    // The fake server answers with a recognisable secret: the page must show it once, as text, and keep no copy.
+    const SECRET = 'f'.repeat(64);
+    await panel.page.waitForSelector(`#carrierStore option[value="${id(91)}"]`, { state: 'attached' });
+    await panel.page.selectOption('#carrierStore', id(91));
+    await panel.page.click('#carrierForm button[type="submit"]');
+    await panel.page.waitForSelector('#carrierSecretBox:not([hidden])');
+    assert.equal(await panel.page.textContent('#carrierSecret'), SECRET);
+    assert.equal(await panel.page.evaluate(() => getComputedStyle(document.querySelector('#carrierSecret')).direction), 'ltr');
+    assert.equal(dialogs.length, 1, 'a store that already has a channel is asked about before its old secret is cancelled');
+    assert.match(dialogs[0], /يُبطل السرّ القديم/);
+    assert.equal((await panel.page.textContent('#carrierList')).includes(SECRET), false, 'the list never draws it');
+    assert.equal(await panel.page.evaluate(secret => ['localStorage', 'sessionStorage'].some(name => Object.keys(window[name]).some(key => String(window[name].getItem(key)).includes(secret))), SECRET), false, 'it is stored nowhere');
+    await panel.page.click('#carrierSecretHide');
+    assert.equal(await panel.page.locator('#carrierSecretBox').isHidden(), true);
+    assert.equal(await panel.page.textContent('#carrierSecret'), '', 'hiding empties it');
+    assert.equal((await panel.page.content()).includes(SECRET), false, 'nothing of it is left in the page');
+    assert.deepEqual(await csp(panel.page), []);
+    assert.deepEqual(panel.errors, []);
+  } finally { await panel.context.close(); }
+});
+
 test('the old customers and stores addresses land on their new pages', async () => {
   const panel = await openPanel(H.WIDTHS[2]);
   try {
@@ -280,7 +316,7 @@ for (const size of H.WIDTHS) {
         await panel.page.waitForSelector(`#page-${key}:not([hidden])`);
         if (key === 'first-notices') { await panel.page.waitForSelector('.notice-row'); await panel.page.click('.notice-row >> nth=0'); await panel.page.waitForSelector('#noticeDetail .slip-head, #noticeDetail header'); }
         if (key === 'stores') { await panel.page.waitForSelector('#page-stores tbody tr, #page-stores .store-row'); }
-        if (key === 'payments') { await panel.page.waitForSelector('#channelList .channel-card'); }
+        if (key === 'payments') { await panel.page.waitForSelector('#channelList .channel-card'); await panel.page.waitForSelector('#carrierList .channel-card'); }
         await panel.page.waitForTimeout(250);
         assert.equal(await overflow(panel.page), 0, `${key} scrolls sideways at ${size.width}px`);
       }

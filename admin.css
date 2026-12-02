@@ -495,6 +495,9 @@ body.admin .channel-form input[name=verificationKey] { flex-basis: 260px; }
 .channel-facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .channel-url { font-size: 13px; user-select: all; }
 .channel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.secret-box { margin: 0 0 16px; padding: 14px 18px; border: 1px solid var(--line); border-inline-start: 4px solid var(--gold-deep); border-radius: var(--radius); background: #fff; }
+.secret-warning { margin: 0 0 10px; font-size: 14.5px; line-height: 1.8; }
+.secret-box code { display: block; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius); background: var(--bone); direction: ltr; text-align: left; font: 500 14px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
 
 @media (prefers-reduced-motion: reduce) {
   body.admin *, body.admin *::before, body.admin *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

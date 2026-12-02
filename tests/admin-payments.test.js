@@ -109,3 +109,143 @@ test('the page script has no inline handlers and the html section carries the pi
   }
   assert.match(html, /<input name="verificationKey" type="password"[^>]*autocomplete="off"/, 'the key is typed into a password field that no browser fills in');
 });
+
+/* The carrier half of the page (قنوات الشحن). The secret of a carrier channel is made by the server and shown once, in a box of its own, right after it is made: no card,
+   list or log can draw it, even if a row carried one. */
+const carrierChannel = (extra = {}) => ({ id: 'k1', storeId: 's1', storeName: 'متجر <b>الشحن</b>', carrier: 'bosta', status: 'pending_test', verifiedAt: null, lastEventAt: null, createdAt: '2026-12-01T10:00:00Z', notes: 'ملاحظة "y"', ...extra });
+const carrierRow = (extra = {}) => ({ id: 'n1', channelId: 'k1', storeId: 's1', carrier: 'bosta', waybill: '48089608', reference: 'ELN-20261201-000001', stateCode: 45, status: 'delivered', codAmount: 1250.5, deliveryProven: true, outcome: 'applied', receivedAt: '2026-12-01T11:00:00Z', ...extra });
+
+test('a carrier channel card tells the state, offers the right buttons, says what the store must set at its carrier, and escapes every database text', () => {
+  const { page } = load();
+  const pending = page.carrierMarkup(carrierChannel());
+  assert.match(pending, /بانتظار إشعار من شركة الشحن/);
+  assert.match(pending, /data-carrier-action="verify"/, 'a channel waiting for its first notice can be switched on');
+  assert.match(pending, /data-carrier-action="disable"/);
+  assert.match(pending, /data-carrier-action="rotate"[^>]*data-store-id="s1"[^>]*data-carrier="bosta"/);
+  assert.match(pending, /channel-url/);
+  assert.match(pending, /Authorization/);
+  assert.match(pending, /businessReference/);
+  assert.doesNotMatch(pending, /<b>الشحن<\/b>/, 'the store name is escaped');
+  assert.match(pending, /&lt;b&gt;الشحن&lt;\/b&gt;/);
+  assert.match(pending, /&quot;y&quot;/, 'the notes are escaped');
+  const verified = page.carrierMarkup(carrierChannel({ status: 'verified', verifiedAt: '2026-12-01T12:00:00Z' }));
+  assert.match(verified, /مفعّلة/);
+  assert.doesNotMatch(verified, /data-carrier-action="verify"/, 'a channel already on has no «تفعيل»');
+  assert.match(verified, /data-carrier-action="disable"/);
+  assert.match(verified, /data-carrier-action="rotate"/);
+  const disabled = page.carrierMarkup(carrierChannel({ status: 'disabled' }));
+  assert.match(disabled, /متوقفة/);
+  assert.doesNotMatch(disabled, /data-carrier-action="(verify|disable)"/);
+  assert.match(disabled, /data-carrier-action="rotate"/, 'a switched-off channel comes back only with a new secret');
+});
+
+test('the verified-channel hint does not call a carrier notice proof of its own: the carrier signs nothing, so it is the store\'s account that says so', () => {
+  const { page } = load();
+  const verified = page.carrierMarkup(carrierChannel({ status: 'verified' }));
+  assert.match(verified, /بيّنة من حساب المتجر لدى الناقل/);
+  assert.doesNotMatch(verified, /إثبات قاطع|مضمون|موثّق من الناقل/);
+});
+
+test('a hostile row cannot reach the page as a live tag, and no secret or hash is ever drawn from a carrier row', () => {
+  const { page } = load();
+  const evil = '"><img src=x onerror=alert(1)>';
+  const hash = 'ab'.repeat(32);
+  const channel = carrierChannel({ storeName: evil, carrier: evil, id: evil, storeId: evil, notes: evil, secret: SECRET, secret_hash: hash, secretHash: hash });
+  const row = carrierRow({ channelId: evil, carrier: evil, waybill: evil, reference: evil, status: evil, outcome: evil, receivedAt: evil, stateCode: evil, secret: SECRET, payload_hash: hash, payloadHash: hash });
+  const markup = page.carriersMarkup([channel]) + page.carrierLogMarkup([row], [channel]);
+  assert.doesNotMatch(markup, /<img/i);
+  assert.equal(markup.includes(evil), false, 'the hostile text never appears unescaped');
+  assert.equal(markup.includes(SECRET), false);
+  assert.equal(markup.includes(hash), false);
+});
+
+test('the carrier lists say so when empty, and the log names each notice\'s fate and the shipping state in words', () => {
+  const { page } = load();
+  assert.match(page.carriersMarkup([]), /لا توجد قنوات شحن بعد/);
+  assert.match(page.carrierLogMarkup([], []), /لم يصل أي إشعار من شركات الشحن/);
+  const log = row => page.carrierLogMarkup([carrierRow(row)], [carrierChannel()]);
+  assert.match(log(), /تم التسليم/);
+  assert.match(log(), /ELN-20261201-000001/);
+  assert.match(log(), /48089608/);
+  assert.match(log(), /سُجّل على الشحنة/);
+  assert.match(log(), /ثبّت البيع/, 'a notice that proved the delivery says so');
+  assert.doesNotMatch(log({ deliveryProven: false }), /ثبّت البيع/, 'and one that did not, does not');
+  assert.match(log({ outcome: 'test_received', deliveryProven: false }), /إشعار تجريبي \(لم يُطبَّق\)/);
+  assert.match(log({ outcome: 'waybill_conflict', deliveryProven: false }), /بوليصة مختلفة/);
+  assert.match(log({ outcome: 'ignored_out_of_order', deliveryProven: false }), /أقدم من الحالية/);
+  assert.match(log({ outcome: 'unmatched_reference', deliveryProven: false }), /لا يطابق طلبًا/);
+  assert.match(log({ outcome: 'state_rejected', deliveryProven: false }), /حالة اختلاف/);
+  assert.match(log({ status: null, stateCode: 10, outcome: 'logged_only', deliveryProven: false }), /حالة لا تغيّر الشحنة/, 'a state that changes nothing is said so, with its number');
+  assert.match(log({ status: null, stateCode: 10, outcome: 'logged_only', deliveryProven: false }), /رقم 10/);
+});
+
+test('every outcome the database can give a carrier notice has a sentence', () => {
+  const sql = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261130123011_stage2_carrier_notices.sql'), 'utf8');
+  // What the log table accepts is what can be drawn (a notice answered «duplicate» or «not ours» is not logged at all).
+  const check = sql.match(/outcome text not null check \(outcome in \(([^)]*)\)\)/);
+  assert.ok(check, 'the log\'s outcome check is found');
+  const outcomes = new Set([...check[1].matchAll(/'([a-z_]+)'/g)].map(match => match[1]));
+  assert.equal(outcomes.size, 7);
+  const { page } = load();
+  for (const outcome of outcomes) {
+    const markup = page.carrierLogMarkup([carrierRow({ outcome, deliveryProven: false })], [carrierChannel()]);
+    assert.doesNotMatch(markup, new RegExp(`>${outcome}<`), `${outcome} is shown in words`);
+  }
+});
+
+test('the carrier discrepancy kinds each have their sentence, and the codes the carrier door refuses with become sentences an admin can act on', () => {
+  const { page } = load();
+  const row = kind => page.casesMarkup([{ id: 'd', kind, status: 'open', openedAt: '2026-12-01T11:00:00Z', requestId: 'r', trackingNumber: 'ELN-1', storeId: 's', storeName: 'متجر', detail: {} }]);
+  for (const kind of ['carrier_after_cancel', 'carrier_unpaid', 'carrier_waybill_conflict', 'cod_amount_missing', 'cod_amount_mismatch', 'delivery_unconfirmed']) {
+    assert.doesNotMatch(row(kind), new RegExp(`>${kind}<`), `${kind} is shown in words`);
+    assert.doesNotMatch(row(kind), /حالة اختلاف<\/td>/, `${kind} has a sentence of its own`);
+  }
+  assert.match(row('delivery_unconfirmed'), /بلا علامة إثبات التسليم/);
+  assert.match(page.explain(new Error('no_carrier_notice')), /شحنة تجريبية/);
+  assert.match(page.explain(new Error('unsupported_carrier')), /غير مدعومة/);
+  assert.match(page.explain(new Error('invalid_carrier')), /غير صالح/);
+});
+
+test('every kind of discrepancy the database can open has a sentence on this page', () => {
+  // The kinds the database accepts are the ones in the latest definition of the check on the table (the newest migration that sets it).
+  const dir = path.join(root, 'supabase', 'migrations');
+  let latest = null;
+  for (const file of fs.readdirSync(dir).sort()) {
+    const sql = fs.readFileSync(path.join(dir, file), 'utf8');
+    const match = sql.match(/order_discrepancies_kind_check\s+check\s*\(kind in \(([^)]*)\)\)/i);
+    if (match) latest = match[1];
+  }
+  assert.ok(latest, 'the check is found');
+  const kinds = new Set([...latest.matchAll(/'([a-z_]+)'/g)].map(match => match[1]));
+  assert.equal(kinds.size, 13, 'the pattern finds the kinds');
+  const { page } = load();
+  for (const kind of kinds) {
+    const markup = page.casesMarkup([{ id: 'd', kind, status: 'open', openedAt: '2026-12-01T11:00:00Z', requestId: 'r', trackingNumber: 'ELN-1', storeId: 's', storeName: 'متجر', detail: {} }]);
+    assert.doesNotMatch(markup, new RegExp(`>${kind}<`), `${kind} is shown in words`);
+    assert.doesNotMatch(markup, /<td>حالة اختلاف<\/td>/, `${kind} has a sentence of its own, not the generic one`);
+  }
+});
+
+test('the alert centre knows the alerts the carrier channels raise, and sends them to this page', () => {
+  const alerts = fs.readFileSync(path.join(root, 'admin-alerts.js'), 'utf8');
+  const sql = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261130123011_stage2_carrier_notices.sql'), 'utf8');
+  const raised = new Set([...sql.matchAll(/notify_platform_admin\('([a-z_]+)'/g)].map(match => match[1]));
+  for (const type of ['carrier_channel_test', 'carrier_unmatched', 'carrier_exception', 'order_discrepancy']) assert.ok(raised.has(type), `${type} is raised by the migration`);
+  for (const type of raised) assert.match(alerts, new RegExp(`${type}:\\s*\\{[^}]*href: '#payments'`), `${type} opens the payments page`);
+  assert.doesNotMatch(alerts, /order_discrepancy:\s*\{\s*label: 'حالة اختلاف في دفع طلب'/, 'a discrepancy may be about shipping now');
+});
+
+test('the carrier secret is only ever set as text, kept nowhere, and the html carries the pieces the script asks for', () => {
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB/, 'no browser storage on this page');
+  assert.match(source, /code\.textContent = String\(secret/);
+  assert.doesNotMatch(source, /innerHTML[^;\n]*secret/i, 'the secret never goes through markup');
+  assert.doesNotMatch(source, /console\./);
+  const html = fs.readFileSync(path.join(root, 'platform-dashboard.html'), 'utf8');
+  for (const id of ['carrierForm', 'carrierStore', 'carrierName', 'carrierResult', 'carrierSecretBox', 'carrierSecret', 'carrierSecretCopy', 'carrierSecretHide', 'carrierList', 'carrierLog']) {
+    assert.equal((html.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
+  }
+  assert.match(html, /id="carrierSecretBox"[^>]*\shidden/, 'the box starts hidden');
+  assert.match(html, /<code id="carrierSecret" dir="ltr"><\/code>/, 'and empty, and read left to right');
+  assert.doesNotMatch(html, /<input[^>]*name="(secret|verificationKey)"[^>]*id="carrier|id="carrier[^>]*name="(secret)"/, 'the admin never types a carrier secret: the server makes it');
+  assert.match(html, /قنوات الدفع والشحن/);
+});
