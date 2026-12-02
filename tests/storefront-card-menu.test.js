@@ -20,7 +20,7 @@ function store() {
   return { getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); }, removeItem: (k) => { delete data[k]; }, data };
 }
 
-function harness({ lang = 'ar', auth = null, perfumes = [], announcements = [] } = {}) {
+function harness({ lang = 'ar', auth = null, perfumes = [], announcements = [], dataReady = true } = {}) {
   const menu = { innerHTML: '' }, favButtons = [], cartButtons = [], badge = { attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); } };
   const sheetBody = { innerHTML: '' };
   const sheetEl = { hidden: true, dataset: {} };
@@ -32,7 +32,7 @@ function harness({ lang = 'ar', auth = null, perfumes = [], announcements = [] }
     body: { classList: { add() {}, remove() {} } }
   };
   const fetches = [];
-  const context = vm.createContext({ document, localStorage, window: {}, lang, AUTH: auth, PERFUMES: perfumes, ANNOUNCEMENTS: announcements, console,
+  const context = vm.createContext({ document, localStorage, window: {}, lang, AUTH: auth, PERFUMES: perfumes, ANNOUNCEMENTS: announcements, DATA_READY: dataReady, console,
     SB: { url: 'https://project.example.invalid', key: 'anon-key' }, Object, encodeURIComponent, RegExp, String, JSON,
     fetch: async (url, init) => { fetches.push({ url: String(url), init: init || {} }); return { ok: true, json: async () => [] }; },
     setTimeout: (fn) => { fn(); return 0; }, location: { reload: () => calls.push('reload') } });
@@ -61,7 +61,8 @@ const labels = (html) => [...html.matchAll(/<a [^>]*>([^<]*)<\/a>/g)].map((m) =>
 
 test('menu: MASTERPIECES sits right under Categories, in Arabic and English', () => {
   for (const lang of ['ar', 'en']) {
-    const h = harness({ lang });
+    /* «وصل حديثًا» has its entry only while a perfume is new (owner, 1 Dec 2026), so this order is checked with one */
+    const h = harness({ lang, perfumes: [sample({ platformEligibleOffer: { ...sample().platformEligibleOffer, flags: ['new'] } })] });
     h.run('buildMenu()');
     const list = labels(h.menu.innerHTML), t = h.context.D[lang].menu;
     const cats = list.indexOf(t[6]), master = list.indexOf(t[5]);
@@ -447,8 +448,26 @@ test('«قريبًا» lists the merchants\' announcements: no price, no stock, 
   assert.match(html, /class="st"/, 'the card says «قريباً» where the price would be');
   assert.doesNotMatch(html, /cartb|class="price"|data-add=/, 'nothing to buy, nothing to price');
   assert.doesNotMatch(html, /class="empty"/);
-  const none = harness({ perfumes: [sample({ flags: ['soon'] })] }).run('strip("soon")');
-  assert.match(none, /class="empty"/, 'with no announcement the section keeps its waiting note, whatever the sale offers carry');
+  const bare = harness({ perfumes: [sample({ flags: ['soon'] })] });
+  assert.equal(bare.run('strip("soon")'), '', 'with no announcement the strip is empty, whatever the sale offers carry: no «awaiting» sentence (owner, 1 Dec 2026)');
+  assert.equal(bare.run('sectionEmpty("soon")'), true, 'and the section is not on the page');
+  assert.equal(h.run('sectionEmpty("soon")'), false, 'with announcements it is');
+  assert.equal(harness({ announcements: [announcement('a1', 'Soon One')], dataReady: false }).run('sectionEmpty("soon")'), true, 'and never before the data has arrived');
+});
+
+test('«وصل حديثًا»: the section and its menu entry exist only while a perfume is flagged new (the database judges it), and the strip never writes «awaiting»', () => {
+  const none = harness({ perfumes: [sample()] });
+  assert.equal(none.run('strip("new")'), '', 'nothing flagged: an empty strip, not a waiting sentence');
+  assert.equal(none.run('sectionEmpty("new")'), true);
+  none.run('buildMenu()');
+  assert.doesNotMatch(none.menu.innerHTML, /data-go="sec\|new"/, 'and the menu does not offer an empty page');
+  const some = harness({ perfumes: [sample({ platformEligibleOffer: { ...sample().platformEligibleOffer, flags: ['new'] } })] });
+  assert.match(some.run('strip("new")'), /Club de Nuit Iconic/);
+  assert.equal(some.run('sectionEmpty("new")'), false);
+  some.run('buildMenu()');
+  assert.match(some.menu.innerHTML, /data-go="sec\|new"/, 'a new perfume brings the entry back');
+  assert.equal(harness({ perfumes: [sample({ platformEligibleOffer: { ...sample().platformEligibleOffer, flags: ['new'] } })], dataReady: false }).run('sectionEmpty("new")'), true, 'nothing is judged before the data has arrived');
+  assert.doesNotMatch(core, /class="empty">'\+T\(\)\.wait/, 'no strip writes the waiting sentence any more');
 });
 
 test('a sale section never shows an announcement, and an announcement is found by id for its page', () => {

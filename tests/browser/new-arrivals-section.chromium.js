@@ -16,29 +16,29 @@ test.after(async () => { if (browser) await browser.close(); if (server) await s
 
 const id = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const S1 = id(1);
-const P = { A: id(10), B: id(20), C: id(30) };
-const SZ = { A: id(11), B: id(21), C: id(31) };
+const P = { A: id(10), B: id(20), C: id(30), D: id(40) };
+const SZ = { A: id(11), B: id(21), C: id(31), D: id(41) };
 const SP = { A: id(12), B: id(22), C: id(32) };
-const NAMES = { A: 'عطر ألف', B: 'عطر باء', C: 'عطر جيم' };
+const NAMES = { A: 'عطر ألف', B: 'عطر باء', C: 'عطر جيم', D: 'عطر دال' };   // D is on sale nowhere: a store can only announce it
 const offer = (k, isNew) => ({ product_size_id: SZ[k], product_id: P[k], store_product_id: SP[k], store_id: S1, store_name: 'متجر ألف', price: 100, currency: 'EGP', stock_quantity: 5, price_includes_tax: true, price_includes_shipping: false, last_synced_at: null, is_available: true, sync_status: 'synced', store_status: 'active', is_new_arrival: !!isNew, is_coming_soon: false, is_catalog_bestseller: false, commission_rate: 10, priority_rank: 100 });
 const product = (k) => ({ id: P[k], name: NAMES[k], brand_name: 'ماركة', sales_count: 0, views_count: 0, search_count: 0, average_rating: null, reviews_count: 0, short_description: '', official_description: '', composition: '', gender: 'unisex' });
-const tables = (newKeys) => {
+const tables = (newKeys, announced) => {
   const rows = ['A', 'B', 'C'].map((k) => offer(k, newKeys.indexOf(k) > -1));
   return {
     public_brands: [{ name: 'ماركة', slug: 'brand' }],
     public_stores: [{ id: S1, name: 'متجر ألف', short_description: '' }],
-    public_products: ['A', 'B', 'C'].map(product),
-    product_sizes: ['A', 'B', 'C'].map((k) => ({ id: SZ[k], size_label: '100 مل', size_ml: 100, product_id: P[k] })),
+    public_products: ['A', 'B', 'C', 'D'].map(product),
+    product_sizes: ['A', 'B', 'C', 'D'].map((k) => ({ id: SZ[k], size_label: '100 مل', size_ml: 100, product_id: P[k] })),
     catalog_platform_offers: rows,
     catalog_eligible_offers: rows,
-    catalog_coming_soon_announcements: []
+    catalog_coming_soon_announcements: announced ? [{ product_size_id: SZ.D, product_id: P.D, store_id: S1, store_name: 'متجر ألف', stock_unknown: true }] : []
   };
 };
 
-async function openStore(size, newKeys, editing) {
+async function openStore(size, newKeys, editing, announced) {
   const { context } = await H.openContext(browser, server, size);
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
-  const box = { T: tables(newKeys) };
+  const box = { T: tables(newKeys, announced) };
   await context.route('**/rest/v1/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'sbgdtuqfrnfeggkwqtrw.supabase.co') return route.fallback();
@@ -65,8 +65,8 @@ const state = (page) => page.evaluate(() => {
   };
 });
 /* the page re-reads the catalog, as it does on its own every few minutes */
-const refetch = async (page, box, newKeys) => {
-  box.T = tables(newKeys);
+const refetch = async (page, box, newKeys, announced) => {
+  box.T = tables(newKeys, announced);
   await page.evaluate(() => loadData());
   await H.quiet(page);
 };
@@ -121,6 +121,49 @@ for (const size of H.WIDTHS) {
       assert.ok(gone.menu.indexOf('sec|new') === -1, 'and its menu entry');
       assert.ok(Math.abs(gone.pageHeight - before.pageHeight) <= 2, 'leaving gives the room back, no hole: ' + before.pageHeight + ' vs ' + gone.pageHeight);
       assert.equal(gone.sideScroll, false);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
+/* owner, 1 Dec 2026: «لما قريبا يظهر ميكسرش الصفحة والعناصر اللي تحته تتحرك لتستوعب السيكشن تلقائي… ونحافظ على المسافات البينية بين السكاشن»: whichever of the two sections is on the page, and
+   whichever way the page got there (it loaded so, or the catalog changed under it), the way from the last card of a section to the title of the next one is the same for every pair. The
+   made-up design has no offsets: only what the stylesheet gives each section is measured (the owner's saved offsets are his, and never pinned by a test). */
+const gaps = (page) => page.evaluate(() => {
+  const out = [], secs = Array.from(document.querySelectorAll('#main > section')).filter((e) => e.id !== 'brands' && getComputedStyle(e).display !== 'none');
+  for (let i = 1; i < secs.length; i++) {
+    const h = secs[i].querySelector('h3'); if (!h || getComputedStyle(h).display === 'none') continue;
+    let low = -1; secs[i - 1].querySelectorAll('.card, .empty, .pf, .ph').forEach((e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); if (b.width > 4 && b.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none') low = Math.max(low, b.bottom + scrollY); });
+    if (low < 0) continue;
+    const rg = document.createRange(); rg.selectNodeContents(h);
+    out.push({ from: secs[i - 1].id, to: secs[i].id, gap: Math.round((rg.getBoundingClientRect().top + scrollY - low) * 10) / 10 });
+  }
+  return { out, shown: secs.map((e) => e.id), sideScroll: document.documentElement.scrollWidth > window.innerWidth + 1 };
+});
+const even = (g, why) => {
+  const v = g.out.map((x) => x.gap), min = Math.min(...v), max = Math.max(...v);
+  assert.ok(g.out.length >= 4, why + ': enough pairs were measured: ' + JSON.stringify(g));
+  assert.ok(max - min <= 2.5, why + ': every gap is the same (within 2.5px): ' + JSON.stringify(g));
+  assert.ok(max <= 70, why + ': and none is wide: ' + JSON.stringify(g));
+  assert.equal(g.sideScroll, false, why + ': the page does not scroll sideways');
+};
+
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px the gaps between the sections are the same with «وصل حديثًا» and «قريبًا» on the page or not, as loaded and as the catalog changes under the page', async () => {
+    const { context, page, errors, box } = await openStore(size, [], false, false);
+    try {
+      const neutral = () => page.evaluate(() => { ElanDesignLayer.set({ version: 1, edits: { all: {} } }); });
+      await neutral(); await H.quiet(page);
+      let g = await gaps(page);
+      assert.ok(g.shown.indexOf('new') === -1 && g.shown.indexOf('soon') === -1, 'neither is on the page: ' + g.shown.join());
+      even(g, 'neither');
+      for (const [newKeys, announced, label] of [[['A'], false, 'new only'], [['A'], true, 'new and soon'], [[], true, 'soon only'], [['B'], true, 'new and soon again'], [[], false, 'neither again']]) {
+        await refetch(page, box, newKeys, announced); await neutral(); await H.quiet(page);
+        g = await gaps(page);
+        assert.equal(g.shown.indexOf('new') > -1, newKeys.length > 0, label + ': «وصل حديثًا» is on the page exactly when something is new: ' + g.shown.join());
+        assert.equal(g.shown.indexOf('soon') > -1, announced, label + ': «قريبًا» is on the page exactly when a store announces: ' + g.shown.join());
+        even(g, label);
+      }
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   });
