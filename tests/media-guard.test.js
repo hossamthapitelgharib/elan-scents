@@ -164,7 +164,7 @@ test('«إنشاء سيكشن» and «إنشاء كارت عطر» make a CARD w
   const css = read('style.css'), core = read('app-core.js');
   assert.match(css, /\.elan-block\.elan-smart\.elan-smartcard \{[^}]*max-width: 340px; aspect-ratio: 4 \/ 3;[^}]*border: 0;[^}]*background: #fff center \/ 100% 100% no-repeat;/, 'a card of 340 wide and 4:3 until the owner picks a size, whose picture is stretched over the whole frame with no border around it');
   assert.match(css, /\.elan-smartcard > \.elan-bgvideo \{[^}]*object-fit: fill !important;/, 'a video on it fills the frame too');
-  assert.match(css, /html:not\(\.elan-editing\) \.elan-smartcard\[data-elan-media\] > h4,/, 'with a picture or a video the card is only that picture for a visitor (the words stay in the page)');
+  assert.match(css, /\.elan-smartcard > h4,\s*\.elan-smartcard > small,\s*\.elan-smartcard > \.st \{/, 'the card is only its picture: its words are never drawn, for a visitor or in the editor, and stay in the page (owner, 2 Dec 2026 widened 28 Nov)');
   assert.match(css, /\.elan-block\.elan-smart\.elan-smartcard\.elan-unavail \{ display: none; \}/, 'a card with nothing to open is not a dead end for a visitor');
   assert.match(layer, /if \(isCardKind\(b\.kind\)\) \{ root\.classList\.add\('elan-smartcard'\);[^\n]*fillSmartCard\(root, b\); \}\n\s+else fillSmart\(root, b\.ref\);/, 'only a block of kind section or perfume is a card; the store, occasion and note blocks stay the strip');
   assert.match(layer, /'sx\|' \+ b\.ref/, 'the card of a section opens its own page');
@@ -227,4 +227,19 @@ test('the design the owner saves from the editor keeps passing the schema (a sav
   const ED = require('../design-schema.js');
   const result = ED.normalize(JSON.parse(read('design/home.json')), { strict: true });
   assert.ok(result.ok, 'design/home.json: ' + JSON.stringify(result.errors || []).slice(0, 400));
+});
+
+test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes up as its own bytes, the banner has no dark veil, and nothing is written on the face of a section or perfume card', () => {
+  /* the picture is uploaded untouched: a redraw into WebP .85 made the hero 280 KB from 2.5 MB and changed single pixels by up to 100 of 255 */
+  assert.doesNotMatch(media, /toBlob|createImageBitmap|createElement\('canvas'\)|\bslim\b/, 'no step re-encodes an uploaded picture');
+  assert.match(media, /async function uploadPicture\(file, folder\) \{\s*var headers = \{ 'Content-Type': file\.type/, 'the chosen file is what is sent');
+  /* the banner shows its picture as it is: no veil over it, its words carry their own shadow */
+  assert.doesNotMatch(layer, /\.elan-banner:before/, 'no dark layer over a banner picture');
+  assert.match(layer, /\.elan-banner h3,\.elan-banner p\{[^}]*text-shadow:/, 'the words on a banner stay readable by their own shadow');
+  /* a card of a section or a perfume: its words are never drawn (visitor or editor), no editor gradient, and with no picture or video it is an empty card like an empty banner */
+  assert.match(css, /\.elan-smartcard > h4,\s*\.elan-smartcard > small,\s*\.elan-smartcard > \.st \{[^}]*clip: rect\(0 0 0 0\)/, 'the words are always visually hidden, in the page for a screen reader');
+  assert.doesNotMatch(css, /html\.elan-editing \.elan-smartcard\[data-elan-media\]/, 'the editor does not bring the words or a gradient back');
+  assert.match(css, /\.elan-block\.elan-smart\.elan-smartcard\.elan-empty \{ display: none; \}/, 'a visitor sees nothing for an empty card');
+  assert.match(css, /\.elan-smartcard\.elan-empty-edit \{[^}]*dashed/, 'the editor shows a plain frame');
+  assert.match(layer, /if \(!b\.image && !b\.video\) root\.classList\.add\(window\.ELAN_EDITOR_PREVIEW \? 'elan-empty-edit' : 'elan-empty'\)/, 'a card with neither picture nor video is marked empty');
 });

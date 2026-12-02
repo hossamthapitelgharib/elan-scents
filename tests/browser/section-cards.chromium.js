@@ -3,7 +3,7 @@
    - the card of a section holds its perfumes: pressing it opens the page of that section (الرئيسية › the section's name) with its perfumes;
    - the card of a perfume is ONE perfume: pressing it is pressing the perfume's card, it opens that perfume's page;
    - the owner chooses the card's size and puts a picture or a video on it (a banner's own fields, `image` / `video` on the block); the picture or video fills the frame whole (the 21 Nov decision),
-     and with one on it the card is only that picture (its words stay for a screen reader and show in the editor).
+     and the card is only that picture: nothing is written on its face for a visitor or in the editor (owner, 2026-12-02), its words stay for a screen reader; with neither yet it is an empty card like an empty banner.
    Built here as a design of our own, so nothing depends on what the owner saved or on the sizes he picked. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,9 +54,9 @@ const MOV = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/s
 const blocks = (extra) => Object.assign({
   version: 1,
   blocks: [
-    { id: 'x-card1', type: 'smart', ref: 'x-sec01', kind: 'section', style: { align: 'center', size: 'md' } },
-    { id: 'x-card2', type: 'smart', ref: 'x-per01', kind: 'perfume', style: { align: 'center', size: 'md' } },
-    { id: 'x-card3', type: 'smart', ref: 'x-per02', kind: 'perfume', style: { align: 'center', size: 'md' } },
+    { id: 'x-card1', type: 'smart', ref: 'x-sec01', kind: 'section', image: PIC, style: { align: 'center', size: 'md' } },
+    { id: 'x-card2', type: 'smart', ref: 'x-per01', kind: 'perfume', image: PIC, style: { align: 'center', size: 'md' } },
+    { id: 'x-card3', type: 'smart', ref: 'x-per02', kind: 'perfume', image: PIC, style: { align: 'center', size: 'md' } },
     { id: 'x-strip', type: 'smart', ref: 'x-str01', style: { align: 'center', size: 'md' } }
   ],
   order: ['x-card1', 'x-card2', 'x-card3', 'x-strip'],
@@ -130,7 +130,7 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
     } finally { await context.close(); }
   });
 
-  test('at ' + size.width + 'px the owner\'s size is the frame and a picture or a video fills it whole; with one on it the card is only that picture for a visitor, and its words show in the editor', async () => {
+  test('at ' + size.width + 'px the owner\'s size is the frame and a picture or a video fills it whole; the card is only that picture, for a visitor and in the editor', async () => {
     const d = blocks({ edits: { all: { 'x-card1': { w: 200, h: 300 }, 'x-card2': { w: 280, h: 140 } } } });
     d.blocks[0].image = PIC; d.blocks[1].video = MOV;
     const { context, page, errors } = await openHome(size, d);
@@ -144,10 +144,34 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
       assert.deepEqual([v.w, v.h], [280, 140]); assert.equal(v.has, true); assert.equal(v.media, 'video');
       assert.deepEqual([v.vw, v.vh], [280, 140], 'the video is the size of the frame'); assert.equal(v.fit, 'fill');
       await page.evaluate(() => document.documentElement.classList.add('elan-editing'));
-      const shown = await page.evaluate(() => { const r = document.querySelector('[data-elan-id="x-card1"] h4').getBoundingClientRect(); return r.width > 10 && r.height > 10; });
-      assert.equal(shown, true, 'the editor shows the words on the picture');
+      const shown = await page.evaluate(() => { const c = document.querySelector('[data-elan-id="x-card1"]'), r = c.querySelector('h4').getBoundingClientRect(), after = getComputedStyle(c, '::after'); return { w: r.width, h: r.height, after: after.content + '|' + after.backgroundImage }; });
+      assert.ok(shown.w <= 1 && shown.h <= 1, 'the editor does not write on the picture either: ' + JSON.stringify(shown));
+      assert.ok(!/gradient/.test(shown.after), 'and puts no dark gradient over it: ' + shown.after);
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
+  });
+
+  test('at ' + size.width + 'px a card with no picture and no video yet is an empty card: nothing is written on it, a visitor does not see a blank box, the editor shows a plain frame, and a picture ends the emptiness', async () => {
+    const d = blocks(); d.blocks[0].image = undefined; delete d.blocks[0].image;   // x-card1 has none; x-card2 and x-card3 keep theirs
+    const seen = async (page) => page.evaluate(() => { const c = document.querySelector('[data-elan-id="x-card1"]'), cs = getComputedStyle(c), h = c.querySelector('h4').getBoundingClientRect(); return { cls: c.className, display: cs.display, outline: cs.outlineStyle, w: Math.round(c.getBoundingClientRect().width), hw: h.width, hh: h.height }; });
+    const visitor = await openHome(size, d);
+    try {
+      const a = await seen(visitor.page);
+      assert.match(a.cls, /\belan-empty\b/); assert.equal(a.display, 'none', 'a visitor sees nothing for it: ' + JSON.stringify(a));
+      assert.equal(await visitor.page.evaluate(() => getComputedStyle(document.querySelector('[data-elan-id="x-card2"]')).display !== 'none'), true, 'the cards that have a picture are there');
+      assert.deepEqual(visitor.errors, []);
+    } finally { await visitor.context.close(); }
+    const owner = await openHome(size, d);
+    try {
+      await owner.page.evaluate(() => { window.ELAN_EDITOR_PREVIEW = true; document.documentElement.classList.add('elan-editing'); ElanDesignLayer.set(ElanDesignLayer.current()); });
+      await owner.page.waitForFunction(() => document.querySelector('[data-elan-id="x-card1"].elan-empty-edit'), null, { timeout: 8000 });
+      const b = await seen(owner.page);
+      assert.notEqual(b.display, 'none', 'the editor shows the frame'); assert.equal(b.outline, 'dashed'); assert.ok(b.w > 100, 'with a size of its own: ' + JSON.stringify(b));
+      assert.ok(b.hw <= 1 && b.hh <= 1, 'and writes nothing on it, not the name and not «استكشف المجموعة»: ' + JSON.stringify(b));
+      await owner.page.evaluate(() => { const L = ElanDesignLayer, d = JSON.parse(JSON.stringify(L.current())); d.blocks[0].image = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/cccccccccccccccccccc.png'; L.set(d); });
+      await owner.page.waitForFunction(() => { const c = document.querySelector('[data-elan-id="x-card1"]'); return c && !/elan-empty/.test(c.className) && c.dataset.elanMedia === 'image'; }, null, { timeout: 8000 });
+      assert.deepEqual(owner.errors, []);
+    } finally { await owner.context.close(); }
   });
 }
 
@@ -209,7 +233,7 @@ test('in the editor a picture goes on the card of a perfume by one click and com
 const SQUARE = { w: 340, h: 340 };
 const fourCards = () => ({
   version: 1,
-  blocks: ['c1', 'c2', 'c3', 'c4'].map((n) => ({ id: 'x-' + n, type: 'smart', kind: 'section', ref: 'x-sec01', style: { align: 'center', size: 'md' } })),
+  blocks: ['c1', 'c2', 'c3', 'c4'].map((n) => ({ id: 'x-' + n, type: 'smart', kind: 'section', ref: 'x-sec01', image: PIC, style: { align: 'center', size: 'md' } })),
   order: ['x-c1', 'x-c2', 'x-c3', 'x-c4'],
   edits: { all: { 'x-c1': SQUARE, 'x-c2': Object.assign({ beside: 'x-c1' }, SQUARE), 'x-c3': SQUARE, 'x-c4': Object.assign({ beside: 'x-c3' }, SQUARE) } }
 });
@@ -243,9 +267,9 @@ for (const size of H.WIDTHS) {
     const design = {
       version: 1,
       blocks: [
-        { id: 'x-gone1', type: 'smart', ref: 'x-nobody1', kind: 'section', style: { align: 'center', size: 'md' } },
-        { id: 'x-gone2', type: 'smart', ref: 'x-nobody2', kind: 'section', style: { align: 'center', size: 'md' } },
-        { id: 'x-real', type: 'smart', ref: 'x-sec01', kind: 'section', style: { align: 'center', size: 'md' } },
+        { id: 'x-gone1', type: 'smart', ref: 'x-nobody1', kind: 'section', image: PIC, style: { align: 'center', size: 'md' } },
+        { id: 'x-gone2', type: 'smart', ref: 'x-nobody2', kind: 'section', image: PIC, style: { align: 'center', size: 'md' } },
+        { id: 'x-real', type: 'smart', ref: 'x-sec01', kind: 'section', image: PIC, style: { align: 'center', size: 'md' } },
         { id: 'x-gone3', type: 'smart', ref: 'x-nobody3', kind: 'perfume', style: { align: 'center', size: 'md' } }
       ],
       order: ['x-gone1', 'x-gone2', 'x-real', 'x-gone3'],

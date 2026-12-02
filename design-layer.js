@@ -20,10 +20,10 @@
     '.elan-size-lg p,.elan-size-lg h3{font-size:22px}.elan-size-xl p,.elan-size-xl h3{font-size:30px}',
     '.elan-banner{position:relative;overflow:hidden;isolation:isolate;border-radius:14px;padding:36px 20px;background-size:100% 100%;background-repeat:no-repeat;background-position:center}',
     '.elan-banner>.elan-bgvideo{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:-1;pointer-events:none}',
-    '.elan-banner:before{content:"";position:absolute;inset:0;background:rgba(20,12,4,.35)}',
+    /* the picture of a banner is drawn as it is: no dark veil over it (owner, 2026-12-02: «البانر غامق جدا صورته عن الأصل»). Words on it, if the owner writes any, carry their own shadow. */
     '.elan-banner.elan-empty{display:none}',
-    '.elan-banner.elan-empty-edit{min-height:140px;background-color:#f6ecd4;outline:1.5px dashed #c8962a;outline-offset:-5px}.elan-banner.elan-empty-edit:before{display:none}',
-    '.elan-banner>*{position:relative}.elan-banner h3,.elan-banner p{margin:6px 0;color:#fff}',
+    '.elan-banner.elan-empty-edit{min-height:140px;background-color:#f6ecd4;outline:1.5px dashed #c8962a;outline-offset:-5px}',
+    '.elan-banner>*{position:relative}.elan-banner h3,.elan-banner p{margin:6px 0;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)}',
     '.elan-image img,.elan-image video{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:12px}',
     '.elan-block a{color:inherit;text-decoration:none;display:block}',
     '.elan-smart{max-width:1200px}.elan-smart h3{margin:0 0 12px;text-align:start}',
@@ -213,6 +213,9 @@
     }
     if (b.image) { root.style.backgroundImage = 'url("' + b.image + '")'; root.setAttribute('data-elan-media', 'image'); warm(b.image); }
     if (b.video) { var bv = videoNode(b.video); bv.className = 'elan-bgvideo'; root.appendChild(bv); root.setAttribute('data-elan-media', 'video'); }
+    /* a card is its picture or video and nothing is written on its face (owner, 2026-12-02: «من غير كتابة على وجهه مثل البانر»); with neither yet it is like an empty banner:
+       a visitor does not see a blank box, the editor shows a plain frame to put the picture in, and a picture or video ends the emptiness */
+    if (!b.image && !b.video) root.classList.add(window.ELAN_EDITOR_PREVIEW ? 'elan-empty-edit' : 'elan-empty');
     say('', '', '', undefined);
     loadSection(b.ref, function (hit) {
       if (!hit) { dropCard(root); return; }

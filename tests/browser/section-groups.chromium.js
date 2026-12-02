@@ -43,7 +43,8 @@ const withCatalog = async (context) => {
   });
 };
 
-const card = (bid, ref, kind, group) => Object.assign({ id: bid, type: 'smart', ref, kind: kind || 'section', style: { align: 'center', size: 'md' } }, group ? { group } : {});
+const PIC = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png';   // a card with no picture or video is empty and a visitor does not see it, so each of these carries one
+const card = (bid, ref, kind, group) => Object.assign({ id: bid, type: 'smart', ref, kind: kind || 'section', image: PIC, style: { align: 'center', size: 'md' } }, group ? { group } : {});
 /* four section cards as two rows of 1:1, then three perfume cards as a strip, between the built-in sections */
 const DESIGN = (extra) => Object.assign({
   version: 1,

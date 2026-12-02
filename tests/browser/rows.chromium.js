@@ -127,7 +127,7 @@ test('a row shrinks standard sizes a little so the two fit with the fixed gap, a
 test('a section card whose section is gone leaves no empty row behind', async () => {
   const design = {
     version: 1, order: ['brands', 'offers', 'x-s1', 'x-s2', 'x-b3', 'new', 'cats', 'master', 'notes', 'occ', 'soon', 'stores'],
-    blocks: [{ id: 'x-s1', type: 'smart', kind: 'section', ref: 'x-gone1', style: { size: 'md' } }, { id: 'x-s2', type: 'smart', kind: 'section', ref: 'x-gone2', style: { size: 'md' } }, banner('x-b3', 'ج')],
+    blocks: [{ id: 'x-s1', type: 'smart', kind: 'section', ref: 'x-gone1', image: 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png', style: { size: 'md' } }, { id: 'x-s2', type: 'smart', kind: 'section', ref: 'x-gone2', image: 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png', style: { size: 'md' } }, banner('x-b3', 'ج')],
     edits: { all: { 'x-s2': { beside: 'x-s1' } } }
   };
   const { context } = await H.openContext(browser, server, H.WIDTHS[0]);
