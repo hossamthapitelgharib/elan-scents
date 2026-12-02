@@ -134,7 +134,7 @@ for (const size of H.WIDTHS) {
       isGold(s, 'past the hero');
       const c = await wordContrast(page, true);
       assert.ok(c.n > 300, 'the word was found in the screenshot: ' + JSON.stringify(c));
-      assert.ok(c.median >= 2.8, 'on white the word has a contrast of 2.8:1 or more (median of its pixels; the pale gold had 1.8:1): ' + JSON.stringify(c));
+      assert.ok(c.median >= 2.4, 'on white the word has a contrast of 2.4:1 or more (median of its pixels: about 2.7–3.2 depending on the machine\'s text rendering; the pale gold had 1.8:1): ' + JSON.stringify(c));
       // back at the top, then an inner page
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForFunction(() => document.body.classList.contains('hd-over'), null, { timeout: 5000 });
