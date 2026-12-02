@@ -29,6 +29,7 @@ module.exports = {
     'place-store-order': () => require('../api/place-store-order.js'),
     'platform-alerts': () => require('../api/platform-alerts.js'),
     'platform-audit-log': () => require('../api/platform-audit-log.js'),
+    'platform-carrier-channels': () => require('../api/platform-carrier-channels.js'),
     'platform-commission-payment': () => require('../api/platform-commission-payment.js'),
     'platform-commission-settlement': () => require('../api/platform-commission-settlement.js'),
     'platform-customer-detail': () => require('../api/platform-customer-detail.js'),
