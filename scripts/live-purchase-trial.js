@@ -3,13 +3,14 @@
 /* A real purchase attempt on the PUBLISHED site, from a GitHub runner (the Claude sandbox cannot reach the site).
    Usage: node scripts/live-purchase-trial.js <site-url> [screenshots-dir]
 
-   It walks the way a customer does, on a phone-sized Chromium: puts a perfume in the cart as a visitor, opens an account through the menu
-   (a test address on example.com, a random password that is never printed), waits for the account's e-mail to be confirmed (this is done from
-   outside, by whoever started the run: the address cannot receive mail), signs in through the form, reloads the page as a returning customer,
-   opens the cart and presses «تنفيذ الطلب», then fills «حسابي» with plainly fake data and shows what comes next.
+   It walks the way a customer does, on a phone-sized Chromium: puts a perfume in the cart as a visitor, signs in (the test account given in
+   TRIAL_EMAIL and TRIAL_PASSWORD; without them it opens a new test account through the menu on example.com and waits for its e-mail to be confirmed
+   from outside, because that address cannot receive mail), reloads the page as a returning customer, opens the cart, presses «تنفيذ الطلب» and,
+   if «حسابي» opens, fills only its EMPTY fields with plainly fake data, then shows what comes next.
    It NEVER presses «موافق» on the order page, so no order is created and nothing is sent to a store.
 
-   It does leave one test account (elan-livetest-…@example.com) with its cart rows and «حسابي» row: remove them after the run.
+   The password is read from the environment and is never printed. Without TRIAL_EMAIL it leaves one test account (elan-livetest-…@example.com)
+   with its cart rows and «حسابي» row: remove them after the run.
    Every step prints one STEP| line, the end prints RESULT| lines, and each screen is saved as a picture. */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -22,11 +23,12 @@ if (!/^https:\/\//.test(SITE)) { console.error('usage: node scripts/live-purchas
 const CONFIRM_WAIT_MS = Number(process.env.CONFIRM_WAIT_MS) || 10 * 60 * 1000;
 fs.mkdirSync(SHOTS, { recursive: true });
 
-const EMAIL = `elan-livetest-${Date.now().toString(36)}@example.com`;
-const PASSWORD = crypto.randomBytes(9).toString('base64url') + 'aA1!';
+const GIVEN = !!(process.env.TRIAL_EMAIL && process.env.TRIAL_PASSWORD);
+const EMAIL = GIVEN ? process.env.TRIAL_EMAIL : `elan-livetest-${Date.now().toString(36)}@example.com`;
+const PASSWORD = GIVEN ? process.env.TRIAL_PASSWORD : crypto.randomBytes(9).toString('base64url') + 'aA1!';
 const NAME = 'اختبار منصة إيلان التجريبي';
 const log = (m) => console.log(m);
-const step = (name, ok, detail) => log(`STEP|${name}|${ok ? 'ok' : 'FAILED'}|${detail == null ? '' : String(detail).replace(/\s+/g, ' ').slice(0, 700)}`);
+const step = (name, ok, detail) => log(`STEP|${name}|${ok ? 'ok' : 'FAILED'}|${detail == null ? '' : String(detail).replace(/\s+/g, ' ').slice(0, 800)}`);
 
 const net = [];
 const problems = [];
@@ -35,22 +37,20 @@ function watch(page) {
     const u = new URL(r.url());
     if (u.pathname.startsWith('/api/') || (/supabase\.co$/.test(u.hostname) && /^\/(auth|rest)\//.test(u.pathname))) net.push(`${r.status()} ${r.request().method()} ${u.pathname}`);
   });
-  page.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy|violates the following/i.test(m.text())) problems.push('console: ' + m.text().slice(0, 240)); });
+  page.on('console', (m) => { if (/challenges\.cloudflare|data:,|font-size:0/.test(m.text())) return; if (m.type() === 'error' || /Content Security Policy|violates the following/i.test(m.text())) problems.push('console: ' + m.text().slice(0, 240)); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + String(e.message).slice(0, 240)));
 }
 async function snap(page, name) { await page.screenshot({ path: path.join(SHOTS, name + '.png') }).catch(() => {}); }
 const sheetState = (page) => page.evaluate(() => {
   const s = document.getElementById('sheet'), b = document.getElementById('sheetB');
-  return { hidden: !s || s.hidden, kind: s && s.dataset.kind || '', text: b ? b.innerText.replace(/\s+/g, ' ').trim().slice(0, 500) : '' };
+  return { hidden: !s || s.hidden, kind: s && s.dataset.kind || '', text: b ? b.innerText.replace(/\s+/g, ' ').trim().slice(0, 600) : '' };
 });
+const toastNow = (page) => page.evaluate(() => { const t = document.getElementById('toast'); return t ? t.innerText.replace(/\s+/g, ' ').trim() : ''; });
 const cartInfo = (page) => page.evaluate(() => {
   let items = []; try { items = JSON.parse(localStorage.getItem('elan_cart') || '[]'); } catch (_) { /* unreadable */ }
   return items.map((c) => ({ withStoreId: !!c.storeId, withStoreProductId: !!c.storeProductId, q: c.q }));
 });
-const orderButton = (page) => page.evaluate(() => {
-  const b = document.querySelector('.store-order-btn');
-  return b ? { text: b.innerText.replace(/\s+/g, ' ').trim(), disabled: b.disabled, title: b.getAttribute('title') || '' } : null;
-});
+const orderButtons = (page) => page.evaluate(() => [...document.querySelectorAll('.store-order-btn')].map((b) => ({ text: b.innerText.replace(/\s+/g, ' ').trim(), disabled: b.disabled })));
 async function openCart(page) {
   const readiness = page.waitForResponse((r) => r.url().includes('/api/store-order-readiness'), { timeout: 10000 }).catch(() => null);
   await page.locator('[data-sheet="cart"]').first().click();
@@ -60,7 +60,7 @@ async function openCart(page) {
   await page.waitForTimeout(600);   // the sheet repaints once the readiness answer is in: nothing on the page tells when that is done
   return { status: r ? r.status() : 'no request', body };
 }
-async function fillAuth(page, mode, values) {
+async function authForm(page, mode, values) {
   await page.locator('#mb').click();
   await page.locator(`#menu [data-sheet="${mode}"]`).click();
   await page.waitForSelector(`#sheet form[data-auth-mode="${mode}"]`, { timeout: 10000 });
@@ -69,6 +69,17 @@ async function fillAuth(page, mode, values) {
   return form;
 }
 const hasSession = (page) => page.evaluate(() => { try { return !!JSON.parse(localStorage.getItem('elan_auth_session') || 'null').access_token; } catch (_) { return false; } });
+async function signInThroughTheForm(page) {
+  const form = await authForm(page, 'login', { email: EMAIL, password: PASSWORD });
+  await form.locator('button[type="submit"]').click();
+  await page.waitForFunction(() => { try { return !!JSON.parse(localStorage.getItem('elan_auth_session') || 'null').access_token; } catch (_) { return false; } }, null, { timeout: 20000 });
+  await page.waitForTimeout(1500);   // the welcome card and the cart sync follow the session
+  const state = await sheetState(page);
+  step('sign in', true, `screen: ${state.kind} | ${state.text}`);
+  await snap(page, '03-after-login');
+  const ok = page.locator('#sheet button', { hasText: 'موافق' });
+  if (await ok.count()) await ok.first().click().catch(() => {});
+}
 
 (async () => {
   const browser = await chromium.launch();
@@ -88,96 +99,91 @@ const hasSession = (page) => page.evaluate(() => { try { return !!JSON.parse(loc
 
     // 2. what the visitor sees in the cart
     let ready = await openCart(page);
-    let btn = await orderButton(page);
-    step('visitor cart button', !!btn, JSON.stringify({ readiness: ready, button: btn }));
-    result.push(`visitor: button=${btn ? JSON.stringify(btn.text) + (btn.disabled ? ' (locked)' : ' (open)') : 'none'}`);
+    let buttons = await orderButtons(page);
+    step('visitor cart buttons', buttons.length > 0, JSON.stringify({ readiness: ready, buttons }));
+    result.push(`visitor: ${buttons.map((b) => JSON.stringify(b.text) + (b.disabled ? ' (locked)' : ' (open)')).join(', ') || 'no button'}`);
     await snap(page, '01-visitor-cart');
     await page.locator('#sheet [data-close-sheet]').first().click().catch(() => {});
 
-    // 3. the account, through the menu
-    const signup = await fillAuth(page, 'signup', { name: NAME, email: EMAIL, password: PASSWORD, confirm: PASSWORD });
-    const answered = page.waitForResponse((r) => /\/auth\/v1\/signup/.test(r.url()), { timeout: 20000 }).catch(() => null);
-    await signup.locator('button[type="submit"]').click();
-    const reply = await answered;
-    let replyBody = {}; if (reply) replyBody = await reply.json().catch(() => ({}));
-    await page.waitForTimeout(2500);   // the notice or the toast is drawn after the answer, and no element says when
-    let state = await sheetState(page);
-    const toastText = await page.evaluate(() => { const t = document.getElementById('toast'); return t ? t.innerText.replace(/\s+/g, ' ').trim() : ''; });
-    const signedAtOnce = await hasSession(page);
-    const accepted = !!reply && reply.status() < 300;
-    step('sign up', accepted, `auth service: ${reply ? reply.status() : 'no answer'} ${accepted ? '(user id: ' + !!replyBody.id + ', session: ' + !!replyBody.access_token + ')' : JSON.stringify({ error_code: replyBody.error_code || replyBody.code, msg: replyBody.msg || replyBody.message })}; toast: ${toastText}; signed in at once: ${signedAtOnce}; screen: ${state.kind} | ${state.text}`);
-    await snap(page, '02-after-signup');
-    if (!accepted) throw new Error('the auth service did not accept the sign-up');
-
-    // 4. e-mail confirmation happens outside (the address cannot receive mail)
-    if (!signedAtOnce) {
-      log(`WAITING_FOR_CONFIRMATION|${EMAIL}`);
-      const cfg = await (await fetch(SITE + '/api/config')).json();
-      const deadline = Date.now() + CONFIRM_WAIT_MS;
-      let confirmed = false;
-      while (Date.now() < deadline) {
-        const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) });
-        if (r.status === 200) { confirmed = true; break; }
-        await new Promise((resolve) => setTimeout(resolve, 8000));
+    // 3. the account
+    if (GIVEN) {
+      await signInThroughTheForm(page);
+    } else {
+      const signup = await authForm(page, 'signup', { name: NAME, email: EMAIL, password: PASSWORD, confirm: PASSWORD });
+      const invalid = await signup.evaluate((f) => [...f.elements].filter((e) => e.willValidate && !e.checkValidity()).map((e) => `${e.name}: ${e.validationMessage}`));
+      step('sign-up form is valid', invalid.length === 0, invalid.join(' | '));
+      const answered = page.waitForResponse((r) => /\/auth\/v1\/signup/.test(r.url()), { timeout: 20000 }).catch(() => null);
+      await signup.locator('button[type="submit"]').click();
+      const reply = await answered;
+      let replyBody = {}; if (reply) replyBody = await reply.json().catch(() => ({}));
+      await page.waitForTimeout(2500);   // the notice or the toast is drawn after the answer, and no element says when
+      const state = await sheetState(page);
+      const accepted = !!reply && reply.status() < 300;
+      step('sign up', accepted, `auth service: ${reply ? reply.status() : 'no answer'} ${accepted ? '(user id: ' + !!replyBody.id + ', session: ' + !!replyBody.access_token + ')' : JSON.stringify({ error_code: replyBody.error_code || replyBody.code, msg: replyBody.msg || replyBody.message })}; toast: ${await toastNow(page)}; screen: ${state.kind} | ${state.text}`);
+      await snap(page, '02-after-signup');
+      if (!accepted) throw new Error('the auth service did not accept the sign-up');
+      if (!(await hasSession(page))) {
+        log(`WAITING_FOR_CONFIRMATION|${EMAIL}`);
+        const cfg = await (await fetch(SITE + '/api/config')).json();
+        const deadline = Date.now() + CONFIRM_WAIT_MS;
+        let confirmed = false;
+        while (Date.now() < deadline) {
+          const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) });
+          if (r.status === 200) { confirmed = true; break; }
+          await new Promise((resolve) => setTimeout(resolve, 8000));
+        }
+        step('account confirmed from outside', confirmed, confirmed ? '' : 'timed out');
+        if (!confirmed) throw new Error('the account was not confirmed in time');
+        await page.reload({ waitUntil: 'load' });
+        await signInThroughTheForm(page);
       }
-      step('account confirmed from outside', confirmed, confirmed ? '' : 'timed out');
-      if (!confirmed) throw new Error('the account was not confirmed in time');
-      await page.reload({ waitUntil: 'load' });
-      const form = await fillAuth(page, 'login', { email: EMAIL, password: PASSWORD });
-      await form.locator('button[type="submit"]').click();
-      await page.waitForFunction(() => { try { return !!JSON.parse(localStorage.getItem('elan_auth_session') || 'null').access_token; } catch (_) { return false; } }, null, { timeout: 20000 });
-      await page.waitForTimeout(1500);   // the welcome card and the cart sync follow the session
-      state = await sheetState(page);
-      step('sign in', true, `screen: ${state.kind} | ${state.text}`);
-      await snap(page, '03-after-login');
-      const ok = page.locator('#sheet button', { hasText: 'موافق' });
-      if (await ok.count()) await ok.first().click().catch(() => {});
     }
     step('cart after signing in', true, JSON.stringify(await cartInfo(page)));
 
-    // 5. the customer comes back: the page is loaded again and the cart is read from the account
+    // 4. the customer comes back: the page is loaded again and the cart is read from the account
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('[data-add]', { timeout: 30000 });
     await page.waitForTimeout(2500);   // the cart is read from the account after the catalog: nothing on the page says when
     const returning = await cartInfo(page);
     step('returning customer cart', returning.length > 0, JSON.stringify(returning));
     ready = await openCart(page);
-    btn = await orderButton(page);
-    step('returning customer cart button', !!btn, JSON.stringify({ readiness: ready, button: btn }));
-    result.push(`returning customer: button=${btn ? JSON.stringify(btn.text) + (btn.disabled ? ' (locked)' : ' (open)') : 'none'}; cart items with a store id: ${returning.filter((c) => c.withStoreId).length}/${returning.length}`);
+    buttons = await orderButtons(page);
+    step('returning customer cart buttons', buttons.length > 0, JSON.stringify({ readiness: ready, buttons }));
+    result.push(`returning customer: ${buttons.map((b) => JSON.stringify(b.text) + (b.disabled ? ' (locked)' : ' (open)')).join(', ') || 'no button'}; cart items with a store id: ${returning.filter((c) => c.withStoreId).length}/${returning.length}`);
     await snap(page, '04-returning-cart');
 
-    // 6. press the button if it is open, and follow what comes
-    if (btn && !btn.disabled) {
-      await page.locator('.store-order-btn').first().click();
+    // 5. press the first open button and follow what comes
+    const open = buttons.findIndex((b) => !b.disabled);
+    if (open >= 0) {
+      await page.locator('.store-order-btn').nth(open).click();
       await page.waitForTimeout(4000);   // the account and the order draft are read before anything is drawn
-      state = await sheetState(page);
-      step('after «تنفيذ الطلب»', true, `${state.kind} | ${state.text}`);
+      let state = await sheetState(page);
+      step('after «تنفيذ الطلب»', true, `${state.kind} | ${state.text} | toast: ${await toastNow(page)}`);
       result.push(`after pressing the button: screen=${state.kind}`);
       await snap(page, '05-after-button');
       if (state.kind === 'account') {
-        const f = (sel, v) => page.locator(sel).first().fill(v);
-        await f('#acct-full_name', NAME);   // four words, as «حسابي» asks for
-        await f('#acct-phone', '01000000001');
-        await page.locator('#acct-governorate').selectOption('القاهرة').catch(() => {});
-        await f('#acct-city', 'مدينة نصر');
-        await f('#acct-address', 'شارع تجريبي للاختبار');
-        await f('#acct-building_no', '1');
+        const fillIfEmpty = async (sel, v) => { const f = page.locator(sel).first(); if (await f.count() && !(await f.inputValue())) await f.fill(v); };
+        await fillIfEmpty('#acct-full_name', NAME);   // four words, as «حسابي» asks for
+        await fillIfEmpty('#acct-phone', '01000000001');
+        const gov = page.locator('#acct-governorate'); if (await gov.count() && !(await gov.inputValue())) await gov.selectOption('القاهرة').catch(() => {});
+        await fillIfEmpty('#acct-city', 'مدينة نصر');
+        await fillIfEmpty('#acct-address', 'شارع تجريبي للاختبار');
+        await fillIfEmpty('#acct-building_no', '1');
         await page.locator('#sheet [data-acct-form] button[type="submit"]').click();
         await page.waitForTimeout(7000);   // the save, then the order page reads its draft: nothing on the page says when that is done
         state = await sheetState(page);
-        step('after saving «حسابي»', true, `${state.kind} | ${state.text}`);
-        result.push(`after saving «حسابي»: screen=${state.kind}; text=${state.text.slice(0, 160)}`);
+        step('after saving «حسابي»', true, `${state.kind} | ${state.text} | toast: ${await toastNow(page)}`);
+        result.push(`after saving «حسابي»: screen=${state.kind}; text=${state.text.slice(0, 200)}`);
         await snap(page, '06-after-account-save');
       }
     } else {
-      step('button is locked', true, 'nothing to press');
+      step('every button is locked', true, 'nothing to press');
     }
   } catch (error) {
     step('trial stopped', false, error && error.message);
     await snap(page, '99-stopped');
   } finally {
-    log('RESULT|account: ' + EMAIL + ' (remove it and its cart and «حسابي» rows)');
+    log('RESULT|account: ' + EMAIL + (GIVEN ? ' (the given test account)' : ' (remove it and its cart and «حسابي» rows)'));
     for (const line of result) log('RESULT|' + line);
     log('NET|' + [...new Set(net)].join(' ; '));
     for (const p of [...new Set(problems)].slice(0, 12)) log('PROBLEM|' + p);

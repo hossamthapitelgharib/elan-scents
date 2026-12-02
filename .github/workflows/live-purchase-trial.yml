@@ -4,6 +4,9 @@ name: Live purchase trial
 # (elan-livetest-…@example.com), signs in, comes back, presses «تنفيذ الطلب» and fills «حسابي» with fake data. It never presses «موافق», so no order is created.
 # The test account's e-mail is confirmed from outside while the run waits (the address cannot receive mail), and the account is removed afterwards by whoever
 # started the run. Manual only (Actions tab, Run workflow): it must never run on its own, because it opens an account on the live site.
+# The repository is PUBLIC, so a password must never be a workflow input (inputs show in the run page). To use an existing test account instead of opening
+# one, put its e-mail and password in the repository secrets TRIAL_EMAIL and TRIAL_PASSWORD (Settings > Secrets and variables > Actions); with them empty
+# the run opens a new account as above.
 # scripts/live-purchase-trial.js prints STEP| / RESULT| / NET| / PROBLEM| lines and saves one picture per screen (the artifact «purchase-trial-shots»).
 
 on:
@@ -37,6 +40,8 @@ jobs:
         env:
           SITE_URL: ${{ github.event.inputs.url || 'https://elan-scents.hossamthapitelgharib.workers.dev' }}
           CONFIRM_WAIT_SECONDS: ${{ github.event.inputs.confirm_wait_seconds || '600' }}
+          TRIAL_EMAIL: ${{ secrets.TRIAL_EMAIL }}
+          TRIAL_PASSWORD: ${{ secrets.TRIAL_PASSWORD }}
         run: |
           export CONFIRM_WAIT_MS=$(( CONFIRM_WAIT_SECONDS * 1000 ))
           node scripts/live-purchase-trial.js "$SITE_URL" purchase-trial-shots 2>&1 | tee purchase-trial.log; exit "${PIPESTATUS[0]}"
