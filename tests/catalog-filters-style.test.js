@@ -94,8 +94,8 @@ test('the selected chip and the contact form\'s «إرسال» button are the ve
 // Runs the real list()/ranked() from app-core.js over a small catalog.
 function ranking(filters, items) {
   const chipsList = core.match(/var MASTER_CHIPS=\[[^\]]*\];/)[0];
-  const start = core.indexOf('function ranked(');
-  const end = core.indexOf('\n', start);
+  const start = core.indexOf('function qKey(');
+  const end = core.indexOf('\n', core.indexOf('function ranked('));
   const lstart = core.indexOf('function list()');
   const lend = core.indexOf('\n', lstart);
   const context = vm.createContext({ F: Object.assign({ q: '', cat: '', br: '', st: '', oc: '', nt: '', sort: 0, sec: 'master' }, filters), PERFUMES: items, platformEligibleOffer: (p) => p.platformEligibleOffer });

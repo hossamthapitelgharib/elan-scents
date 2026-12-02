@@ -32,7 +32,8 @@ function coreCatalog(perfumes, filters, announcements) {
     F: { q: '', cat: '', br: '', st: '', oc: '', nt: '', ind: '', sec: '', sort: 0, ...filters },
     platformEligibleOffer: (p) => p.platformEligibleOffer, ranked: (compare) => compare
   });
-  vm.runInContext(offerLine + '\n' + listLine, context);
+  const qLines = storefront.slice(storefront.indexOf('function qKey('), storefront.indexOf('\n', storefront.indexOf('function qHit(')));
+  vm.runInContext(qLines + '\n' + offerLine + '\n' + listLine, context);
   return context;
 }
 

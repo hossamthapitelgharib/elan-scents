@@ -13,10 +13,11 @@ const start = core.indexOf('/* Bundles and offers');
 const end = core.indexOf('\nfunction strip(id)', start);
 const block = core.slice(start, end);
 const escLine = core.split('\n').find((line) => line.startsWith('function esc('));
+const searchLines = core.slice(core.indexOf('function qKey('), core.indexOf('\n', core.indexOf('function qHit(')));
 
 function sandbox({ lang = 'ar', F = { sec: '', q: '', cat: '', br: '', st: '', oc: '', nt: '', sort: 0 }, offerFor = () => null, perfumes = [], ready = true } = {}) {
   const context = vm.createContext({ lang, F, platformEligibleOffer: offerFor, PHB: '<svg class="phb"></svg>', PERFUMES: perfumes, DATA_READY: ready, T: () => ({ view: 'استعرض' }), Math, Number, String, Date, isNaN, Object, Array });
-  vm.runInContext(escLine + '\n' + block, context);
+  vm.runInContext(escLine + '\n' + searchLines + '\n' + block, context);
   return context;
 }
 const run = (context, code) => vm.runInContext(code, context);

@@ -44,8 +44,8 @@ test('gender, occasion, and note filters use stable values with AND across dimen
   assert.match(core, /p\.noteKeys\|\|\[\]/);
   const start = core.indexOf('function list()');
   const end = core.indexOf('\n', start);
-  const rankedStart = core.indexOf('function ranked(');
-  const rankedEnd = core.indexOf('\n', rankedStart);
+  const rankedStart = core.indexOf('function qKey(');
+  const rankedEnd = core.indexOf('\n', core.indexOf('function ranked('));
   const source = core.slice(rankedStart, rankedEnd) + '\n' + core.slice(start, end);
   const context = vm.createContext({
     F: { q: '', cat: 'men', oc: 'work', nt: 'oud', br: '', st: '', size: '', min: '', max: '', ind: '', sec: '', sort: 0 },
@@ -65,8 +65,8 @@ test('every storefront section needs a platform eligible offer, except «قري�
   const end = core.indexOf('\nfunction results()', start);
   const source = core.slice(start, end);
   assert.match(source, /if\(F\.sec==='soon'\)return ANNOUNCEMENTS\.map\(function\(p\)\{return\{p:p,b:null\}\}\)\.sort\(ranked\(/, 'the coming-soon list is the announcements, never sale offers, and returns before any filter');
-  const afterSoon = source.slice(source.indexOf("var q=F.q.toLowerCase()"));
-  assert.match(afterSoon, /return x\.b&&\(!q\|\|/, 'every other list still needs the platform eligible offer');
+  const afterSoon = source.slice(source.indexOf('return PERFUMES.map('));
+  assert.match(afterSoon, /return x\.b&&qHit\(/, 'every other list still needs the platform eligible offer');
   assert.doesNotMatch(afterSoon, /F\.min|F\.max|F\.size/, 'the price and size filters are gone from the list (owner, 2026-11-29)');
   assert.doesNotMatch(source, /\(x\.b\|\|\{price:0\}\)/, 'price filters must never invent a zero price for missing offers');
   // the page has no filter panel (nor the master chips): nothing can hide an announcement
@@ -78,8 +78,8 @@ test('the storefront has no size or price filter: every unified size is listed, 
   assert.doesNotMatch(core, /sel\('size'|CATALOG_SIZE_OPTIONS|Number\(p\.sizeMl\)===Number\(F\.size\)/);
   const start = core.indexOf('function list()');
   const end = core.indexOf('\n', start);
-  const rankedStart = core.indexOf('function ranked(');
-  const rankedEnd = core.indexOf('\n', rankedStart);
+  const rankedStart = core.indexOf('function qKey(');
+  const rankedEnd = core.indexOf('\n', core.indexOf('function ranked('));
   const context = vm.createContext({
     F: { q: '', cat: '', br: '', st: '', oc: '', nt: '', ind: '', sec: '', sort: 0 },
     PERFUMES: [
