@@ -78,7 +78,7 @@ for (const size of H.WIDTHS) {
       const gapsOf = (list) => { const g = {}; list.forEach((r, i) => { if (i && !r.row && /^[a-z]+$/.test(r.id) && !list[i - 1].row && /^[a-z]+$/.test(list[i - 1].id)) g[list[i - 1].id + '>' + r.id] = Math.round(r.seenTop - list[i - 1].seenBottom); }); return g; };
       const was = gapsOf(before.rows), now = gapsOf(m.rows);
       const same = Object.keys(now).filter((k) => k in was);
-      assert.ok(same.length >= 3, 'there are untouched neighbours to compare (three at least: «قريبًا» is not on the page while no store announces a new perfume, so it is no neighbour): ' + JSON.stringify([was, now]));
+      assert.ok(same.length >= 2, 'there are untouched neighbours to compare (two at least: «وصل حديثًا» and «قريبًا» are not on the page while no store has a new perfume or announces one, so they are no neighbours): ' + JSON.stringify([was, now]));
       same.forEach((k) => near(now[k], was[k], 'natural gap ' + k));
       assert.deepEqual(errors, []);
     } finally { await context.close(); }

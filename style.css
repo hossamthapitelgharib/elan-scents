@@ -932,6 +932,9 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
    section to the next is the same (54px) whatever the block is. The Brands section keeps its own top (it begins with the arrow, not a title). */
 #main > section:not(#brands) { padding-top: 28px; }
 #main > section .strip { padding-bottom: 12px; }
+/* A strip with nothing in it (the perfumes under the Masterpieces card while no perfume is flagged for it; it used to hold an «awaiting» sentence 38px tall, the owner's 1 Dec 2026 objection to that
+   wording) keeps only its 12px under the card, so the way to the next section is the same 54px, not 10px more for the padding above cards that are not there. */
+#main > section .strip:empty { padding-top: 0; }
 
 /* ---------- The page of Categories, Occasions or Notes: its cards (owner, 2026-11-26) ----------
    «الفئات» in the trail opens a page of the cards of the section, one per category, occasion or note: copies of the cards of the home page as they are drawn there now (app-core.js, homeCardCopy),
