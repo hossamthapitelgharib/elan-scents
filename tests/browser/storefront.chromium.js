@@ -138,7 +138,8 @@ test('every menu entry that is a section opens that section\'s own page; «عن 
   const { context, page, errors } = await visit(H.WIDTHS[0]);
   try {
     const links = await page.evaluate(() => ({ pages: [...document.querySelectorAll('#menu a[data-go]')].map((a) => a.getAttribute('data-go')), anchors: [...document.querySelectorAll('#menu a[href^="#"]:not(.mlogo)')].map((a) => a.getAttribute('href')) }));
-    assert.deepEqual(links.pages, ['sec|all', 'sec|brands', 'sec|offers', 'sec|new', 'sec|cats', 'sec|master', 'sec|occ', 'sec|notes', 'sec|stores'], 'the menu entries that are sections open pages');
+    /* «وصل حديثًا» has an entry only while a store really has a new perfume (owner, 1 Dec 2026); this page has an empty catalog, so it is not offered (tests/browser/new-arrivals-section.chromium.js covers it with one) */
+    assert.deepEqual(links.pages, ['sec|all', 'sec|brands', 'sec|offers', 'sec|cats', 'sec|master', 'sec|occ', 'sec|notes', 'sec|stores'], 'the menu entries that are sections open pages');
     assert.deepEqual(links.anchors, [], 'no entry of the menu is an anchor: «عن Élan Scents» and «تواصل معنا» were taken out of the menu (they stay at the foot of the home page)');
     assert.equal(await page.evaluate(() => !!(document.getElementById('about') && document.getElementById('contact'))), true, 'the two places themselves are still on the home page');
     for (const go of links.pages) {
