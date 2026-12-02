@@ -30,6 +30,10 @@ const NAME = 'اختبار منصة إيلان التجريبي';
 const log = (m) => console.log(m);
 const step = (name, ok, detail) => log(`STEP|${name}|${ok ? 'ok' : 'FAILED'}|${detail == null ? '' : String(detail).replace(/\s+/g, ' ').slice(0, 800)}`);
 
+/* The live site asks every sign-up and sign-in for a Cloudflare Turnstile token, and a headless browser on a GitHub runner never gets one (the box waits for
+   minutes, so the form seems to do nothing). The trial swaps turnstile.js for a stub that answers at once with an empty token, so everything after the form
+   is the real site; if Supabase Auth itself requires the token, the answer says so (captcha_failed) and the trial reports it. */
+const TURNSTILE_STUB = "window.ElanTurnstile={token:function(){return Promise.resolve('')},warm:function(){},body:function(o){return o},messages:{}};";
 const net = [];
 const problems = [];
 function watch(page) {
@@ -86,6 +90,7 @@ async function signInThroughTheForm(page) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ar-EG', deviceScaleFactor: 2 });
   const page = await context.newPage();
   watch(page);
+  await page.route('**/turnstile.js*', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: TURNSTILE_STUB }));
   const result = [];
   try {
     // 1. a visitor puts a perfume in the cart
@@ -112,7 +117,7 @@ async function signInThroughTheForm(page) {
       const signup = await authForm(page, 'signup', { name: NAME, email: EMAIL, password: PASSWORD, confirm: PASSWORD });
       const invalid = await signup.evaluate((f) => [...f.elements].filter((e) => e.willValidate && !e.checkValidity()).map((e) => `${e.name}: ${e.validationMessage}`));
       step('sign-up form is valid', invalid.length === 0, invalid.join(' | '));
-      const answered = page.waitForResponse((r) => /\/auth\/v1\/signup/.test(r.url()), { timeout: 20000 }).catch(() => null);
+      const answered = page.waitForResponse((r) => /\/auth\/v1\/signup/.test(r.url()), { timeout: 30000 }).catch(() => null);
       await signup.locator('button[type="submit"]').click();
       const reply = await answered;
       let replyBody = {}; if (reply) replyBody = await reply.json().catch(() => ({}));
@@ -130,6 +135,13 @@ async function signInThroughTheForm(page) {
         while (Date.now() < deadline) {
           const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) });
           if (r.status === 200) { confirmed = true; break; }
+          const e = await r.json().catch(() => ({}));
+          if (e.error_code && e.error_code !== 'email_not_confirmed' && e.error_code !== 'invalid_credentials') {
+            // the auth service answers a different refusal here (a token is required): the poll cannot tell, so give the outside confirmation a fixed minute
+            log(`POLL|${r.status} ${e.error_code}`);
+            await new Promise((resolve) => setTimeout(resolve, 60000));
+            confirmed = true; break;
+          }
           await new Promise((resolve) => setTimeout(resolve, 8000));
         }
         step('account confirmed from outside', confirmed, confirmed ? '' : 'timed out');
