@@ -694,6 +694,7 @@ test('20b. signing in takes the carried lists only for an account made in the la
   const young = await context();
   try {
     tokenUser = { ...CUSTOMER_SESSION.user, created_at: new Date(Date.now() - 3600 * 1000).toISOString() };
+    carry.claimAnswer = { ok: true, claimed: true, cart: 1, favs: 1 };
     await signIn(young);
     assert.equal(carry.calls.length, 1);
     assert.equal(carry.calls[0].auth, 'Bearer ' + CUSTOMER_SESSION.access_token);

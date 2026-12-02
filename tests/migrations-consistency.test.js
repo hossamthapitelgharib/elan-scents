@@ -65,6 +65,14 @@ test('the live ledger sources recovered or applied on 2026-11-12 through 2026-11
   }
 });
 
+test('the 2026-12-02 catalog view migration matches its live-ledger statement MD5', () => {
+  const crypto = require('node:crypto');
+  const file = '20261202075441_public_catalog_views_security_invoker.sql';
+  assert.ok(migrations.includes(file), file + ' is missing');
+  const text = fs.readFileSync(path.join(root, 'migrations', file), 'utf8').replace(/\r?\n$/, '');
+  assert.equal(crypto.createHash('md5').update(text).digest('hex'), '3260fd14cc6966223858f738f03227e7', file + ' differs from the live ledger statement');
+});
+
 test('pending migrations are newer than every applied migration', () => {
   if (!pending.length) return;
   const last = migrations[migrations.length - 1].split('_')[0];

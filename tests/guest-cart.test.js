@@ -69,6 +69,33 @@ test('a blocked browser merge stops before resolving either identity and expires
   assert.equal(res.headers['Set-Cookie'], 'elan_gid=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax; Secure');
 });
 
+test('the refusal cookie stops every guest write before Supabase, but does not disable the forget retry', async () => {
+  process.env.SUPABASE_URL = 'https://test.supabase.co'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'unit-test-server-secret';
+  const calls = [];
+  global.fetch = async (...args) => { calls.push(args); return response({ forgotten: true }); };
+  const actions = [
+    { action: 'resolve', visitorKey },
+    { action: 'save', visitorKey, items: [{ sid: productId, q: 1 }] },
+    { action: 'track', visitorKey, eventType: 'view', productId },
+    { action: 'identify', visitorKey, fp: 'a'.repeat(32), parts: { a: '1', b: '2', c: '3', d: '4' } },
+    { action: 'claim', visitorKey }
+  ];
+  for (const body of actions) {
+    const res = cookieRes();
+    await handler({ method: 'POST', headers: { cookie: 'elan_consent_refused=1' }, body }, res);
+    assert.equal(res.out.status, 200, body.action + ' is a quiet no-op after refusal');
+    assert.equal(res.out.body.blocked, true, body.action + ' reports the refusal barrier');
+  }
+  assert.equal(calls.length, 0, 'resolve/save/track/identify/claim never reach Supabase');
+
+  const forgotten = cookieRes();
+  await handler({ method: 'POST', headers: { cookie: 'elan_consent_refused=1' }, body: { action: 'forget', visitorKey } }, forgotten);
+  assert.equal(forgotten.out.status, 200);
+  assert.deepEqual(forgotten.out.body, { ok: true, forgotten: true });
+  assert.equal(calls.length, 1, 'forget remains callable to finish or retry deletion');
+  assert.match(String(calls[0][0]), /rpc\/forget_guest_browser$/);
+});
+
 test('legacy guest activity route accepts cart removal and writes to the unified detailed ledger', async () => {
   process.env.SUPABASE_URL = 'https://test.supabase.co'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'unit-test-server-secret';
   const calls = [];
@@ -114,7 +141,11 @@ test('the vendor folder for the ThumbmarkJS build exists and CLAUDE.md tells Man
 
 function cookieRes() {
   const headers = {};
-  return { headers, out: {}, status(n) { this.out.status = n; return this; }, setHeader(k, v) { headers[k] = v; }, json(body) { this.out.body = body; return this; } };
+  return { headers, out: {}, status(n) { this.out.status = n; return this; }, getHeader(k) { return headers[k]; }, setHeader(k, v) { headers[k] = v; }, json(body) { this.out.body = body; return this; } };
+}
+function cookieLines(res) {
+  const value = res.headers['Set-Cookie'];
+  return value === undefined ? [] : Array.isArray(value) ? value : [value];
 }
 const otherKey = '1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d';
 function useDatabase(handlerFn) {
@@ -137,7 +168,8 @@ test('forget (the visitor refused tracking) erases the browser through forget_gu
   assert.match(calls[0].url, /rpc\/forget_guest_browser$/);
   assert.equal(calls[0].body.p_fingerprint_hash, resolved.p_fingerprint_hash, 'the same fingerprint hash the visitor row was stored under');
   assert.equal(calls[0].body.p_analytics_hash, resolved.p_analytics_hash, 'the same analytics hash the counters were stored under');
-  assert.equal(res.headers['Set-Cookie'], 'elan_gid=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax; Secure');
+  assert.ok(res.headers['Set-Cookie'].includes('elan_gid=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax; Secure'));
+  assert.ok(res.headers['Set-Cookie'].includes('elan_consent_refused=1; Max-Age=34560000; Path=/; SameSite=Lax; Secure'));
   assert.ok(!JSON.stringify(calls[0].body).includes(visitorKey), 'the raw browser key is never stored or sent on');
 });
 
@@ -162,7 +194,8 @@ test('forget with no key at all has nothing to erase: no database call, the cook
   assert.equal(res.out.status, 200);
   assert.deepEqual(res.out.body, { ok: true, forgotten: false });
   assert.equal(calls.length, 0);
-  assert.match(res.headers['Set-Cookie'], /^elan_gid=; Max-Age=0;/);
+  assert.ok(res.headers['Set-Cookie'].some((line) => /^elan_gid=; Max-Age=0;/.test(line)));
+  assert.ok(res.headers['Set-Cookie'].some((line) => /^elan_consent_refused=1; Max-Age=34560000;/.test(line)));
   // a value that is not a browser key is ignored like no key
   const junk = cookieRes();
   await handler({ method: 'POST', headers: { cookie: 'elan_gid=not-a-key' }, body: { action: 'forget', visitorKey: 'screen-1440x900' } }, junk);
@@ -174,12 +207,14 @@ test('a failed erase answers 502 and leaves the cookie alone, so the browser can
   const failed = cookieRes();
   await handler({ method: 'POST', headers: {}, body: { action: 'forget', visitorKey } }, failed);
   assert.equal(failed.out.status, 502);
-  assert.equal(failed.headers['Set-Cookie'], undefined);
+  assert.ok(cookieLines(failed).some((line) => /^elan_consent_refused=1;/.test(line)), 'refusal persists while erasure can be retried');
+  assert.equal(cookieLines(failed).some((line) => /^elan_gid=; Max-Age=0;/.test(line)), false, 'the identity cookie remains until erasure succeeds');
   global.fetch = async () => { throw new Error('network'); };
   const thrown = cookieRes();
   await handler({ method: 'POST', headers: {}, body: { action: 'forget', visitorKey } }, thrown);
   assert.equal(thrown.out.status, 502);
-  assert.equal(thrown.headers['Set-Cookie'], undefined);
+  assert.ok(cookieLines(thrown).some((line) => /^elan_consent_refused=1;/.test(line)));
+  assert.equal(cookieLines(thrown).some((line) => /^elan_gid=; Max-Age=0;/.test(line)), false);
   const saved = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
   delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   const unavailable = cookieRes();

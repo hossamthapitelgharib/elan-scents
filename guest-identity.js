@@ -31,7 +31,7 @@
   //     2026-10-29, no consent notice). After a refusal every call here is a harmless no-op, nothing is stored in the browser
   //     and nothing is sent; consent.js erases what was recorded before. A missing consent script counts as "refused".
   //  2. A signed-in customer's own activity (visits, products viewed, searches, basket changes) belongs to the account:
-  //     opening the account is the agreement to it (the sign-up form says so), so it is recorded with the account token
+  //     the project records it with the account token
   //     whatever the visitor's refusal is. It never uses a browser key, a cookie or the fingerprint.
   var STORAGE_KEY = 'elan_guest_browser_key_v2';
   var VISIT_KEY = 'elan_visit_v1';

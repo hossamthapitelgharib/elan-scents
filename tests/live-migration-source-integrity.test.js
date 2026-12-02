@@ -17,6 +17,13 @@ const recovered = new Map([
   ['20261114154459_guest_identity_revocation_barrier.sql', '7a0ae316aff4e8ddb284440a52663e345ad02725b7602ca85de02b01fffda83d']
 ]);
 
+test('the 2026-12-02 catalog view migration retains the SHA-256 of its live-ledger SQL text', () => {
+  const filename = '20261202075441_public_catalog_views_security_invoker.sql';
+  const source = fs.readFileSync(path.join(migrationDir, filename), 'utf8').replace(/\r?\n$/, '');
+  const actual = crypto.createHash('sha256').update(source).digest('hex');
+  assert.equal(actual, '584e4e120c95c633b1057864225a04ebe1d393617134473dec00f7ad21f45dd1', filename + ' differs from the SQL text applied to the live ledger');
+});
+
 test('recovered applied migration sources retain their exact live-ledger SHA-256 digests', () => {
   for (const [filename, expected] of recovered) {
     const source = fs.readFileSync(path.join(migrationDir, filename));

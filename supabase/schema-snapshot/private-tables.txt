@@ -38,6 +38,16 @@ TABLE private.product_activity_archive  rls=on  grants: anon=- authenticated=- s
   CONSTRAINT product_activity_archive_event_count_check CHECK ((event_count >= 0))
   CONSTRAINT product_activity_archive_event_type_check CHECK ((event_type = ANY (ARRAY['view'::text, 'search'::text])))
 
+TABLE private.product_store_offered  rls=on  grants: anon=- authenticated=- service_role=-
+  product_id uuid NOT NULL
+  store_id uuid NOT NULL
+  first_offered_at timestamp with time zone NOT NULL DEFAULT now()
+  source text NOT NULL
+  CONSTRAINT product_store_offered_pkey PRIMARY KEY (product_id, store_id)
+  CONSTRAINT product_store_offered_product_id_fkey FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+  CONSTRAINT product_store_offered_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+  CONSTRAINT product_store_offered_source_check CHECK ((source = ANY (ARRAY['backfill'::text, 'order'::text, 'store_row'::text])))
+
 TABLE private.store_order_idempotency  rls=on  grants: anon=- authenticated=- service_role=-
   user_id uuid NOT NULL
   idem_key text NOT NULL

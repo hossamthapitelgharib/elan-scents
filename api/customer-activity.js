@@ -21,10 +21,18 @@ function client(url, key) {
 const limiter = createDistributedLimiter({ name: 'customer-activity', max: 600, windowMs: 60 * 1000 });
 
 const BOT_AGENT = /bot\b|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|monitor|uptime|curl\/|wget|python-requests|node-fetch|axios/i;
+const REFUSAL_COOKIE = 'elan_consent_refused';
+
+function refusedCookie(req) {
+  return String((req.headers && req.headers.cookie) || '').split(';').some((part) => part.trim() === `${REFUSAL_COOKIE}=1`);
+}
 
 module.exports = async function customerActivity(req, res) {
   if (req.method !== 'POST') return reply(res, 405, { ok: false, error: 'method_not_allowed' });
   if (String((req.headers && req.headers['sec-fetch-site']) || '') === 'cross-site') return reply(res, 403, { ok: false, error: 'cross_site_not_allowed' });
+  const auth = String((req.headers && req.headers.authorization) || '');
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  if (!token && refusedCookie(req)) return reply(res, 200, { ok: true, tracked: false, refused: true });
   const limit = await limiter(clientIp(req));
   if (!limit.allowed) {
     setRateLimitHeaders(res, limit, 600);
@@ -46,8 +54,6 @@ module.exports = async function customerActivity(req, res) {
   if (!UUID.test(sessionId)) return reply(res, 400, { ok: false, error: 'invalid_session_id' });
 
   try {
-    const auth = req.headers.authorization || '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     let userId = null;
     if (token) {
       const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {

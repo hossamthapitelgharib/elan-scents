@@ -96,7 +96,7 @@ test('menu follows the sign-in state after login, expiry and sign-in from anothe
   assert.match(core, /AUTH=d;try\{localStorage\.setItem\('elan_auth_session',JSON\.stringify\(d\)\)\}catch\(e\)\{\}adoptAccountLists\(d\.user&&d\.user\.id\);buildMenu\(\);/);
   assert.match(core, /AUTH=null;buildMenu\(\);try\{toast\('انتهت جلسة الدخول/);
   assert.match(core, /window\.addEventListener\('storage',crossTabAuth\);/);
-  assert.match(core, /function crossTabAuth\(e\)\{[^]*?catch\(_\)\{next=null\}AUTH=next;[^]*?buildMenu\(\)\}\n/, 'a session written by another tab reaches the menu (tests/cross-tab-auth.test.js runs it)');
+  assert.match(core, /function crossTabAuth\(e\)\{[^]*?catch\(_\)\{next=null\}AUTH=next;[^]*?adoptAccountLists\(after\);buildMenu\(\);[^]*?carryClaim\(next&&next\.access_token,next&&next\.user\)/, 'a session written by another tab updates the menu, then claims before the account lists sync (tests/cross-tab-auth.test.js runs it)');
   assert.match(core, /var m=document\.getElementById\('menu'\);buildMenu\(\);/);
 });
 

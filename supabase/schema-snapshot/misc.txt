@@ -42,22 +42,25 @@ DEFAULT PRIVILEGES
   supabase_auth_admin in auth on S: postgres=rwU/supabase_auth_admin dashboard_user=rwU/supabase_auth_admin
 
 VIEWS
-VIEW catalog_coming_soon_announcements | owner-privileges | grants: anon=r authenticated=r service_role=rawd
+VIEW catalog_coming_soon_announcements | security_invoker | grants: anon=r authenticated=r service_role=rawd
   cols: product_size_id uuid, product_id uuid, store_id uuid, store_name text, stock_unknown boolean
   def_md5=5001737fe64a015e241290e79835a94e
-VIEW catalog_eligible_bundle_offers | owner-privileges | grants: anon=r authenticated=r service_role=rawd
-  cols: store_bundle_id uuid, bundle_id uuid, store_id uuid, store_name text, price numeric, currency text, stock_quantity integer, price_includes_tax boolean, price_includes_shipping boolean, last_synced_at timestamp with time zone
-  def_md5=20e6ef8ec5f98ffe69dc5a8e8bbb2263
-VIEW catalog_eligible_offers | owner-privileges | grants: anon=r authenticated=r service_role=rawd
+VIEW catalog_eligible_bundle_offers | security_invoker | grants: anon=r authenticated=r service_role=rawd
+  cols: store_bundle_id uuid, bundle_id uuid, store_id uuid, store_name text, title text, description text, price numeric, currency text, stock_quantity integer, price_includes_tax boolean, price_includes_shipping boolean, last_synced_at timestamp with time zone
+  def_md5=1575ec1a3139145802068135e7ae2ff0
+VIEW catalog_eligible_offers | security_invoker | grants: anon=r authenticated=r service_role=rawd
   cols: store_product_id uuid, product_size_id uuid, product_id uuid, brand_id uuid, store_id uuid, store_name text, price numeric, currency text, stock_quantity integer, price_includes_tax boolean, price_includes_shipping boolean, last_synced_at timestamp with time zone, is_available boolean, sync_status text, store_status text, is_new_arrival boolean, is_coming_soon boolean, is_catalog_bestseller boolean
   def_md5=52a0ae03b96692043a0b8051d21f2b45
-VIEW catalog_global_offers | owner-privileges | grants: anon=r authenticated=r service_role=rawd
+VIEW catalog_global_offers | security_invoker | grants: anon=r authenticated=r service_role=rawd
   cols: store_product_id uuid, product_size_id uuid, product_id uuid, brand_id uuid, store_id uuid, store_name text, price numeric, currency text, stock_quantity integer, price_includes_tax boolean, price_includes_shipping boolean, last_synced_at timestamp with time zone, is_available boolean, sync_status text, store_status text, is_new_arrival boolean, is_coming_soon boolean, is_catalog_bestseller boolean
   def_md5=6911e38e5d6e1c1a79fe024837ccaa81
-VIEW catalog_platform_bundle_offers | owner-privileges | grants: anon=r authenticated=r service_role=rawd
-  cols: store_bundle_id uuid, bundle_id uuid, store_id uuid, store_name text, price numeric, currency text, stock_quantity integer, price_includes_tax boolean, price_includes_shipping boolean, last_synced_at timestamp with time zone
-  def_md5=c3a9783bfb04eb882d6f7ea4cc2c47b0
-VIEW catalog_platform_offers | owner-privileges | grants: anon=r authenticated=r service_role=rawd
+VIEW catalog_offer_messages | security_invoker | grants: anon=r authenticated=r service_role=rawd
+  cols: offer_id uuid, store_id uuid, store_name text, product_size_id uuid, kind text, title text, description text, ends_at timestamp with time zone
+  def_md5=87f37ed42f89a196e96d082ee72d30fb
+VIEW catalog_platform_bundle_offers | security_invoker | grants: anon=r authenticated=r service_role=rawd
+  cols: store_bundle_id uuid, bundle_id uuid, store_id uuid, store_name text, title text, description text, price numeric, currency text, stock_quantity integer, price_includes_tax boolean, price_includes_shipping boolean, last_synced_at timestamp with time zone, image_url text
+  def_md5=3630d1bf931b843cbeac7ccc877ce66d
+VIEW catalog_platform_offers | security_invoker | grants: anon=r authenticated=r service_role=rawd
   cols: store_product_id uuid, product_size_id uuid, product_id uuid, brand_id uuid, store_id uuid, store_name text, price numeric, currency text, stock_quantity integer, price_includes_tax boolean, price_includes_shipping boolean, last_synced_at timestamp with time zone, is_available boolean, sync_status text, store_status text, is_new_arrival boolean, is_coming_soon boolean, is_catalog_bestseller boolean
   def_md5=4eae369040b8d056237e5cbce5b1c210
 VIEW cheapest_offers | security_invoker | grants: anon=r authenticated=r service_role=rawd
@@ -84,12 +87,12 @@ VIEW platform_commission_watch | security_invoker | grants: anon=- authenticated
 VIEW public_brands | security_invoker | grants: anon=r authenticated=r service_role=rawd
   cols: id uuid, name text, slug text, official_logo_url text, description text
   def_md5=8f549fb40f164c3dc59ab08b32a64639
-VIEW public_bundle_items | owner-privileges | grants: anon=r authenticated=r service_role=rawd
-  cols: bundle_id uuid, product_size_id uuid, quantity integer
-  def_md5=54beda4aabe0a9402cd6efd1c0b78588
-VIEW public_bundles | owner-privileges | grants: anon=r authenticated=r service_role=rawd
-  cols: id uuid, brand_id uuid, brand_name text, name text, slug text, description text, has_extra_items boolean
-  def_md5=9114e7a580519edda237901f348a1923
+VIEW public_bundle_items | security_invoker | grants: anon=r authenticated=r service_role=rawd
+  cols: bundle_id uuid, quantity integer, brand_name text, product_name text, size_ml integer
+  def_md5=960ef2d1097b783668deb5fc7816a79e
+VIEW public_bundles | security_invoker | grants: anon=r authenticated=r service_role=rawd
+  cols: id uuid, brand_id uuid, brand_name text, name text, slug text, has_extra_items boolean
+  def_md5=370d7d02428de1b37c92a3da59035b30
 VIEW public_products | security_invoker | grants: anon=r authenticated=r service_role=rawd
   cols: id uuid, brand_id uuid, brand_name text, brand_slug text, name text, slug text, short_description text, official_description text, composition text, gender text, notes_source text, meta_title text, meta_description text, min_price numeric, available_sizes bigint, views_count integer, sales_count integer, search_count integer, average_rating numeric(3,2), reviews_count integer
   def_md5=1c2222c945d3ea716d673d8d6f5964ab

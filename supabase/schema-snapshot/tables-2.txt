@@ -171,6 +171,50 @@ TABLE media_library  rls=on  grants: anon=r authenticated=ra service_role=rawdDx
   POLICY public_read PERMISSIVE FOR SELECT TO anon,authenticated USING (is_approved)
   CREATE TRIGGER set_updated_at BEFORE UPDATE ON media_library FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
 
+TABLE merchant_deliveries  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  request_id uuid NOT NULL
+  store_id uuid NOT NULL
+  kind text NOT NULL
+  status text NOT NULL DEFAULT 'pending'::text
+  attempts integer NOT NULL DEFAULT 0
+  max_attempts integer NOT NULL DEFAULT 6
+  next_attempt_at timestamp with time zone NOT NULL DEFAULT now()
+  locked_until timestamp with time zone
+  last_failure_kind text
+  created_at timestamp with time zone NOT NULL DEFAULT now()
+  finished_at timestamp with time zone
+  CONSTRAINT merchant_deliveries_pkey PRIMARY KEY (id)
+  CONSTRAINT merchant_deliveries_request_id_kind_key UNIQUE (request_id, kind)
+  CONSTRAINT merchant_deliveries_request_id_fkey FOREIGN KEY (request_id) REFERENCES store_order_requests(id)
+  CONSTRAINT merchant_deliveries_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id)
+  CONSTRAINT merchant_deliveries_attempts_check CHECK ((attempts >= 0))
+  CONSTRAINT merchant_deliveries_kind_check CHECK ((kind = ANY (ARRAY['order'::text, 'cancel'::text])))
+  CONSTRAINT merchant_deliveries_max_attempts_check CHECK (((max_attempts >= 1) AND (max_attempts <= 20)))
+  CONSTRAINT merchant_deliveries_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'sending'::text, 'delivered'::text, 'failed'::text])))
+  CREATE INDEX merchant_deliveries_due_idx ON merchant_deliveries USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['pending'::text, 'sending'::text]))
+  CREATE INDEX merchant_deliveries_store_idx ON merchant_deliveries USING btree (store_id)
+  POLICY merchant_deliveries_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
+
+TABLE merchant_delivery_attempts  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  delivery_id uuid NOT NULL
+  attempt_no integer NOT NULL
+  started_at timestamp with time zone NOT NULL DEFAULT now()
+  finished_at timestamp with time zone
+  outcome text
+  failure_kind text
+  http_status integer
+  detail text
+  CONSTRAINT merchant_delivery_attempts_pkey PRIMARY KEY (id)
+  CONSTRAINT merchant_delivery_attempts_delivery_id_attempt_no_key UNIQUE (delivery_id, attempt_no)
+  CONSTRAINT merchant_delivery_attempts_delivery_id_fkey FOREIGN KEY (delivery_id) REFERENCES merchant_deliveries(id)
+  CONSTRAINT merchant_delivery_attempts_attempt_no_check CHECK ((attempt_no >= 1))
+  CONSTRAINT merchant_delivery_attempts_detail_check CHECK (((detail IS NULL) OR (char_length(detail) <= 300)))
+  CONSTRAINT merchant_delivery_attempts_failure_kind_check CHECK ((failure_kind = ANY (ARRAY['timeout'::text, 'network'::text, 'merchant_error'::text, 'signature_rejected'::text, 'no_decision'::text, 'invalid_response'::text, 'not_connected'::text, 'integration_disabled'::text, 'worker_lost'::text])))
+  CONSTRAINT merchant_delivery_attempts_outcome_check CHECK ((outcome = ANY (ARRAY['decision_approved'::text, 'decision_rejected'::text, 'delivered'::text, 'failed'::text])))
+  POLICY merchant_delivery_attempts_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
+
 TABLE notifications  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
   user_id uuid
@@ -217,7 +261,7 @@ TABLE occasions  rls=on  grants: anon=r authenticated=r service_role=rawdDxt
   POLICY public_read PERMISSIVE FOR SELECT TO anon,authenticated USING (true)
   CREATE TRIGGER set_updated_at BEFORE UPDATE ON occasions FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
 
-TABLE offers  rls=on  grants: anon=- authenticated=awd service_role=rawdDxt
+TABLE offers  rls=on  grants: anon=- authenticated=d service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
   store_id uuid NOT NULL
   product_size_id uuid
@@ -230,22 +274,68 @@ TABLE offers  rls=on  grants: anon=- authenticated=awd service_role=rawdDxt
   is_active boolean NOT NULL DEFAULT true
   created_at timestamp with time zone NOT NULL DEFAULT now()
   updated_at timestamp with time zone NOT NULL DEFAULT now()
+  kind text NOT NULL DEFAULT 'offer'::text
+  catalog_source text
   CONSTRAINT offers_pkey PRIMARY KEY (id)
   CONSTRAINT offers_product_size_id_fkey FOREIGN KEY (product_size_id) REFERENCES product_sizes(id) ON DELETE CASCADE
   CONSTRAINT offers_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+  CONSTRAINT offers_catalog_source_check CHECK (((catalog_source IS NULL) OR (catalog_source = ANY (ARRAY['store_catalog'::text, 'trial_catalog'::text]))))
   CONSTRAINT offers_dates_in_order CHECK (((start_date IS NULL) OR (end_date IS NULL) OR (end_date >= start_date)))
   CONSTRAINT offers_description_length CHECK (((description IS NULL) OR (char_length(description) <= 2000)))
   CONSTRAINT offers_discount_type_check CHECK ((discount_type = ANY (ARRAY['percentage'::text, 'fixed'::text, 'package'::text])))
   CONSTRAINT offers_discount_value_range CHECK (((discount_value IS NULL) OR ((discount_value > (0)::numeric) AND ((discount_type IS DISTINCT FROM 'percentage'::text) OR (discount_value <= (100)::numeric)))))
+  CONSTRAINT offers_kind_check CHECK ((kind = ANY (ARRAY['offer'::text, 'discount'::text])))
   CONSTRAINT offers_title_length CHECK (((char_length(btrim(title)) >= 1) AND (char_length(btrim(title)) <= 200)))
   CREATE INDEX idx_offers_is_active ON offers USING btree (is_active) WHERE is_active
   CREATE INDEX idx_offers_product_size_id ON offers USING btree (product_size_id)
   CREATE INDEX idx_offers_store_id ON offers USING btree (store_id)
-  COLUMN GRANTS anon=select,authenticated=select: store_id,product_size_id
+  CREATE UNIQUE INDEX offers_catalog_title_uq ON offers USING btree (store_id, product_size_id, lower(btrim(title))) WHERE ((catalog_source IS NOT NULL) AND (product_size_id IS NOT NULL))
+  COLUMN GRANTS anon=select,authenticated=insert,authenticated=select,authenticated=update: store_id,product_size_id
+  COLUMN GRANTS authenticated=insert,authenticated=update: id,title,description,discount_type,discount_value,start_date,end_date,is_active,created_at,updated_at
   POLICY admin_all PERMISSIVE FOR ALL TO authenticated USING (( SELECT private.is_platform_admin() AS is_platform_admin)) WITH CHECK (( SELECT private.is_platform_admin() AS is_platform_admin))
   POLICY member_all PERMISSIVE FOR ALL TO authenticated USING (private.is_store_member(store_id)) WITH CHECK (private.is_store_member(store_id))
   POLICY public_read PERMISSIVE FOR SELECT TO anon,authenticated USING ((is_active AND ((start_date IS NULL) OR (start_date <= now())) AND ((end_date IS NULL) OR (end_date >= now())) AND private.store_is_active(store_id)))
   CREATE TRIGGER set_updated_at BEFORE UPDATE ON offers FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+
+TABLE order_discrepancies  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  request_id uuid NOT NULL
+  store_id uuid NOT NULL
+  kind text NOT NULL
+  status text NOT NULL DEFAULT 'open'::text
+  source_ref text NOT NULL
+  detail jsonb NOT NULL DEFAULT '{}'::jsonb
+  opened_at timestamp with time zone NOT NULL DEFAULT now()
+  closed_at timestamp with time zone
+  closure jsonb
+  CONSTRAINT order_discrepancies_pkey PRIMARY KEY (id)
+  CONSTRAINT order_discrepancies_source_ref_key UNIQUE (source_ref)
+  CONSTRAINT order_discrepancies_request_id_fkey FOREIGN KEY (request_id) REFERENCES store_order_requests(id)
+  CONSTRAINT order_discrepancies_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id)
+  CONSTRAINT order_discrepancies_kind_check CHECK ((kind = ANY (ARRAY['payment_after_cancel'::text, 'payment_without_approval'::text, 'payment_after_cod'::text, 'cod_after_payment'::text, 'cod_after_cancel'::text, 'double_payment'::text, 'payment_currency'::text, 'carrier_after_cancel'::text, 'carrier_unpaid'::text, 'carrier_waybill_conflict'::text, 'cod_amount_missing'::text, 'cod_amount_mismatch'::text, 'delivery_unconfirmed'::text])))
+  CONSTRAINT order_discrepancies_source_ref_check CHECK (((char_length(source_ref) >= 1) AND (char_length(source_ref) <= 300)))
+  CONSTRAINT order_discrepancies_status_check CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text])))
+  CREATE INDEX order_discrepancies_open_idx ON order_discrepancies USING btree (opened_at DESC) WHERE (status = 'open'::text)
+  CREATE INDEX order_discrepancies_request_idx ON order_discrepancies USING btree (request_id)
+  CREATE TRIGGER order_discrepancies_no_delete BEFORE DELETE ON order_discrepancies FOR EACH ROW EXECUTE FUNCTION private.forbid_change()
+
+TABLE order_drafts  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  user_id uuid NOT NULL
+  store_id uuid NOT NULL
+  tracking_number text NOT NULL
+  created_at timestamp with time zone NOT NULL DEFAULT now()
+  expires_at timestamp with time zone NOT NULL DEFAULT (now() + '02:00:00'::interval)
+  used_at timestamp with time zone
+  request_id uuid
+  CONSTRAINT order_drafts_pkey PRIMARY KEY (id)
+  CONSTRAINT order_drafts_tracking_number_key UNIQUE (tracking_number)
+  CONSTRAINT order_drafts_request_id_fkey FOREIGN KEY (request_id) REFERENCES store_order_requests(id)
+  CONSTRAINT order_drafts_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id)
+  CONSTRAINT order_drafts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
+  CONSTRAINT order_drafts_tracking_number_check CHECK (((char_length(tracking_number) >= 1) AND (char_length(tracking_number) <= 64)))
+  CREATE UNIQUE INDEX order_drafts_open_idx ON order_drafts USING btree (user_id, store_id) WHERE (used_at IS NULL)
+  POLICY order_drafts_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
 
 TABLE order_items  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
@@ -263,7 +353,9 @@ TABLE order_items  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   CREATE INDEX idx_order_items_store_product_id ON order_items USING btree (store_product_id)
   POLICY admin_all PERMISSIVE FOR ALL TO authenticated USING (( SELECT private.is_platform_admin() AS is_platform_admin)) WITH CHECK (( SELECT private.is_platform_admin() AS is_platform_admin))
   POLICY member_read PERMISSIVE FOR SELECT TO authenticated USING (private.is_store_member(private.sp_store(store_product_id)))
-  POLICY own_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1 FROM orders o WHERE ((o.id = order_items.order_id) AND (o.user_id = ( SELECT auth.uid() AS uid))))))
+  POLICY own_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+   FROM orders o
+  WHERE ((o.id = order_items.order_id) AND (o.user_id = ( SELECT auth.uid() AS uid))))))
   CREATE TRIGGER order_item_price BEFORE INSERT ON order_items FOR EACH ROW EXECUTE FUNCTION private.order_item_price()
   CREATE TRIGGER set_updated_at BEFORE UPDATE ON order_items FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
 
@@ -287,7 +379,9 @@ TABLE order_operation_events  rls=on  grants: anon=- authenticated=- service_rol
   CREATE INDEX order_operation_events_request_idx ON order_operation_events USING btree (request_id, created_at DESC)
   CREATE INDEX order_operation_events_session_idx ON order_operation_events USING btree (checkout_session_id, created_at DESC)
   CREATE INDEX order_operation_events_type_idx ON order_operation_events USING btree (event_type, created_at DESC)
-  POLICY order_operation_events_internal_read PERMISSIVE FOR SELECT TO authenticated USING ((private.is_platform_admin() OR (EXISTS ( SELECT 1 FROM store_order_requests r WHERE ((r.id = order_operation_events.request_id) AND private.is_store_member(r.store_id))))))
+  POLICY order_operation_events_internal_read PERMISSIVE FOR SELECT TO authenticated USING ((private.is_platform_admin() OR (EXISTS ( SELECT 1
+   FROM store_order_requests r
+  WHERE ((r.id = order_operation_events.request_id) AND private.is_store_member(r.store_id))))))
 
 TABLE order_payment_events  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
@@ -306,14 +400,16 @@ TABLE order_payment_events  rls=on  grants: anon=- authenticated=- service_role=
   payload_hash text NOT NULL
   outcome text NOT NULL
   received_at timestamp with time zone NOT NULL DEFAULT now()
+  reason text
   CONSTRAINT order_payment_events_pkey PRIMARY KEY (id)
   CONSTRAINT order_payment_events_idempotency_key_key UNIQUE (idempotency_key)
   CONSTRAINT order_payment_events_payment_id_fkey FOREIGN KEY (payment_id) REFERENCES order_payments(id)
   CONSTRAINT order_payment_events_request_id_fkey FOREIGN KEY (request_id) REFERENCES store_order_requests(id)
   CONSTRAINT order_payment_events_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id)
   CONSTRAINT order_payment_events_event_id_check CHECK (((char_length(event_id) >= 1) AND (char_length(event_id) <= 200)))
-  CONSTRAINT order_payment_events_event_type_check CHECK ((event_type = ANY (ARRAY['payment.succeeded'::text, 'payment.failed'::text])))
-  CONSTRAINT order_payment_events_outcome_check CHECK ((outcome = ANY (ARRAY['applied'::text, 'failed_recorded'::text, 'duplicate_payment'::text, 'amount_mismatch'::text, 'currency_mismatch'::text, 'state_rejected'::text])))
+  CONSTRAINT order_payment_events_event_type_check CHECK ((event_type = ANY (ARRAY['payment.succeeded'::text, 'payment.failed'::text, 'cod.selected'::text])))
+  CONSTRAINT order_payment_events_outcome_check CHECK ((outcome = ANY (ARRAY['applied'::text, 'failed_recorded'::text, 'duplicate_payment'::text, 'amount_mismatch'::text, 'currency_mismatch'::text, 'state_rejected'::text, 'late_after_cancel'::text, 'cod_recorded'::text])))
+  CONSTRAINT order_payment_events_reason_check CHECK (((reason IS NULL) OR (char_length(reason) <= 500)))
   CREATE INDEX order_payment_events_request_idx ON order_payment_events USING btree (request_id, received_at DESC)
   POLICY order_payment_events_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
   CREATE TRIGGER order_payment_events_append_only BEFORE DELETE OR UPDATE ON order_payment_events FOR EACH ROW EXECUTE FUNCTION private.forbid_change()

@@ -49,17 +49,23 @@ TABLE brands  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   COLUMN GRANTS anon=select,authenticated=select: id,name,slug,official_logo_url,description,is_active,created_at,updated_at
   POLICY admin_all PERMISSIVE FOR ALL TO authenticated USING (( SELECT private.is_platform_admin() AS is_platform_admin)) WITH CHECK (( SELECT private.is_platform_admin() AS is_platform_admin))
   POLICY public_read PERMISSIVE FOR SELECT TO anon,authenticated USING (is_active)
+  CREATE TRIGGER brands_release_waiting AFTER INSERT OR UPDATE OF name, is_active ON brands FOR EACH ROW EXECUTE FUNCTION private.brands_release_waiting()
   CREATE TRIGGER set_updated_at BEFORE UPDATE ON brands FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
 
 TABLE bundle_items  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   bundle_id uuid NOT NULL
-  product_size_id uuid NOT NULL
   quantity integer NOT NULL DEFAULT 1
-  CONSTRAINT bundle_items_pkey PRIMARY KEY (bundle_id, product_size_id)
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  item_brand text
+  item_name text NOT NULL
+  size_ml integer
+  CONSTRAINT bundle_items_pkey PRIMARY KEY (id)
   CONSTRAINT bundle_items_bundle_id_fkey FOREIGN KEY (bundle_id) REFERENCES bundles(id) ON DELETE CASCADE
-  CONSTRAINT bundle_items_product_size_id_fkey FOREIGN KEY (product_size_id) REFERENCES product_sizes(id) ON DELETE RESTRICT
+  CONSTRAINT bundle_items_brand_check CHECK (((item_brand IS NULL) OR ((length(btrim(item_brand)) >= 1) AND (length(btrim(item_brand)) <= 120))))
+  CONSTRAINT bundle_items_name_check CHECK (((length(btrim(item_name)) >= 1) AND (length(btrim(item_name)) <= 200)))
   CONSTRAINT bundle_items_quantity_check CHECK (((quantity >= 1) AND (quantity <= 20)))
-  CREATE INDEX bundle_items_size_idx ON bundle_items USING btree (product_size_id)
+  CONSTRAINT bundle_items_size_check CHECK (((size_ml IS NULL) OR ((size_ml >= 1) AND (size_ml <= 5000))))
+  CREATE UNIQUE INDEX bundle_items_piece_uq ON bundle_items USING btree (bundle_id, private.bundle_norm(item_brand), private.bundle_norm(item_name), COALESCE(size_ml, 0))
   CREATE TRIGGER bundle_items_touch_bundle AFTER INSERT OR DELETE OR UPDATE ON bundle_items FOR EACH ROW EXECUTE FUNCTION private.bundle_items_after_write_touch_bundle()
 
 TABLE bundles  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
@@ -67,7 +73,6 @@ TABLE bundles  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   brand_id uuid
   name text NOT NULL
   slug text NOT NULL
-  description text
   has_extra_items boolean NOT NULL DEFAULT false
   composition_key text
   status text NOT NULL DEFAULT 'draft'::text
@@ -84,6 +89,33 @@ TABLE bundles  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   CREATE UNIQUE INDEX bundles_composition_key_uq ON bundles USING btree (composition_key) WHERE (composition_key IS NOT NULL)
   CREATE TRIGGER bundles_compute_key BEFORE INSERT OR UPDATE ON bundles FOR EACH ROW EXECUTE FUNCTION private.bundles_before_write_compute_key()
   CREATE TRIGGER set_updated_at BEFORE UPDATE ON bundles FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+
+TABLE carrier_notice_log  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  channel_id uuid NOT NULL
+  store_id uuid NOT NULL
+  carrier text NOT NULL
+  event_key text NOT NULL
+  waybill text
+  reference text
+  state_code integer
+  status text
+  request_id uuid
+  cod_amount numeric
+  delivery_proven boolean NOT NULL DEFAULT false
+  outcome text NOT NULL
+  occurred_at timestamp with time zone
+  received_at timestamp with time zone NOT NULL DEFAULT now()
+  payload_hash text
+  CONSTRAINT carrier_notice_log_pkey PRIMARY KEY (id)
+  CONSTRAINT carrier_notice_log_channel_id_event_key_key UNIQUE (channel_id, event_key)
+  CONSTRAINT carrier_notice_log_channel_id_fkey FOREIGN KEY (channel_id) REFERENCES store_carrier_channels(id) ON DELETE CASCADE
+  CONSTRAINT carrier_notice_log_request_id_fkey FOREIGN KEY (request_id) REFERENCES store_order_requests(id)
+  CONSTRAINT carrier_notice_log_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+  CONSTRAINT carrier_notice_log_event_key_check CHECK (((char_length(event_key) >= 1) AND (char_length(event_key) <= 300)))
+  CONSTRAINT carrier_notice_log_outcome_check CHECK ((outcome = ANY (ARRAY['test_received'::text, 'unmatched_reference'::text, 'waybill_conflict'::text, 'applied'::text, 'ignored_out_of_order'::text, 'state_rejected'::text, 'logged_only'::text])))
+  CREATE INDEX carrier_notice_log_channel_idx ON carrier_notice_log USING btree (channel_id, received_at DESC)
+  CREATE INDEX carrier_notice_log_request_idx ON carrier_notice_log USING btree (request_id) WHERE (request_id IS NOT NULL)
 
 TABLE cart_items  rls=on  grants: anon=- authenticated=d service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
@@ -107,6 +139,82 @@ TABLE cart_items  rls=on  grants: anon=- authenticated=d service_role=rawdDxt
   CREATE TRIGGER cart_items_product_snapshot BEFORE INSERT OR UPDATE OF store_product_id, quantity ON cart_items FOR EACH ROW EXECUTE FUNCTION populate_cart_item_product_snapshot()
   CREATE TRIGGER customer_cart_revision_changed AFTER INSERT OR DELETE OR UPDATE ON cart_items FOR EACH ROW EXECUTE FUNCTION private.bump_customer_cart_revision()
   CREATE TRIGGER set_updated_at BEFORE UPDATE ON cart_items FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+
+TABLE catalog_brand_aliases  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  brand_id uuid NOT NULL
+  alias_text text NOT NULL
+  alias_norm text DEFAULT private.bundle_norm(alias_text)
+  created_at timestamp with time zone NOT NULL DEFAULT now()
+  CONSTRAINT catalog_brand_aliases_pkey PRIMARY KEY (id)
+  CONSTRAINT catalog_brand_aliases_brand_id_fkey FOREIGN KEY (brand_id) REFERENCES brands(id) ON DELETE CASCADE
+  CONSTRAINT catalog_brand_aliases_alias_text_check CHECK (((btrim(alias_text) <> ''::text) AND (char_length(alias_text) <= 120)))
+  CONSTRAINT catalog_brand_aliases_norm_nonempty CHECK ((alias_norm <> ''::text))
+  CREATE INDEX catalog_brand_aliases_brand_idx ON catalog_brand_aliases USING btree (brand_id)
+  CREATE UNIQUE INDEX catalog_brand_aliases_norm_key ON catalog_brand_aliases USING btree (alias_norm)
+  CREATE TRIGGER catalog_brand_aliases_release_waiting AFTER INSERT OR UPDATE OF alias_text, brand_id ON catalog_brand_aliases FOR EACH ROW EXECUTE FUNCTION private.aliases_release_waiting()
+
+TABLE catalog_owner_decisions  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  store_id uuid NOT NULL
+  source_key text NOT NULL
+  decision text NOT NULL
+  note text
+  decided_at timestamp with time zone NOT NULL DEFAULT now()
+  CONSTRAINT catalog_owner_decisions_pkey PRIMARY KEY (id)
+  CONSTRAINT catalog_owner_decisions_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+  CONSTRAINT catalog_owner_decisions_decision_check CHECK ((decision = ANY (ARRAY['bundle'::text, 'not_bundle'::text])))
+  CONSTRAINT catalog_owner_decisions_note_check CHECK (((note IS NULL) OR (char_length(note) <= 500)))
+  CONSTRAINT catalog_owner_decisions_source_key_check CHECK (((char_length(source_key) >= 1) AND (char_length(source_key) <= 300)))
+  CREATE UNIQUE INDEX catalog_owner_decisions_key ON catalog_owner_decisions USING btree (store_id, source_key)
+
+TABLE catalog_waiting_items  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+  id uuid NOT NULL DEFAULT gen_random_uuid()
+  store_id uuid NOT NULL
+  data_source text NOT NULL
+  brand_text text NOT NULL
+  brand_norm text DEFAULT private.bundle_norm(brand_text)
+  name text NOT NULL
+  name_norm text DEFAULT private.bundle_norm(name)
+  size_ml integer NOT NULL
+  gender text
+  price numeric NOT NULL
+  stock_quantity integer NOT NULL
+  is_available boolean NOT NULL
+  currency text NOT NULL DEFAULT 'EGP'::text
+  product_url text
+  status text NOT NULL DEFAULT 'waiting'::text
+  reason text
+  last_error text
+  received_at timestamp with time zone NOT NULL DEFAULT now()
+  updated_at timestamp with time zone NOT NULL DEFAULT now()
+  released_at timestamp with time zone
+  offers jsonb NOT NULL DEFAULT '[]'::jsonb
+  image_url text
+  description text
+  note_keys text[]
+  occasion_keys text[]
+  is_new_arrival boolean
+  is_coming_soon boolean
+  CONSTRAINT catalog_waiting_items_pkey PRIMARY KEY (id)
+  CONSTRAINT catalog_waiting_items_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+  CONSTRAINT catalog_waiting_items_brand_text_check CHECK (((btrim(brand_text) <> ''::text) AND (char_length(brand_text) <= 120)))
+  CONSTRAINT catalog_waiting_items_currency_check CHECK ((currency = 'EGP'::text))
+  CONSTRAINT catalog_waiting_items_data_source_check CHECK ((data_source = ANY (ARRAY['store_catalog'::text, 'trial_catalog'::text])))
+  CONSTRAINT catalog_waiting_items_description_check CHECK (((description IS NULL) OR (char_length(description) <= 20000)))
+  CONSTRAINT catalog_waiting_items_gender_check CHECK ((gender = ANY (ARRAY['men'::text, 'women'::text, 'unisex'::text])))
+  CONSTRAINT catalog_waiting_items_image_url_check CHECK (((image_url IS NULL) OR ((char_length(image_url) <= 2000) AND (image_url ~* '^https://[^[:space:]]+$'::text))))
+  CONSTRAINT catalog_waiting_items_name_check CHECK (((btrim(name) <> ''::text) AND (char_length(name) <= 200)))
+  CONSTRAINT catalog_waiting_items_norm_nonempty CHECK (((brand_norm <> ''::text) AND (name_norm <> ''::text)))
+  CONSTRAINT catalog_waiting_items_offers_array CHECK (((jsonb_typeof(offers) = 'array'::text) AND (jsonb_array_length(offers) <= 20)))
+  CONSTRAINT catalog_waiting_items_price_check CHECK ((price > (0)::numeric))
+  CONSTRAINT catalog_waiting_items_product_url_check CHECK (((product_url IS NULL) OR ((char_length(product_url) <= 2000) AND (product_url ~* '^https?://[^[:space:]]+$'::text))))
+  CONSTRAINT catalog_waiting_items_size_ml_check CHECK (((size_ml >= 1) AND (size_ml <= 5000)))
+  CONSTRAINT catalog_waiting_items_status_check CHECK ((status = ANY (ARRAY['waiting'::text, 'held'::text])))
+  CONSTRAINT catalog_waiting_items_stock_quantity_check CHECK ((stock_quantity >= 0))
+  CREATE UNIQUE INDEX catalog_waiting_items_key ON catalog_waiting_items USING btree (store_id, brand_norm, name_norm, size_ml)
+  CREATE INDEX catalog_waiting_items_open_idx ON catalog_waiting_items USING btree (brand_norm) WHERE ((released_at IS NULL) AND (status = 'waiting'::text))
+  CREATE TRIGGER set_updated_at BEFORE UPDATE ON catalog_waiting_items FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
 
 TABLE categories  rls=on  grants: anon=r authenticated=r service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
@@ -461,7 +569,9 @@ TABLE editor_section_items  rls=on  grants: anon=r authenticated=r service_role=
   CONSTRAINT editor_section_items_section_id_fkey FOREIGN KEY (section_id) REFERENCES editor_sections(id) ON DELETE CASCADE
   CREATE INDEX idx_editor_section_items_size ON editor_section_items USING btree (product_size_id)
   POLICY admin_all PERMISSIVE FOR ALL TO authenticated USING (( SELECT private.is_platform_admin() AS is_platform_admin)) WITH CHECK (( SELECT private.is_platform_admin() AS is_platform_admin))
-  POLICY public_read PERMISSIVE FOR SELECT TO anon,authenticated USING ((EXISTS ( SELECT 1 FROM editor_sections s WHERE (s.id = editor_section_items.section_id))))
+  POLICY public_read PERMISSIVE FOR SELECT TO anon,authenticated USING ((EXISTS ( SELECT 1
+   FROM editor_sections s
+  WHERE (s.id = editor_section_items.section_id))))
 
 TABLE editor_sections  rls=on  grants: anon=r authenticated=r service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()

@@ -27,6 +27,17 @@ const BOT_AGENT = /bot\b|crawl|spider|slurp|headless|lighthouse|pagespeed|previe
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json = (res, status, body) => res.status(status).json(body);
+const REFUSAL_COOKIE = 'elan_consent_refused';
+
+function refusedCookie(req) {
+  return String((req.headers && req.headers.cookie) || '').split(';').some((part) => part.trim() === `${REFUSAL_COOKIE}=1`);
+}
+
+function appendCookie(res, value) {
+  const previous = typeof res.getHeader === 'function' ? res.getHeader('Set-Cookie') : undefined;
+  if (previous === undefined) return res.setHeader('Set-Cookie', value);
+  return res.setHeader('Set-Cookie', [...(Array.isArray(previous) ? previous : [previous]), value]);
+}
 
 function cleanCart(input) {
   if (!Array.isArray(input)) return [];
@@ -54,10 +65,15 @@ function cookieKey(req) {
 }
 const secureFlag = (req) => (String((req.headers && req.headers['x-forwarded-proto']) || '').includes('https') ? '; Secure' : '');
 function setKeyCookie(req, res, key) {
-  res.setHeader('Set-Cookie', `elan_gid=${key}; Max-Age=34560000; Path=/; HttpOnly; SameSite=Lax${secureFlag(req)}`);
+  appendCookie(res, `elan_gid=${key}; Max-Age=34560000; Path=/; HttpOnly; SameSite=Lax${secureFlag(req)}`);
 }
 function expireKeyCookie(req, res) {
-  res.setHeader('Set-Cookie', `elan_gid=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${secureFlag(req)}`);
+  appendCookie(res, `elan_gid=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax${secureFlag(req)}`);
+}
+function setRefusalCookie(req, res) {
+  // This is a preference marker, not an authentication token. Keep it script-readable so
+  // consent.js can restore the visitor-facing state when localStorage is unavailable.
+  appendCookie(res, `${REFUSAL_COOKIE}=1; Max-Age=34560000; Path=/; SameSite=Lax${secureFlag(req)}`);
 }
 
 // Server-side signals are stored only as keyed hashes. IPv4 keeps its /24, IPv6 its /48 prefix.
@@ -135,7 +151,7 @@ async function identify({ req, body, admin, hashSecret, fingerprintUse, analytic
           const count = Number(await batch.json().catch(() => 0));
           linked = Number.isFinite(count) ? Math.max(0, Math.min(links.length, Math.trunc(count))) : 0;
         } else {
-          // تظل الدالة الحالية متوافقة حتى يوافق المالك على الترحيل المعلّق ويطبّقه.
+          // إذا تعذّر RPC الجماعي مؤقتًا أو على بيئة لم تُحدَّث بعد، يبقى الربط الفردي مسارًا احتياطيًا.
           for (const link of links) {
             const done = await admin('rpc/guest_identity_link', { p_a: link.a, p_b: link.b, p_score: link.score, p_reasons: link.reasons });
             if (done.ok && (await done.json()) === true) linked += 1;
@@ -164,6 +180,9 @@ module.exports = async (req, res) => {
   // cookie is expired only once the rows are gone, so a failed call can be retried by the browser. Registered customers' data is
   // never touched (forget_guest_browser works on guest rows only). No key at all means there is nothing to erase.
   if (action === 'forget') {
+    // Persist refusal through the server response as well as the browser's own stores. Do this
+    // before the database call so a transient erase failure still prevents later guest writes.
+    setRefusalCookie(req, res);
     const keys = [...new Set([String(body.visitorKey || ''), cookieKey(req) || ''].filter((k) => UUID.test(k)))].sort();
     if (!keys.length) {
       expireKeyCookie(req, res);
@@ -193,6 +212,11 @@ module.exports = async (req, res) => {
     }
     expireKeyCookie(req, res);
     return json(res, 200, { ok: true, forgotten: true });
+  }
+  if (refusedCookie(req)) {
+    if (!['resolve', 'save', 'claim', 'track', 'identify'].includes(action)) return json(res, 400, { error: 'unsupported_action' });
+    if (action === 'claim') return json(res, 200, { ok: true, claimed: false, cart: 0, blocked: true });
+    return json(res, 200, { ok: true, tracked: false, blocked: true, cart: [] });
   }
   let visitorKey = String(body.visitorKey || '');
   if (!UUID.test(visitorKey)) return json(res, 400, { error: 'invalid_browser_key' });

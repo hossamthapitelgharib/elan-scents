@@ -18,7 +18,7 @@ const SP1 = 'e0000000-0000-4000-8000-0000000000b1', SP2 = 'e0000000-0000-4000-80
 const NEW_USER = 'e0000000-0000-4000-8000-0000000000a1';
 const HOUR = 3600 * 1000;
 
-function build({ cart = [], favs = [], preview = false, answer = { ok: true, json: async () => ({ ok: true, claimed: true, cart: 1, favs: 0 }) }, fail = false, never = false } = {}) {
+function build({ cart = [], favs = [], preview = false, answer = { ok: true, json: async () => ({ ok: true, claimed: true, cart: 1, favs: 0 }) }, fail = false, never = false, manualTimers = false } = {}) {
   const log = { requests: [], timers: [] };
   const context = vm.createContext({
     CART: cart, FAVS: favs, window: preview ? { ELAN_EDITOR_PREVIEW: true } : {}, Date, Math, JSON, Promise, Array, String, Number, isNaN,
@@ -26,9 +26,9 @@ function build({ cart = [], favs = [], preview = false, answer = { ok: true, jso
     fetch: (url, init) => {
       log.requests.push({ url, init, body: JSON.parse(init.body) });
       if (fail) return Promise.reject(new Error('offline'));
-      return never ? new Promise(() => {}) : Promise.resolve(answer);
+      return never ? new Promise(() => {}) : Promise.resolve(typeof answer === 'function' ? answer(log.requests.length) : answer);
     },
-    setTimeout: (fn, ms) => { log.timers.push({ fn, ms }); return log.timers.length; }
+    setTimeout: (fn, ms) => { log.timers.push({ fn, ms }); if (!manualTimers && ms < 4000) Promise.resolve().then(fn); return log.timers.length; }
   });
   context.window.ELAN_EDITOR_PREVIEW = preview || undefined;
   vm.runInContext(ISUUID + '\n' + STASH + '\n' + CLAIM, context, { filename: 'app-core.js (carry)' });
@@ -77,6 +77,28 @@ test('claim: with the account\'s token, once, and the answer only says whether s
   const noToken = build(); assert.equal(await noToken.claim(''), false); assert.equal(noToken.log.requests.length, 0);
   const preview = build({ preview: true }); assert.equal(await preview.claim('new-token'), false); assert.equal(preview.log.requests.length, 0);
   const offline = build({ fail: true }); assert.equal(await offline.claim('new-token'), false, 'a failed request never rejects');
+});
+
+test('claim: if stash has not landed yet, a bounded retry takes it after it arrives', async () => {
+  let stashReady = false;
+  const s = build({ manualTimers: true, answer: () => ({ ok: true, json: async () => ({ claimed: stashReady, cart: stashReady ? 1 : 0, favs: 0 }) }) });
+  const pending = s.claim('new-token');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(s.log.requests.length, 1, 'first attempt observes that the stash is not ready');
+  const retry = s.log.timers.find((timer) => timer.ms === 200);
+  assert.ok(retry, 'a bounded retry is scheduled');
+  stashReady = true;
+  retry.fn();
+  assert.equal(await pending, true, 'the retry claims the list that arrived after the first response');
+  assert.equal(s.log.requests.length, 2);
+  assert.ok(s.log.timers.some((timer) => timer.ms === 4000), 'the whole attempt sequence retains the four-second cap');
+});
+
+test('claim: repeated empty answers stop after the configured small attempt count', async () => {
+  const s = build({ answer: { ok: true, json: async () => ({ claimed: false, cart: 0, favs: 0 }) } });
+  assert.equal(await s.claim('new-token'), false);
+  assert.equal(s.log.requests.length, 5, 'one initial attempt plus four retries');
+  assert.ok(s.log.timers.some((timer) => timer.ms === 4000), 'the complete sequence has one total deadline');
 });
 
 test('claim at sign-in: only an account made in the last three days asks; an old one or one of unknown age does not', async () => {

@@ -49,8 +49,12 @@ TABLE store_order_notifications  rls=on  grants: anon=- authenticated=- service_
   CREATE INDEX store_order_notifications_request_id_idx ON store_order_notifications USING btree (request_id)
   CREATE INDEX store_order_notifications_tracking_idx ON store_order_notifications USING btree (tracking_number, received_at DESC)
   POLICY store_order_notifications_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
-  POLICY store_order_notifications_owner_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1 FROM store_order_requests r WHERE ((r.id = store_order_notifications.request_id) AND (r.user_id = ( SELECT auth.uid() AS uid))))))
-  POLICY store_order_notifications_store_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1 FROM store_order_requests r WHERE ((r.id = store_order_notifications.request_id) AND private.is_store_member(r.store_id)))))
+  POLICY store_order_notifications_owner_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+   FROM store_order_requests r
+  WHERE ((r.id = store_order_notifications.request_id) AND (r.user_id = ( SELECT auth.uid() AS uid))))))
+  POLICY store_order_notifications_store_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+   FROM store_order_requests r
+  WHERE ((r.id = store_order_notifications.request_id) AND private.is_store_member(r.store_id)))))
   CREATE TRIGGER store_order_notification_reconciliation_trigger AFTER INSERT ON store_order_notifications FOR EACH ROW EXECUTE FUNCTION record_order_reconciliation_check()
 
 TABLE store_order_request_items  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
@@ -91,8 +95,12 @@ TABLE store_order_request_items  rls=on  grants: anon=- authenticated=- service_
   CREATE INDEX store_order_request_items_source_cart_idx ON store_order_request_items USING btree (source_cart_item_id)
   CREATE INDEX store_order_request_items_store_product_id_idx ON store_order_request_items USING btree (store_product_id)
   POLICY store_order_request_items_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
-  POLICY store_order_request_items_owner_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1 FROM store_order_requests r WHERE ((r.id = store_order_request_items.request_id) AND (r.user_id = ( SELECT auth.uid() AS uid))))))
-  POLICY store_order_request_items_store_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1 FROM store_order_requests r WHERE ((r.id = store_order_request_items.request_id) AND private.is_store_member(r.store_id)))))
+  POLICY store_order_request_items_owner_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+   FROM store_order_requests r
+  WHERE ((r.id = store_order_request_items.request_id) AND (r.user_id = ( SELECT auth.uid() AS uid))))))
+  POLICY store_order_request_items_store_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+   FROM store_order_requests r
+  WHERE ((r.id = store_order_request_items.request_id) AND private.is_store_member(r.store_id)))))
   CREATE TRIGGER assign_platform_order_number BEFORE INSERT ON store_order_request_items FOR EACH ROW EXECUTE FUNCTION private.assign_platform_order_number()
   CREATE TRIGGER protect_order_base_trigger BEFORE DELETE OR UPDATE ON store_order_request_items FOR EACH ROW EXECUTE FUNCTION private.protect_order_base()
   CREATE TRIGGER snapshot_order_item BEFORE INSERT ON store_order_request_items FOR EACH ROW EXECUTE FUNCTION private.snapshot_order_item()
@@ -138,12 +146,20 @@ TABLE store_order_requests  rls=on  grants: anon=- authenticated=- service_role=
   paid_at timestamp with time zone
   cart_cleared_at timestamp with time zone
   sale_proven_at timestamp with time zone
+  cancel_reason text
+  cancel_detail text
+  cancelled_at timestamp with time zone
+  payment_failure_reason text
+  payment_failed_at timestamp with time zone
   CONSTRAINT store_order_requests_pkey PRIMARY KEY (id)
   CONSTRAINT store_order_requests_tracking_number_key UNIQUE (tracking_number)
   CONSTRAINT store_order_requests_checkout_session_id_fkey FOREIGN KEY (checkout_session_id) REFERENCES checkout_sessions(id)
   CONSTRAINT store_order_requests_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id)
   CONSTRAINT store_order_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
   CONSTRAINT store_order_requests_address_len CHECK (((char_length(customer_address) >= 1) AND (char_length(customer_address) <= 500)))
+  CONSTRAINT store_order_requests_cancel_detail_len CHECK (((cancel_detail IS NULL) OR (char_length(cancel_detail) <= 500)))
+  CONSTRAINT store_order_requests_cancel_only_when_cancelled CHECK (((cancel_reason IS NULL) OR (status = 'cancelled'::text)))
+  CONSTRAINT store_order_requests_cancel_reason_check CHECK (((cancel_reason IS NULL) OR (cancel_reason = ANY (ARRAY['store_unresponsive'::text, 'payment_window_cancelled'::text, 'payment_window_closed'::text, 'payment_window_expired'::text, 'customer_requested_before_payment'::text]))))
   CONSTRAINT store_order_requests_commission_rate_check CHECK (((commission_rate >= (0)::numeric) AND (commission_rate <= (100)::numeric)))
   CONSTRAINT store_order_requests_currency_egp CHECK ((currency = 'EGP'::text))
   CONSTRAINT store_order_requests_email_len CHECK (((customer_email IS NULL) OR (char_length(customer_email) <= 254)))
@@ -151,6 +167,7 @@ TABLE store_order_requests  rls=on  grants: anon=- authenticated=- service_role=
   CONSTRAINT store_order_requests_name_len CHECK (((char_length(customer_name) >= 1) AND (char_length(customer_name) <= 120)))
   CONSTRAINT store_order_requests_notes_len CHECK (((customer_notes IS NULL) OR (char_length(customer_notes) <= 1000)))
   CONSTRAINT store_order_requests_payable_check CHECK (((payable_amount IS NULL) OR (payable_amount >= (0)::numeric)))
+  CONSTRAINT store_order_requests_payment_failure_reason_check CHECK (((payment_failure_reason IS NULL) OR (char_length(payment_failure_reason) <= 500)))
   CONSTRAINT store_order_requests_payment_method_check CHECK (((payment_method IS NULL) OR (payment_method = ANY (ARRAY['card'::text, 'cod'::text, 'other'::text]))))
   CONSTRAINT store_order_requests_payment_reference_len CHECK (((payment_reference IS NULL) OR ((char_length(payment_reference) >= 1) AND (char_length(payment_reference) <= 160))))
   CONSTRAINT store_order_requests_payment_status_check CHECK ((payment_status = ANY (ARRAY['not_started'::text, 'awaiting_payment'::text, 'paid'::text, 'cod_selected'::text, 'failed'::text])))
@@ -179,34 +196,24 @@ TABLE store_order_requests  rls=on  grants: anon=- authenticated=- service_role=
   CREATE TRIGGER store_order_notifications_realtime_trigger AFTER INSERT OR UPDATE ON store_order_requests FOR EACH ROW EXECUTE FUNCTION notifications_on_store_order_change()
   CREATE TRIGGER store_order_request_audit_trigger AFTER INSERT OR UPDATE ON store_order_requests FOR EACH ROW EXECUTE FUNCTION audit_store_order_request_change()
 
-TABLE store_payment_methods  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
+TABLE store_payment_channels  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
   store_id uuid NOT NULL
-  kind text NOT NULL
-  mode text NOT NULL DEFAULT 'redirect'::text
-  provider text NOT NULL DEFAULT 'merchant'::text
-  label_ar text NOT NULL
-  label_en text
-  redirect_url text
-  hosted_config jsonb NOT NULL DEFAULT '{}'::jsonb
-  enabled boolean NOT NULL DEFAULT true
-  sort_order integer NOT NULL DEFAULT 0
+  provider text NOT NULL
+  verification_key text NOT NULL
+  status text NOT NULL DEFAULT 'pending_test'::text
+  verified_at timestamp with time zone
+  last_event_at timestamp with time zone
+  notes text NOT NULL DEFAULT ''::text
   created_at timestamp with time zone NOT NULL DEFAULT now()
   updated_at timestamp with time zone NOT NULL DEFAULT now()
-  CONSTRAINT store_payment_methods_pkey PRIMARY KEY (id)
-  CONSTRAINT store_payment_methods_store_id_kind_provider_key UNIQUE (store_id, kind, provider)
-  CONSTRAINT store_payment_methods_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id)
-  CONSTRAINT store_payment_methods_cod_has_no_page CHECK (((kind <> 'cod'::text) OR ((mode = 'none'::text) AND (redirect_url IS NULL))))
-  CONSTRAINT store_payment_methods_hosted_is_public CHECK (((jsonb_typeof(hosted_config) = 'object'::text) AND (pg_column_size(hosted_config) <= 4000) AND ((hosted_config)::text !~* '(secret|private|password|passwd|card_?number|cvv|cvc|pan)'::text)))
-  CONSTRAINT store_payment_methods_kind_check CHECK ((kind = ANY (ARRAY['card'::text, 'cod'::text, 'other'::text])))
-  CONSTRAINT store_payment_methods_label_ar_check CHECK (((char_length(btrim(label_ar)) >= 1) AND (char_length(btrim(label_ar)) <= 80)))
-  CONSTRAINT store_payment_methods_label_en_check CHECK (((label_en IS NULL) OR (char_length(label_en) <= 80)))
-  CONSTRAINT store_payment_methods_mode_check CHECK ((mode = ANY (ARRAY['redirect'::text, 'hosted'::text, 'none'::text])))
-  CONSTRAINT store_payment_methods_online_has_page CHECK (((kind = 'cod'::text) OR ((mode <> 'none'::text) AND (redirect_url IS NOT NULL))))
-  CONSTRAINT store_payment_methods_provider_check CHECK (((char_length(btrim(provider)) >= 1) AND (char_length(btrim(provider)) <= 60)))
-  CONSTRAINT store_payment_methods_redirect_url_check CHECK (((redirect_url IS NULL) OR ((char_length(redirect_url) <= 500) AND (redirect_url ~* '^https://[^[:space:]/?#@]+(/[^[:space:]]*)?$'::text))))
-  POLICY store_payment_methods_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
-  CREATE TRIGGER store_payment_methods_touch BEFORE UPDATE ON store_payment_methods FOR EACH ROW EXECUTE FUNCTION private.phase2_touch()
+  CONSTRAINT store_payment_channels_pkey PRIMARY KEY (id)
+  CONSTRAINT store_payment_channels_store_id_provider_key UNIQUE (store_id, provider)
+  CONSTRAINT store_payment_channels_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+  CONSTRAINT store_payment_channels_notes_check CHECK ((char_length(notes) <= 2000))
+  CONSTRAINT store_payment_channels_provider_check CHECK ((provider ~ '^[a-z][a-z0-9_-]{1,39}$'::text))
+  CONSTRAINT store_payment_channels_status_check CHECK ((status = ANY (ARRAY['pending_test'::text, 'verified'::text, 'disabled'::text])))
+  CONSTRAINT store_payment_channels_verification_key_check CHECK (((char_length(verification_key) >= 8) AND (char_length(verification_key) <= 4096)))
 
 TABLE store_products  rls=on  grants: anon=- authenticated=awd service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
@@ -254,6 +261,7 @@ TABLE store_products  rls=on  grants: anon=- authenticated=awd service_role=rawd
   POLICY public_read PERMISSIVE FOR SELECT TO anon,authenticated USING ((is_available AND (stock_quantity > 0) AND (sync_status = 'synced'::text) AND private.store_is_active(store_id)))
   CREATE TRIGGER guard_platform_columns BEFORE INSERT OR UPDATE ON store_products FOR EACH ROW EXECUTE FUNCTION private.guard_store_product_platform_columns()
   CREATE TRIGGER set_updated_at BEFORE UPDATE ON store_products FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()
+  CREATE CONSTRAINT TRIGGER store_products_stamp_store_offered AFTER INSERT OR UPDATE OF price, is_coming_soon ON store_products DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.is_coming_soon IS NOT TRUE) AND (new.price IS NOT NULL) AND (new.price > (0)::numeric))) EXECUTE FUNCTION private.stamp_product_store_offered()
 
 TABLE store_shipment_events  rls=on  grants: anon=- authenticated=- service_role=rawdDxt
   id uuid NOT NULL DEFAULT gen_random_uuid()
@@ -272,7 +280,7 @@ TABLE store_shipment_events  rls=on  grants: anon=- authenticated=- service_role
   CONSTRAINT store_shipment_events_request_id_fkey FOREIGN KEY (request_id) REFERENCES store_order_requests(id)
   CONSTRAINT store_shipment_events_store_id_fkey FOREIGN KEY (store_id) REFERENCES stores(id)
   CONSTRAINT store_shipment_events_shipping_status_check CHECK ((shipping_status = ANY (ARRAY['preparing'::text, 'handed_to_carrier'::text, 'in_transit'::text, 'out_for_delivery'::text, 'delivered'::text, 'delayed'::text, 'returned'::text, 'cancelled'::text])))
-  CONSTRAINT store_shipment_events_source_check CHECK ((source = ANY (ARRAY['merchant_api'::text, 'merchant_notice'::text, 'store_dashboard'::text, 'platform_admin'::text])))
+  CONSTRAINT store_shipment_events_source_check CHECK ((source = ANY (ARRAY['merchant_api'::text, 'merchant_notice'::text, 'store_dashboard'::text, 'platform_admin'::text, 'carrier_webhook'::text])))
   CREATE INDEX store_shipment_events_request_idx ON store_shipment_events USING btree (request_id, occurred_at, created_at)
   CREATE INDEX store_shipment_events_store_idx ON store_shipment_events USING btree (store_id)
   POLICY store_shipment_events_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
@@ -307,7 +315,9 @@ TABLE store_shipments  rls=on  grants: anon=- authenticated=- service_role=rawdD
   CREATE INDEX store_shipments_request_idx ON store_shipments USING btree (request_id)
   CREATE INDEX store_shipments_store_status_idx ON store_shipments USING btree (store_id, shipping_status, updated_at DESC)
   POLICY store_shipments_admin_all PERMISSIVE FOR ALL TO authenticated USING (private.is_platform_admin()) WITH CHECK (private.is_platform_admin())
-  POLICY store_shipments_owner_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1 FROM store_order_requests r WHERE ((r.id = store_shipments.request_id) AND (r.user_id = ( SELECT auth.uid() AS uid))))))
+  POLICY store_shipments_owner_read PERMISSIVE FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+   FROM store_order_requests r
+  WHERE ((r.id = store_shipments.request_id) AND (r.user_id = ( SELECT auth.uid() AS uid))))))
   POLICY store_shipments_store_read PERMISSIVE FOR SELECT TO authenticated USING (private.is_store_member(store_id))
   CREATE TRIGGER guard_shipping_requires_payment BEFORE INSERT OR UPDATE ON store_shipments FOR EACH ROW EXECUTE FUNCTION private.guard_shipping_requires_payment()
   CREATE TRIGGER log_shipment_event AFTER INSERT OR UPDATE ON store_shipments FOR EACH ROW EXECUTE FUNCTION private.log_shipment_event()

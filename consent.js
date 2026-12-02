@@ -35,6 +35,13 @@
     } catch (_) { return false; }
   }
 
+  function sessionRefused() {
+    try {
+      var rec = JSON.parse(window.sessionStorage.getItem(KEY) || 'null');
+      return !!(rec && rec.v === VERSION && rec.a === false);
+    } catch (_) { return false; }
+  }
+
   // Only a refusal is ever stored. An older "accepted" record (from the short-lived consent notice) means nothing now.
   function read() {
     try {
@@ -42,6 +49,7 @@
       if (rec && rec.v === VERSION && rec.a === false) return { refused: true, at: Number(rec.t) || 0 };
     } catch (_) {}
     if (cookieRefused()) return { refused: true, at: 0 };
+    if (sessionRefused()) return { refused: true, at: 0 };
     return { refused: false, at: 0 };
   }
 
@@ -96,6 +104,7 @@
 
   function persist(source) {
     try { localStorage.setItem(KEY, JSON.stringify({ v: VERSION, a: false, t: state.at, s: source || 'visitor' })); } catch (_) {}
+    try { window.sessionStorage.setItem(KEY, JSON.stringify({ v: VERSION, a: false, t: state.at, s: source || 'visitor' })); } catch (_) {}
     try {
       document.cookie = REFUSAL_COOKIE + '=1; max-age=' + REFUSAL_COOKIE_AGE + '; path=/; SameSite=Lax' +
         (window.location && window.location.protocol === 'https:' ? '; Secure' : '');

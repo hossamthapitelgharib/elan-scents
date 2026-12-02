@@ -19,8 +19,9 @@ function makeNode(attrs = {}) {
   };
 }
 
-function browser({ stored = null, extra = {}, cookie = '', search = '', framed = false, gpc, readyState = 'complete', blocked = false, cookieBlocked = false, server = 'ok', page = true } = {}) {
+function browser({ stored = null, extra = {}, cookie = '', session = null, search = '', framed = false, gpc, readyState = 'complete', blocked = false, sessionBlocked = false, cookieBlocked = false, server = 'ok', page = true } = {}) {
   const store = new Map(Object.entries(extra));
+  const sessionStore = session || new Map();
   if (stored !== null) store.set('elan_consent_v1', typeof stored === 'string' ? stored : JSON.stringify(stored));
   const docListeners = {}, winListeners = {}, cookieWrites = [], requests = [], writes = [];
   const cookies = new Map(String(cookie).split(';').map((part) => part.trim()).filter(Boolean).map((part) => { const i = part.indexOf('='); return [part.slice(0, i), part.slice(i + 1)]; }));
@@ -43,7 +44,15 @@ function browser({ stored = null, extra = {}, cookie = '', search = '', framed =
     querySelectorAll: (sel) => nodes.filter((n) => (sel === '[data-consent-when]' ? n.attrs['data-consent-when'] !== undefined : sel === '[data-consent-refuse]' ? n.attrs['data-consent-refuse'] !== undefined : false)),
     addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); }
   };
-  const window = { addEventListener(type, fn) { (winListeners[type] = winListeners[type] || []).push(fn); }, location: { search } };
+  const window = {
+    addEventListener(type, fn) { (winListeners[type] = winListeners[type] || []).push(fn); },
+    location: { search },
+    sessionStorage: {
+      getItem(k) { if (sessionBlocked) throw new Error('session storage blocked'); return sessionStore.has(k) ? sessionStore.get(k) : null; },
+      setItem(k, v) { if (sessionBlocked) throw new Error('session storage blocked'); sessionStore.set(k, String(v)); },
+      removeItem(k) { if (sessionBlocked) throw new Error('session storage blocked'); sessionStore.delete(k); }
+    }
+  };
   window.parent = framed ? {} : window;
   const navigator = gpc === undefined ? {} : { globalPrivacyControl: gpc };
   const context = {
@@ -61,7 +70,7 @@ function browser({ stored = null, extra = {}, cookie = '', search = '', framed =
   };
   vm.runInNewContext(source, context, { filename: 'consent.js' });
   return {
-    window, store, writes, requests, cookieWrites, consent: window.ElanConsent, nodes: { openState, refusedState, button },
+    window, store, sessionStore, writes, requests, cookieWrites, consent: window.ElanConsent, nodes: { openState, refusedState, button },
     cookieValue() { return document.cookie; },
     click(node) { (docListeners.click || []).forEach((fn) => fn({ target: node, preventDefault() {} })); },
     storageEvent(key) { (winListeners.storage || []).forEach((fn) => fn({ key })); },
@@ -273,4 +282,16 @@ test('consent.js knows the same storage names the identity script and the policy
   }
   assert.match(source, /action: 'forget'/);
   assert.match(source, /keepalive: true/);
+});
+
+test('sessionStorage preserves refusal across a same-tab reload when localStorage and script cookie writes fail', async () => {
+  const first = browser({ blocked: true, cookieBlocked: true, cookie: 'elan_vk=' + KEY });
+  first.consent.refuse();
+  await flush();
+  assert.equal(first.consent.analytics(), false);
+  assert.equal(first.sessionStore.has('elan_consent_v1'), true);
+  const reloaded = browser({ blocked: true, cookieBlocked: true, session: first.sessionStore });
+  assert.equal(reloaded.consent.refused(), true);
+  assert.equal(reloaded.consent.analytics(), false);
+  assert.deepEqual(reloaded.requests, [], 'the refusal remains in the same tab without localStorage');
 });
