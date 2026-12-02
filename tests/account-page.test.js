@@ -315,3 +315,31 @@ test('«طلباتي» shows how a payment ended in the customer\'s words: the m
   const closedOrder = p.run(`paymentLine(${ORDER(`, status: 'cancelled', payment_status: 'awaiting_payment', payable_amount: 10, payment_failure_reason: 'declined'`)})`);
   assert.equal(closedOrder, '', 'a cancelled order shows its own cancellation line, not a payment refusal');
 });
+
+test('the shipping timeline renders (it once threw a ReferenceError because its source table was gone), and names the carrier\'s own notice as the carrier\'s', async () => {
+  const p = page({ session: { access_token: 'customer-jwt' } });
+  await tick(); await tick();
+  const events = [
+    { shipping_status: 'handed_to_carrier', occurred_at: '2026-12-01T10:00:00Z', carrier_name: 'Bosta', tracking_code: '48089608', source: 'carrier_webhook', note: null },
+    { shipping_status: 'delayed', occurred_at: '2026-12-01T12:00:00Z', carrier_name: 'Bosta', tracking_code: '48089608', source: 'merchant_api', note: '<b>x</b>' },
+    { shipping_status: 'in_transit', occurred_at: '2026-12-01T13:00:00Z', source: 'platform_admin' },
+    { shipping_status: 'out_for_delivery', occurred_at: '2026-12-01T14:00:00Z', source: 'something_new' }
+  ];
+  const card = p.run(`requestLine(${ORDER(`, status: 'shipped', payment_status: 'paid', store_shipment_events: ${JSON.stringify(events)}`)})`);
+  assert.match(card, /order-timeline/);
+  assert.match(card, /من شركة الشحن/, 'the carrier\'s notice says so');
+  assert.match(card, /من المتجر/);
+  assert.match(card, /من المنصة/);
+  assert.equal(card.includes('<b>x</b>'), false, 'a note is text');
+  assert.equal(card.includes('undefined'), false, 'an unknown source prints nothing, never «undefined»');
+});
+
+test('a delivery nobody has verified is not described as the store\'s report: it is recorded, and the platform is still checking with the carrier', async () => {
+  const p = page({ session: { access_token: 'customer-jwt' } });
+  await tick(); await tick();
+  const unverified = p.run(`requestLine(${ORDER(`, status: 'shipped', store_shipments: [{ shipping_status: 'delivered', carrier_name: 'Bosta', tracking_code: '1', delivery_verified_at: null }]`)})`);
+  assert.match(unverified, /سُجّل تسليم الشحنة؛ جارٍ تحقق المنصة من بيانات شركة الشحن/);
+  assert.doesNotMatch(unverified, /أبلغ المتجر عن التسليم/);
+  const verified = p.run(`requestLine(${ORDER(`, status: 'delivered', store_shipments: [{ shipping_status: 'delivered', carrier_name: 'Bosta', tracking_code: '1', delivery_verified_at: '2026-12-01T15:00:00Z' }]`)})`);
+  assert.match(verified, /أكدت المنصة التسليم من شركة الشحن/);
+});

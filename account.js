@@ -82,7 +82,7 @@ function shipmentLine(request) {
   const shipment = shipmentA(request);
   if (!shipment) { const text = noShipmentA[stateA(request)]; return text ? `<div class="shipment-box shipment-empty"><span>${text}</span></div>` : ''; }
   const deliveryVerification = shipment.shipping_status === 'delivered'
-    ? shipment.delivery_verified_at ? `أكدت المنصة التسليم من شركة الشحن في ${dateTimeA(shipment.delivery_verified_at)}.` : 'أبلغ المتجر عن التسليم؛ جارٍ تحقق المنصة من بيانات شركة الشحن.'
+    ? shipment.delivery_verified_at ? `أكدت المنصة التسليم من شركة الشحن في ${dateTimeA(shipment.delivery_verified_at)}.` : 'سُجّل تسليم الشحنة؛ جارٍ تحقق المنصة من بيانات شركة الشحن.'
     : '';
   return `<div class="shipment-box"><div class="shipment-head"><div><small>شركة الشحن</small><strong>${escA(shipment.carrier_name || 'لم تُحدَّد بعد')}</strong></div>${shippingBadgeA(shipment.shipping_status)}</div><div class="shipment-meta"><span>رقم تتبع الشحنة</span><b dir="ltr">${escA(shipment.tracking_code || 'لم يُضَف بعد')}</b></div>${shipment.estimated_delivery_at ? `<div class="shipment-meta"><span>موعد التسليم المتوقع</span><b>${dateA(shipment.estimated_delivery_at)}</b></div>` : ''}${deliveryVerification ? `<p class="shipment-note">${escA(deliveryVerification)}</p>` : ''}${shipment.status_note ? `<p class="shipment-note">${escA(shipment.status_note)}</p>` : ''}<small class="shipment-updated">آخر تحديث: ${dateTimeA(shipment.updated_at)}</small></div>`;
 }
@@ -126,6 +126,8 @@ function paymentLine(request) {
   // total are the store's, so no amount due is claimed here. This is a status line the page keeps reading (data-pay-watch) until the result arrives.
   return `<div class="pay-box" data-pay-watch role="status"><div><b>فُتحت لك نافذة الدفع الخاصة بالمتجر</b><span>قبِل المتجر طلبك وفتح لك نافذته للدفع، وفيها يحدد الشحن والإجمالي النهائي وطرق الدفع. أكمل الدفع فيها، وستجد هنا نتيجة العملية فور وصولها. إغلاق النافذة قبل إتمام الدفع يلغي المعاملة برغبتك.</span></div></div>`;
 }
+// Who told the platform about a shipping step. The carrier's own notice (carrier_webhook) is named as the carrier's, not the store's.
+const eventSourceA = { merchant_api: 'من المتجر', merchant_notice: 'من المتجر', store_dashboard: 'من المتجر', platform_admin: 'من المنصة', carrier_webhook: 'من شركة الشحن' };
 function timelineLine(request) {
   const events = request.store_shipment_events || [];
   if (!events.length) return '';

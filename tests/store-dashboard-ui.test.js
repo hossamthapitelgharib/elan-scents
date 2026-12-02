@@ -84,13 +84,17 @@ test('the payment box shows the frozen amount, the method, the reference and the
 test('the shipment events of an order are listed with their source', async () => {
   const page = boot({ 'GET /api/store-dashboard-orders': list([order({
     id: 'e1', status: 'shipped', payment_status: 'paid',
-    store_shipment_events: [{ id: 'ev1', shipping_status: 'in_transit', occurred_at: '2026-11-12T10:00:00Z', carrier_name: 'ناقل <i>x</i>', tracking_code: 'WB-1', source: 'merchant_api', note: null }]
+    store_shipment_events: [
+      { id: 'ev1', shipping_status: 'in_transit', occurred_at: '2026-11-12T10:00:00Z', carrier_name: 'ناقل <i>x</i>', tracking_code: 'WB-1', source: 'merchant_api', note: null },
+      { id: 'ev2', shipping_status: 'delivered', occurred_at: '2026-11-13T10:00:00Z', carrier_name: 'Bosta', tracking_code: 'WB-1', source: 'carrier_webhook', note: null }
+    ]
   })]) });
   await tick();
   const html = page.get('#orders').innerHTML;
   assert.match(html, /سجل أحداث الشحن/);
   assert.match(html, /WB-1/);
   assert.match(html, /واجهة المتجر/);
+  assert.match(html, /· <small class="muted">شركة الشحن<\/small>/, 'a step the carrier itself reported is named as the carrier\'s');
   assert.doesNotMatch(html, /<i>x<\/i>/, 'the carrier name is escaped');
 });
 

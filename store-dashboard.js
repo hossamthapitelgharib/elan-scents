@@ -10,7 +10,7 @@ const shipmentOf = order => (order.store_shipments || [])[0] || {};
 // ---- payment and the shipment timeline (read only: the order reaches the store through its technical link and is answered by it, nobody here presses anything) ---------------------------------------------------------------------------
 const payLabelS = { not_started: 'بانتظار الدفع', awaiting_payment: 'بانتظار تأكيد الدفع', paid: 'تم الدفع', cod_selected: 'الدفع عند الاستلام', failed: 'تعذر الدفع' };
 const payKindS = { card: 'بطاقة', cod: 'الدفع عند الاستلام', other: 'طريقة أخرى' };
-const sourceS = { merchant_api: 'واجهة المتجر', merchant_notice: 'إشعار المتجر', store_dashboard: 'لوحة المتجر', platform_admin: 'المنصة' };
+const sourceS = { merchant_api: 'واجهة المتجر', merchant_notice: 'إشعار المتجر', store_dashboard: 'لوحة المتجر', platform_admin: 'المنصة', carrier_webhook: 'شركة الشحن' };
 const paymentDoneS = order => ['paid', 'cod_selected'].includes(order.payment_status);
 function paymentBoxS(order) {
   if (['awaiting_store_confirmation', 'store_rejected', 'store_cancelled', 'cancelled', 'restored'].includes(order.status)) return '';
