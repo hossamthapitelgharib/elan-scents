@@ -57,27 +57,12 @@
       return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw failure(j.error || (r.status === 401 ? 'unauthorized' : 'upload_failed')); return j; });
     });
   }
-  /* A big picture is slimmed before it goes up: a 2 MB PNG hero took seconds to show on a phone. A PNG or JPEG over 500 KB is redrawn
-     at most 2000 px on its long side and saved as WebP (quality .85, transparency kept), and the smaller of the two files goes up.
-     GIFs may be animated and are left alone. Any trouble (no canvas, an old browser) uploads the original. */
-  var SLIM_OVER = 500 * 1024, SLIM_SIDE = 2000;
-  async function slim(file) {
-    try {
-      if (!/^image\/(png|jpeg)$/.test(file.type) || file.size <= SLIM_OVER || typeof createImageBitmap !== 'function') return file;
-      var bmp = await createImageBitmap(file);
-      var k = Math.min(1, SLIM_SIDE / Math.max(bmp.width, bmp.height));
-      var w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
-      var c = document.createElement('canvas'); c.width = w; c.height = h;
-      c.getContext('2d').drawImage(bmp, 0, 0, w, h);
-      if (bmp.close) bmp.close();
-      var blob = await new Promise(function (done) { c.toBlob(done, 'image/webp', 0.85); });
-      if (!blob || blob.type !== 'image/webp' || blob.size >= file.size * 0.9) return file;
-      return new File([blob], (file.name || 'picture').replace(/\.[^.]*$/, '') + '.webp', { type: 'image/webp' });
-    } catch (e) { return file; }
-  }
+  /* A picture goes up exactly as it was chosen: its own bytes, never redrawn and never saved again in another format (owner, 2026-12-02: the pictures on the hero, the cards and the banner
+     were softer than the originals). Until then a PNG or JPEG over 500 KB was redrawn on a canvas and saved as WebP at quality .85: a 2.5 MB original became 280 KB, and the
+     colour of single pixels was off by up to 100 of 255 along text and fine edges (PSNR 34-39 dB on the owner's twelve originals). A lossless WebP saves only about 16% on such a
+     picture (2.1 MB for 2.5 MB), so nothing is worth changing: the file goes up as it is. A picture the server refuses for its size says so (file_too_large) and the owner decides. */
   /* A picture is small: it goes through the server. */
   async function uploadPicture(file, folder) {
-    file = await slim(file);
     var headers = { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) };
     if (folder) headers['X-Media-Category'] = folder;   // the library folder it was uploaded from
     var r = await fetch('/api/editor-upload', { method: 'POST', credentials: 'same-origin', headers: headers, body: file });

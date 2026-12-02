@@ -409,39 +409,21 @@ test('the tagline is a heavier, clearer sans and the gold shimmer under the logo
   assert.equal(Number(top.match(/header \.logo i \{ width: (\d+)% !important; \}/)[1]), 80);
 });
 
-test('the editor slims a big PNG or JPEG into WebP before it goes up, and uploads the original when that does not help or fails', async () => {
+test('a picture goes up exactly as it was chosen: the very same file, never redrawn on a canvas and never saved again as another format (owner, 2026-12-02: the pictures were softer than the originals)', async () => {
   const src = read('editor/editor-media.js');
-  const code = src.match(/var SLIM_OVER[\s\S]*?\n  async function slim\(file\) \{[\s\S]*?\n  \}\n/)[0];
-  assert.match(src, /async function uploadPicture\(file, folder\) \{\s*file = await slim\(file\);/);
-  function File(parts, name, opts) { this.parts = parts; this.name = name; this.type = opts.type; this.size = parts[0].size; }
-  const canvas = { getContext: () => ({ drawImage: (b, x, y, w, h) => { canvas.drawn = [w, h]; } }), toBlob: (done) => done(canvas.blob) };
-  const make = (extra) => vm.runInNewContext(code + ';slim', Object.assign({ File, document: { createElement: () => canvas }, createImageBitmap: async () => ({ width: 3000, height: 1500, close() {} }) }, extra));
-  const original = (type, size, name) => ({ type, size, name: name || 'hero.png' });
-
-  canvas.blob = { type: 'image/webp', size: 200000 };
-  let slim = make();
-  const out = await slim(original('image/png', 2194272));
-  assert.equal(out.type, 'image/webp');
-  assert.equal(out.name, 'hero.webp');
-  assert.deepEqual(canvas.drawn, [2000, 1000], 'long side capped at 2000, proportions kept');
-
-  const small = original('image/png', 300000);
-  assert.equal(await slim(small), small, 'under 500 KB: untouched');
-  const gif = original('image/gif', 5000000);
-  assert.equal(await slim(gif), gif, 'GIFs may be animated');
-  const webp = original('image/webp', 5000000);
-  assert.equal(await slim(webp), webp);
-
-  canvas.blob = { type: 'image/webp', size: 2000000 };
-  const big = original('image/jpeg', 2100000, 'a.jpg');
-  assert.equal(await slim(big), big, 'not at least 10% smaller: the original goes up');
-  canvas.blob = null;
-  assert.equal(await slim(big), big, 'no blob: the original goes up');
-  canvas.blob = { type: 'image/png', size: 100 };
-  assert.equal(await slim(big), big, 'the browser could not write WebP: the original goes up');
-
-  slim = make({ createImageBitmap: undefined });
-  assert.equal(await slim(big), big, 'no createImageBitmap: the original goes up');
-  slim = make({ createImageBitmap: async () => { throw new Error('bad image'); } });
-  assert.equal(await slim(big), big, 'any failure: the original goes up');
+  assert.doesNotMatch(src, /toBlob|createImageBitmap|createElement\('canvas'\)|getContext\(|image\/webp', 0\./, 'no step in the editor re-encodes a picture before it is sent');
+  assert.doesNotMatch(src, /\bslim\b|SLIM_/, 'and nothing is left of the old slimming step');
+  const code = src.match(/async function uploadPicture\(file, folder\) \{[\s\S]*?\n  \}\n/)[0];
+  const sent = [];
+  const fetch = async (url, options) => { sent.push({ url, options }); return { ok: true, json: async () => ({ ok: true, url: 'https://x.test/uploads/2026/a.png' }) }; };
+  const upload = vm.runInNewContext(code + ';uploadPicture', { fetch, encodeURIComponent, failure: (e) => new Error(e) });
+  for (const [type, name, size] of [['image/png', 'hero.png', 2517 * 1024], ['image/jpeg', 'a.jpg', 4 * 1024 * 1024], ['image/webp', 'b.webp', 900 * 1024], ['image/png', 'small.png', 30 * 1024]]) {
+    const file = { type, name, size };
+    sent.length = 0;
+    assert.equal(await upload(file, 'hero'), 'https://x.test/uploads/2026/a.png');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].options.body, file, name + ': the body is the chosen file itself, not a copy that was drawn again');
+    assert.equal(sent[0].options.headers['Content-Type'], type, name + ' keeps its own type');
+    assert.equal(decodeURIComponent(sent[0].options.headers['X-File-Name']), name, name + ' keeps its own name');
+  }
 });
