@@ -20,6 +20,10 @@
     "x-nicsx",
     "x-yzl80",
     "x-1ni4p",
+    "x-ux0qx",
+    "x-nn7f9",
+    "x-z1hhu",
+    "x-fvin0",
     "occ",
     "x-52jbo",
     "soon",
@@ -208,6 +212,50 @@
       "ref": "x-pvy39",
       "kind": "section",
       "group": "g-tyg7t"
+    },
+    {
+      "id": "x-ux0qx",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-c3kyi",
+      "kind": "section",
+      "group": "g-rlt8h"
+    },
+    {
+      "id": "x-nn7f9",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-871ty",
+      "kind": "section",
+      "group": "g-rlt8h"
+    },
+    {
+      "id": "x-z1hhu",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-4zhv8",
+      "kind": "section",
+      "group": "g-rlt8h"
+    },
+    {
+      "id": "x-fvin0",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-fwp82",
+      "kind": "section",
+      "group": "g-rlt8h"
     }
   ],
   "texts": {},
@@ -472,7 +520,7 @@
       "hero": {
         "style": {
           "color": "#b8860b",
-          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/e747ea87e71d122d1fd6.webp"
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/f9edd7f994922b4b823d.png"
         }
       },
       "hero:magic": {
@@ -500,7 +548,17 @@
       "x-nicsx": {
         "style": {
           "color": "#ffffff"
-        }
+        },
+        "archived": true
+      },
+      "x-9ahv4": {
+        "archived": true
+      },
+      "x-yzl80": {
+        "archived": true
+      },
+      "x-1ni4p": {
+        "archived": true
       }
     },
     "mobile": {
@@ -562,6 +620,10 @@
       ]
     },
     "g-tyg7t": {
+      "mode": "grid",
+      "rows": 2
+    },
+    "g-rlt8h": {
       "mode": "grid",
       "rows": 2
     }
