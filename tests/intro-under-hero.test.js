@@ -91,8 +91,9 @@ test('header: the word Scents and the tagline are white over the hero and black 
     'html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo',
   ];
   for (const gate of gates) {
-    assert.ok(base.includes(gate + ' span{color:#fff;-webkit-text-fill-color:#fff}'), gate + ' span');
-    assert.ok(base.includes(gate + ' small{color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke-color:#fff}'), gate + ' small');
+    /* with the hair-line shadow of the header counters (owner, 2 Dec 2026: no halo behind the logo, so the white words carry their own thin shadow) */
+    assert.ok(base.includes(gate + ' span{color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}'), gate + ' span');
+    assert.ok(base.includes(gate + ' small{color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)!important}'), gate + ' small');
   }
   assert.doesNotMatch(base, /#menu[^{]*\.logo (?:small|span)[^{]*hd-over/, 'the menu page keeps its black tagline');
 });

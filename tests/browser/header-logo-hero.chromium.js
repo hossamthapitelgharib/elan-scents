@@ -1,14 +1,13 @@
 'use strict';
-/* Owner, 2026-11-27: «لون الذهبي بتاع اسم إيلان في الهيدر مش واضح من خلفية صورة الهيرو». Measured on his phone screenshot: the gold of «Élan» is 3.7:1 against the dark water behind it and 1.1:1 against the white spray,
-   so no single gold reads on the whole word. The fix he chose to try (his option 4):
-   a lighter glossy gold for the word, and over a hero that carries a picture or video, while the header is still over it, a soft dark shade behind the whole logo (header::before, NOT .logo: below 380px .logo is
-   overflow:hidden and would cut the shade to a box). If he does not like the shade the word goes white like the rest of the header over the hero (his option 2) and the shade tests below change with it.
-   Then, after trying it, he said (27 Nov 19:26) «I like the new shade of the gold, keep it fixed, it must not go back to the old one anywhere on the platform»: the lighter gold is the word's colour on the header over the hero
-   AND after it, on the inner pages, in the menu, in the About section and on the orders page; only the shade is limited to the hero.
-   The shade is cut at the hero's bottom edge (--hcut, written by hdTone()) and fades to nothing at the edges of its own box (his screenshot of 27 Nov 14:23 showed it spilling onto the white page and the title under the hero,
-   with a faint box at its two ends); both are measured on the pixels: the screenshot with the shade and the screenshot without it.
-   The readability is measured on the pixels, not on the CSS: the same word over a light spray-coloured hero, glyph pixels against the picture under them (WCAG contrast), with the hero we serve ourselves so it does not depend
-   on what the owner saved. */
+/* «Élan», the word of the logo, and the tagline under it. Owner, 2026-12-02: «there is a dark halo round the logo in the header over the hero, deal with it», «the gold of Élan is bad, I do not like it anywhere on the platform or in the header»
+   and «the tagline is small, make the font thicker».
+   History: on 27 Nov the old gold measured 3.7:1 against the dark water behind the word and 1.1:1 against the white spray of his hero, so he tried a lighter gold with a soft dark shade behind the whole logo (his option 4) and said he liked the gold. On 2 Dec he rejected
+   both: the shade is a halo, and the pale gold is a washed-out yellow on the white page (median contrast of its pixels 1.8:1). What is guarded now (his option 2 for the hero):
+   - over a hero that carries a picture or video, while the header is still over it, the word is plain white like «Scents» and the tagline, and NOTHING dark is painted behind the logo (header::before is gone; the check is on the pixels: the logo box with the words hidden
+     against the same box with the whole header hidden);
+   - everywhere else (past the hero, an inner page, a hero without a picture, the menu, the About section, the orders page) it is one deeper metallic gold, never the old gold nor the pale one, and readable on white (median contrast of its pixels, measured on the screenshot);
+   - the tagline is bigger and thicker than before (no weight above 700 exists in IBM Plex Sans Arabic, so the thickness is the stroke) and still fits its column at every phone width (the logo column is only ~130px wide at 320px).
+   Measured on the pixels, with a hero picture of our own, so none of it depends on what the owner saved. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
@@ -18,15 +17,15 @@ let browser, server;
 test.before(async () => { server = await H.startServer(); browser = await pw.chromium.launch({ args: ['--no-sandbox'] }); });
 test.after(async () => { if (browser) await browser.close(); if (server) await server.stop(); });
 
-const MEDIA = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/test/spray.png';
-/* The worst case for a gold word: the colour of sea spray, a light grey-blue. */
-const SPRAY = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="#a9bcc4"/></svg>';
-const LIGHT_GOLD = 'rgb(255, 224, 138)';   // the first stop of the lighter gold, the word's colour everywhere
-const OLD_GOLD = 'rgb(243, 201, 79)';      // the first stop of the old `.gold`, which the word never goes back to
+const MEDIA = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/test/water.png';
+const svg = (fill) => '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="' + fill + '"/></svg>';
+const WATER = svg('#1d4357');   // the dark water of the owner's wave hero
+const GOLD_TOP = 'rgb(233, 196, 106)', GOLD_FOOT = 'rgb(184, 134, 27)';   // the first and the last stop of the gold the word has everywhere else
+const NOT_GOLDS = ['rgb(255, 224, 138)', 'rgb(246, 213, 106)', 'rgb(243, 201, 79)'];   // the pale gold of 27 Nov and the old `.gold`: the word never has them again
 
-async function openHome(size) {
+async function openHome(size, picture) {
   const { context } = await H.openContext(browser, server, size);
-  await context.route('**/storage/v1/object/public/site-media/**', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: SPRAY, headers: { 'access-control-allow-origin': '*' } }));
+  await context.route('**/storage/v1/object/public/site-media/**', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: picture || WATER, headers: { 'access-control-allow-origin': '*' } }));
   const page = await context.newPage();
   await page.goto(H.SITE + '/', { waitUntil: 'load' });
   await page.waitForFunction(() => window.ElanDesignLayer && ElanDesignLayer.current() !== null && typeof document.getElementById('mb').onclick === 'function', null, { timeout: 15000 });
@@ -42,150 +41,129 @@ async function setHero(page, withMedia) {
   await H.quiet(page);
 }
 const state = (page) => page.evaluate(() => {
-  const h = document.querySelector('header'), b = h.querySelector('.logo b'), s = getComputedStyle(h, '::before');
-  /* the width of what the visitor sees of the logo (the word, "Scents", the tagline), not of the .logo box, which a grid column can stretch far beyond it */
-  const parts = ['.logo b', '.logo span', '.logo small'].map((q) => { const r = document.createRange(); r.selectNodeContents(h.querySelector(q)); return r.getBoundingClientRect(); });   // the text, not a block that fills its column
-  const seen = Math.max.apply(null, parts.map((r) => r.right)) - Math.min.apply(null, parts.map((r) => r.left));
-  return { over: document.body.classList.contains('hd-over'), inner: document.body.classList.contains('inner'), halo: s.opacity, haloW: parseFloat(s.width), logoW: seen, gold: getComputedStyle(b).backgroundImage };
+  const h = document.querySelector('header'), b = h.querySelector('.logo b'), cs = getComputedStyle(b);
+  return { over: document.body.classList.contains('hd-over'), inner: document.body.classList.contains('inner'), bg: cs.backgroundImage, color: cs.color, fill: cs.webkitTextFillColor, before: getComputedStyle(h, '::before').content };
 });
-const settled = (page, want) => page.waitForFunction((o) => getComputedStyle(document.querySelector('header'), '::before').opacity === o, want, { timeout: 5000 });
+const SCROLL_PAST = () => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, document.getElementById('hero').getBoundingClientRect().height + 400); };
 
-/* The word's glyph pixels against the picture under them: the screenshot with the word and the screenshot with it hidden (the shade stays), the pixels that differ are the word. */
-async function wordContrast(page) {
-  const rect = await page.evaluate(() => { const b = document.querySelector('header .logo b').getBoundingClientRect(); return { x: Math.max(0, Math.floor(b.x)), y: Math.max(0, Math.floor(b.y)), width: Math.ceil(b.width), height: Math.ceil(b.height) }; });
-  const withWord = await page.screenshot({ clip: rect });
-  const hide = await page.addStyleTag({ content: 'header .logo b{visibility:hidden!important}' });
-  const without = await page.screenshot({ clip: rect });
-  await hide.evaluate((n) => n.remove());
-  return page.evaluate(async (pair) => {
-    const load = async (s) => { const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' })); const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0); return cx.getImageData(0, 0, bmp.width, bmp.height).data; };
-    const a = await load(pair[0]), b = await load(pair[1]);
-    const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-    const lum = (d, i) => 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]);
-    const ratios = [];
-    for (let i = 0; i < a.length; i += 4) {
-      if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) <= 24) continue;
-      const x = lum(a, i), y = lum(b, i); ratios.push((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05));
-    }
-    ratios.sort((p, q) => p - q);
-    return { n: ratios.length, median: ratios[Math.floor(ratios.length / 2)] || 0, readable: ratios.length ? ratios.filter((r) => r >= 3).length / ratios.length : 0 };
-  }, [withWord.toString('base64'), without.toString('base64')]);
+const PIXELS = `
+  const load = async (s) => { const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' })); const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0); return { w: bmp.width, h: bmp.height, d: cx.getImageData(0, 0, bmp.width, bmp.height).data }; };
+  const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const lum = (d, i) => 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]);`;
+const diffFn = new Function('pair', 'return (async () => {' + PIXELS + `
+  const a = await load(pair[0]), b = await load(pair[1]), ratios = [];
+  let max = 0;
+  for (let i = 0; i < a.d.length; i += 4) {
+    const v = Math.max(Math.abs(a.d[i] - b.d[i]), Math.abs(a.d[i + 1] - b.d[i + 1]), Math.abs(a.d[i + 2] - b.d[i + 2]));
+    if (v > max) max = v;
+    if (v <= 24) continue;
+    const x = lum(a.d, i), y = lum(b.d, i); ratios.push((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05));
+  }
+  ratios.sort((p, q) => p - q);
+  return { max, n: ratios.length, median: ratios[Math.floor(ratios.length / 2)] || 0, readable: ratios.length ? ratios.filter((r) => r >= 3).length / ratios.length : 0 };
+})()`);
+const compare = (page, a, b) => page.evaluate(diffFn, [a.toString('base64'), b.toString('base64')]);
+
+async function wordBox(page) {
+  return page.evaluate(() => { const b = document.querySelector('header .logo b').getBoundingClientRect(); return { x: Math.max(0, Math.floor(b.x)), y: Math.max(0, Math.floor(b.y)), width: Math.ceil(b.width), height: Math.ceil(b.height) }; });
 }
-
-/* The same clip with the shade and without it (the shade switched off): the largest per-channel difference over the whole clip and over its outer frame (two CSS pixels at the left, the right and the top). */
-async function shadeDiff(page, clip) {
-  const withShade = await page.screenshot({ clip, animations: 'disabled' });
-  const hide = await page.addStyleTag({ content: 'header::before{display:none!important}' });
-  const without = await page.screenshot({ clip, animations: 'disabled' });
+/* The word's glyph pixels against what is under them: the screenshot with the word and the screenshot with it hidden; the pixels that differ are the word. */
+async function wordContrast(page, onWhite) {
+  /* past the hero the header is a 20% white glass over whatever section is scrolled under it, so «on white» is measured with the glass made solid white */
+  const solid = onWhite ? await page.addStyleTag({ content: 'header{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' }) : null;
+  const clip = await wordBox(page);
+  const withWord = await page.screenshot({ clip });
+  const hide = await page.addStyleTag({ content: 'header .logo b{visibility:hidden!important}' });
+  const without = await page.screenshot({ clip });
   await hide.evaluate((n) => n.remove());
-  return page.evaluate(async (a) => {
-    const load = async (s) => { const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' })); const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0); return { d: cx.getImageData(0, 0, bmp.width, bmp.height).data, w: bmp.width, h: bmp.height }; };
-    const A = await load(a.pair[0]), B = await load(a.pair[1]), fr = Math.max(2, Math.round(2 * A.w / a.cssW));
-    const out = { max: 0, left: 0, right: 0, top: 0 };
-    for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) {
-      const i = (y * A.w + x) * 4, v = Math.max(Math.abs(A.d[i] - B.d[i]), Math.abs(A.d[i + 1] - B.d[i + 1]), Math.abs(A.d[i + 2] - B.d[i + 2]));
-      if (v > out.max) out.max = v;
-      if (x < fr && v > out.left) out.left = v;
-      if (x >= A.w - fr && v > out.right) out.right = v;
-      if (y < fr && v > out.top) out.top = v;
-    }
-    return out;
-  }, { pair: [withShade.toString('base64'), without.toString('base64')], cssW: clip.width });
+  if (solid) await solid.evaluate((n) => n.remove());
+  return compare(page, withWord, without);
+}
+/* Nothing but the words is painted in the logo's box: the box with the three words (and the shimmer line under them) hidden, against the same box with the whole header hidden. */
+async function shadeBehindLogo(page) {
+  const clip = await page.evaluate(() => {
+    const h = document.querySelector('header'), q = h.getBoundingClientRect();
+    const rs = ['.logo b', '.logo span', '.logo small'].map((s) => { const r = document.createRange(); r.selectNodeContents(h.querySelector(s)); return r.getBoundingClientRect(); });
+    /* 40px either side of the words, but never into the icons (they are not hidden in the first shot and would differ) */
+    const mid = (rs[0].left + rs[0].right) / 2, ics = Array.from(h.querySelectorAll('.ic, .ic button, .ic svg')).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+    const lb = Math.max.apply(null, [0].concat(ics.filter((r) => (r.left + r.right) / 2 < mid).map((r) => r.right))), rb = Math.min.apply(null, [innerWidth].concat(ics.filter((r) => (r.left + r.right) / 2 > mid).map((r) => r.left)));
+    const left = Math.max(lb, Math.min.apply(null, rs.map((r) => r.left)) - 40), right = Math.min(rb, Math.max.apply(null, rs.map((r) => r.right)) + 40);
+    return { x: Math.floor(left), y: Math.max(0, Math.floor(q.top)), width: Math.ceil(right - left), height: Math.max(8, Math.ceil(Math.min(q.height, innerHeight - q.top))) };
+  });
+  const words = await page.addStyleTag({ content: 'header .logo b,header .logo span,header .logo small,header .logo i{visibility:hidden!important}' });
+  const wordsOff = await page.screenshot({ clip, animations: 'disabled' });
+  await words.evaluate((n) => n.remove());
+  const all = await page.addStyleTag({ content: 'header{visibility:hidden!important}' });
+  const headerOff = await page.screenshot({ clip, animations: 'disabled' });
+  await all.evaluate((n) => n.remove());
+  return compare(page, wordsOff, headerOff);
 }
 
 for (const size of H.WIDTHS) {
-  test('at ' + size.width + 'px over a hero picture «Élan» is the lighter gold with the shade behind the logo, and it reads even over a light, spray-coloured picture', async () => {
+  test('at ' + size.width + 'px over a hero picture «Élan» is plain white, reads on the dark water, and nothing dark is painted behind the logo (owner, 2 Dec: the halo)', async () => {
     const { context, page } = await openHome(size);
     try {
       await setHero(page, true);
-      await settled(page, '1');
       const s = await state(page);
       assert.ok(s.over && !s.inner, 'the header is over the hero: ' + JSON.stringify(s));
-      assert.equal(s.halo, '1', 'the shade is on behind the logo');
-      assert.ok(s.gold.includes(LIGHT_GOLD), 'the word is the lighter gold: ' + s.gold);
-      assert.ok(s.haloW > s.logoW + 20, 'the shade is wider than what the visitor sees of the logo, so .logo\'s overflow:hidden below 380px does not cut it to a rectangle: ' + s.haloW + ' vs ' + s.logoW);
+      assert.equal(s.bg, 'none', 'no gold gradient on the word over the hero: ' + s.bg);
+      assert.equal(s.color, 'rgb(255, 255, 255)', 'the word is white over the hero');
+      assert.equal(s.fill, 'rgb(255, 255, 255)', 'and it is painted white, not through the letters');
+      assert.ok(s.before === 'none' || s.before === 'normal', 'the header has no ::before at all any more (it was the shade): ' + s.before);
       const c = await wordContrast(page);
       assert.ok(c.n > 300, 'the word was found in the screenshot: ' + JSON.stringify(c));
-      assert.ok(c.median >= 3.5, 'the word has a contrast of 3.5:1 or more against the picture under it (median of its pixels): ' + JSON.stringify(c));
-      assert.ok(c.readable >= 0.6, 'at least 60% of the word\'s pixels are at 3:1 or more (the owner\'s screenshot had 20%): ' + JSON.stringify(c));
+      assert.ok(c.median >= 4.5, 'white against the dark water has a contrast of 4.5:1 or more (median of the word\'s pixels): ' + JSON.stringify(c));
+      const shade = await shadeBehindLogo(page);
+      assert.ok(shade.max <= 2, 'with the words hidden the logo\'s box shows the picture and nothing else: no shade, no halo, no box (largest difference per channel ' + shade.max + ')');
     } finally { await context.close(); }
   });
 
-  test('at ' + size.width + 'px the shade is gone once the header is past the hero, on an inner page, and when the hero has no picture, while the word keeps the same lighter gold in all three', async () => {
+  test('at ' + size.width + 'px the word is the deeper metallic gold past the hero, on an inner page and over a hero without a picture, never the pale gold or the old one, and readable on white (owner, 2 Dec)', async () => {
     const { context, page } = await openHome(size);
     try {
+      const isGold = (s, where) => {
+        assert.ok(s.bg.includes(GOLD_TOP) && s.bg.includes(GOLD_FOOT), where + ': the metallic gold: ' + s.bg);
+        for (const old of NOT_GOLDS) assert.ok(!s.bg.includes(old), where + ': not the pale gold or the old one (' + old + '): ' + s.bg);
+      };
       await setHero(page, true);
-      await settled(page, '1');
       // scrolled past the hero: the header is over the white page
-      await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, document.getElementById('hero').getBoundingClientRect().height + 400); });
+      await page.evaluate(SCROLL_PAST);
       await page.waitForFunction(() => !document.body.classList.contains('hd-over'), null, { timeout: 5000 });
-      await settled(page, '0');
+      await H.quiet(page);
       let s = await state(page);
-      assert.equal(s.halo, '0', 'no shade once the header is past the hero');
-      assert.ok(s.gold.includes(LIGHT_GOLD) && !s.gold.includes(OLD_GOLD), 'past the hero the word is still the lighter gold, not the old one (owner, 27 Nov 19:26): ' + s.gold);
+      isGold(s, 'past the hero');
+      const c = await wordContrast(page, true);
+      assert.ok(c.n > 300, 'the word was found in the screenshot: ' + JSON.stringify(c));
+      assert.ok(c.median >= 2.8, 'on white the word has a contrast of 2.8:1 or more (median of its pixels; the pale gold had 1.8:1): ' + JSON.stringify(c));
       // back at the top, then an inner page
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForFunction(() => document.body.classList.contains('hd-over'), null, { timeout: 5000 });
-      await settled(page, '1');
       await page.evaluate(() => go('sec|brands'));
       await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 5000 });
-      await settled(page, '0');
+      await H.quiet(page);
       s = await state(page);
-      assert.equal(s.halo, '0', 'no shade on an inner page');
-      assert.ok(s.gold.includes(LIGHT_GOLD) && !s.gold.includes(OLD_GOLD), 'the word keeps the lighter gold on an inner page: ' + s.gold);
+      isGold(s, 'an inner page');
       await page.evaluate(() => { document.querySelector('#view .bc a[data-bc="0"]').click(); });
       await page.waitForFunction(() => !document.body.classList.contains('inner'), null, { timeout: 5000 });
-      // a hero with no picture is a white slot: the shade would sit on white
+      // a hero with no picture is a white slot: the word is gold there too
       await setHero(page, false);
-      await settled(page, '0');
       s = await state(page);
-      assert.equal(s.halo, '0', 'no shade over a hero without a picture');
-      assert.ok(s.gold.includes(LIGHT_GOLD) && !s.gold.includes(OLD_GOLD), 'the word is the lighter gold over a white hero too: ' + s.gold);
-    } finally { await context.close(); }
-  });
-
-  test('at ' + size.width + 'px the shade fades out to nothing at the edges of its own box and is cut at the bottom edge of the hero, so it never lands on the white page under the hero (owner, 27 Nov 14:23)', async () => {
-    const { context, page } = await openHome(size);
-    try {
-      await setHero(page, true);
-      await settled(page, '1');
-      const box = () => page.evaluate(() => { const h = document.querySelector('header'), q = h.getBoundingClientRect(), s = getComputedStyle(h, '::before'), w = parseFloat(s.width), t = parseFloat(s.height); return { x: q.left + q.width / 2 - w / 2, y: q.top + q.height / 2 - t / 2, width: w, height: t, mid: q.top + q.height / 2, hb: document.getElementById('hero').getBoundingClientRect().bottom, vw: innerWidth }; });
-      // 1. no hard edge: at the top of the page, the shade's own box against the same box without it
-      let g = await box();
-      // (on a phone the top of the box is above the screen, so its top edge cannot be seen and is only checked when it is on the screen)
-      const topOnScreen = g.y >= 2;
-      const edges = await shadeDiff(page, { x: Math.max(0, Math.floor(g.x)), y: Math.max(0, Math.floor(g.y)), width: Math.ceil(g.width), height: Math.ceil(g.height + Math.min(0, g.y)) });
-      assert.ok(edges.max >= 20, 'the shade paints something over the hero picture (otherwise the edge check below proves nothing): ' + JSON.stringify(edges));
-      assert.ok(edges.left <= 2 && edges.right <= 2 && (!topOnScreen || edges.top <= 2), 'the shade is gone at the left and the right edge of its box (and at the top edge when that is on the screen), so no faint rectangle shows (the first version left about 7/255 there): ' + JSON.stringify(edges));
-      // 2. the hero ends 30px under the middle of the header (the header is still over it): nothing of the shade below that edge
-      for (let i = 0; i < 4; i++) {
-        g = await box();
-        const off = g.hb - (g.mid + 30);
-        if (Math.abs(off) < 1) break;
-        await page.evaluate((d) => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollBy(0, d); }, off);
-        await H.quiet(page);
-      }
-      await settled(page, '1');
-      g = await box();
-      assert.ok(g.hb - g.mid > 20 && g.hb - g.mid < 40, 'the hero ends under the middle of the header: ' + JSON.stringify(g));
-      const cutAt = await page.evaluate(() => document.querySelector('header').style.getPropertyValue('--hcut'));
-      assert.ok(/^\d+px$/.test(cutAt) && parseInt(cutAt, 10) > 64 && parseInt(cutAt, 10) < 128, 'hdTone() tells the stylesheet how much of the box is still above the hero\'s edge (' + (g.hb - g.mid + 64) + 'px): ' + cutAt);
-      const above = await shadeDiff(page, { x: Math.max(0, Math.floor(g.x)), y: Math.max(0, Math.floor(g.y)), width: Math.ceil(g.width), height: Math.max(8, Math.floor(g.hb - g.y) - 2) });
-      assert.ok(above.max >= 20, 'above the hero\'s edge the shade is there: ' + JSON.stringify(above));
-      const below = await shadeDiff(page, { x: 0, y: Math.ceil(g.hb) + 1, width: g.vw, height: 60 });
-      assert.ok(below.max <= 1, 'under the hero\'s edge, on the white page, the shade paints nothing: ' + JSON.stringify(below));
+      isGold(s, 'a hero without a picture');
     } finally { await context.close(); }
   });
 }
 
-test('«Élan», the word of the logo, is the same lighter gold in the header, the menu, the About section and the orders page, and never the old gold (owner, 27 Nov 19:26)', async () => {
+test('«Élan», the word of the logo, is the same metallic gold in the header, the menu, the About section and the orders page (owner, 2 Dec)', async () => {
   const { context, page } = await openHome(H.WIDTHS[0]);
   try {
+    await setHero(page, false);   // over a white slot the header word is gold; over a picture it is white
     const look = (q) => page.evaluate((sel) => { const e = document.querySelector(sel); return e ? { bg: getComputedStyle(e).backgroundImage, filter: getComputedStyle(e).filter, clip: getComputedStyle(e).webkitBackgroundClip || getComputedStyle(e).backgroundClip } : null; }, q);
     const check = (name, l) => {
       assert.ok(l, name + ': the word is on the page');
-      assert.ok(l.bg.includes(LIGHT_GOLD) && l.bg.includes('rgb(246, 213, 106)') && !l.bg.includes(OLD_GOLD), name + ': the lighter gold, not the old one: ' + l.bg);
-      assert.match(l.filter, /drop-shadow/, name + ': with the soft edge that keeps it readable on white: ' + l.filter);
+      assert.ok(l.bg.includes(GOLD_TOP) && l.bg.includes(GOLD_FOOT), name + ': the metallic gold: ' + l.bg);
+      for (const old of NOT_GOLDS) assert.ok(!l.bg.includes(old), name + ': not the pale gold or the old one: ' + l.bg);
+      assert.match(l.filter, /drop-shadow/, name + ': with the one-pixel edge: ' + l.filter);
+      assert.doesNotMatch(l.filter, /2px/, name + ': an edge, not the blur that read as a smudge: ' + l.filter);
       assert.equal(l.clip, 'text', name + ': painted through the letters');
     };
     check('header', await look('header .logo b'));
@@ -197,5 +175,34 @@ test('«Élan», the word of the logo, is the same lighter gold in the header, t
     await orders.goto(H.SITE + '/account.html', { waitUntil: 'load' });
     await orders.waitForSelector('.acct-mark b', { timeout: 5000 });
     check('orders page', await orders.evaluate(() => { const e = document.querySelector('.acct-mark b'); return { bg: getComputedStyle(e).backgroundImage, filter: getComputedStyle(e).filter, clip: getComputedStyle(e).webkitBackgroundClip || getComputedStyle(e).backgroundClip }; }));
+  } finally { await context.close(); }
+});
+
+/* The tagline: bigger and thicker than the 7.5–9px, .25px stroke it had, and still whole inside its column at every phone width. The sizes are minimums so the owner's next taste is not a red build. */
+for (const [width, minSize] of [[320, 7], [340, 7], [360, 9], [375, 9], [390, 10], [430, 10], [480, 10], [600, 11], [820, 11], [1366, 11]]) {
+  test('at ' + width + 'px the tagline under the logo is bigger and thicker than before and fits inside the logo (owner, 2 Dec: «too small, make the font thicker»)', async () => {
+    const { context, page } = await openHome({ width, height: 800 });
+    try {
+      const t = await page.evaluate(() => { const s = document.querySelector('header .logo small'), cs = getComputedStyle(s), r = document.createRange(); r.selectNodeContents(s); const box = r.getBoundingClientRect(), l = document.querySelector('header .logo').getBoundingClientRect();
+        return { size: parseFloat(cs.fontSize), weight: cs.fontWeight, stroke: parseFloat(cs.webkitTextStrokeWidth), textW: box.width, textL: box.left, textR: box.right, logoL: l.left, logoR: l.right, fits: s.scrollWidth <= s.clientWidth + 0.5, text: s.textContent.trim() }; });
+      assert.ok(t.text.length > 10, 'the tagline is on the page');
+      assert.ok(t.size >= minSize, 'bigger than before (it was 8–9px): ' + t.size + 'px, wanted ' + minSize + 'px or more');
+      assert.ok(Number(t.weight) >= 700, 'bold: ' + t.weight);
+      assert.ok(t.stroke >= 0.45, 'and thickened with a stroke (the font has no weight above 700): ' + t.stroke + 'px');
+      assert.ok(t.fits, 'the whole tagline is inside its box, nothing is cut at the edges: ' + JSON.stringify(t));
+      assert.ok(t.textL >= t.logoL - 0.5 && t.textR <= t.logoR + 0.5, 'and inside the logo, which cuts what overflows it below 960px: ' + JSON.stringify(t));
+    } finally { await context.close(); }
+  });
+}
+
+test('over a hero picture the tagline and «Scents» stay white and get the same hair-line shadow as the header counters, with no shade behind them (owner, 2 Dec)', async () => {
+  const { context, page } = await openHome(H.WIDTHS[0]);
+  try {
+    await setHero(page, true);
+    const r = await page.evaluate(() => { const h = document.querySelector('header'), g = (q) => { const cs = getComputedStyle(h.querySelector(q)); return { color: cs.color, fill: cs.webkitTextFillColor, shadow: cs.textShadow }; }; return { small: g('.logo small'), span: g('.logo span'), b: g('.logo b') }; });
+    for (const k of ['small', 'span', 'b']) {
+      assert.equal(r[k].fill, 'rgb(255, 255, 255)', k + ' is white over the hero: ' + JSON.stringify(r[k]));
+      assert.match(r[k].shadow, /rgba\(0, 0, 0, 0\.4\) 0px 1px 2px/, k + ' has the hair-line shadow, not a halo: ' + r[k].shadow);
+    }
   } finally { await context.close(); }
 });

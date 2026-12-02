@@ -61,7 +61,8 @@ test('menu items are slightly larger than the old 13px, while the menu logo and 
   for (const rule of rules) assert.ok(px(rule, /font-size: (\d+)px/) >= 14, rule);
   assert.doesNotMatch(rules.join('\n'), /mlogo[^)]/);
   assert.match(base, /#menu a\.mlogo \.logo>div b\{font-size:32px!important\}/);
-  assert.match(base, /#menu a\.mlogo \.logo small\{[^}]*font-size:6\.5px!important/);
+  /* the menu's tagline was 6.5px; the owner (2 Dec 2026) found the tagline small everywhere, so it is 7.5px or more (header-logo-hero.chromium.js checks it fits) */
+  assert.ok(px(base, /#menu a\.mlogo \.logo small\{[^}]*font-size:([\d.]+)px!important/) >= 7.5);
 });
 
 test('the strip above the header is a little larger than the first flat version', () => {

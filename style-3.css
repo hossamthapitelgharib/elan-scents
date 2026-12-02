@@ -17,7 +17,7 @@ header .ic:last-child{justify-content:flex-end}
 .logo b{font-size:34px;font-weight:700}.logo span{font-size:16px;color:#111;font-weight:600}
 .logo i{display:block;height:2px;width:88%;margin:4px auto 0;background:linear-gradient(90deg,transparent,#f0c04a,#c8962a,#f0c04a,transparent);animation:bl 2.2s ease-in-out infinite}
 @keyframes bl{0%,100%{opacity:1}50%{opacity:0}}
-.logo small{font-size:7.5px;letter-spacing:1.6px;color:var(--ivory);white-space:nowrap}
+.logo small{font-size:9.5px;letter-spacing:1px;color:var(--ivory);white-space:nowrap}
 #hero{position:relative;height:calc(var(--app-vh,1vh) * 100);max-height:780px;aspect-ratio:9/16;width:100%;margin-top:0;background:radial-gradient(circle at 30% 20%,#f9e9cf,#e9d3b0 45%,#c7a677);display:flex;flex-direction:column;justify-content:flex-end;padding:0 18px 6px;gap:0}
 #hero .slot{position:absolute;inset:0;opacity:.0}
 .magic{text-align:center;padding:16px;border-radius:22px;background:transparent;cursor:pointer;animation:fl 4s ease-in-out infinite}
@@ -133,11 +133,11 @@ html{--p:0}
 #menu a.mlogo .logo>div{display:block;text-align:center}
 #menu a.mlogo .logo>div b{font-size:32px!important}
 #menu a.mlogo .logo>div span{font-size:15px!important}
-#menu a.mlogo .logo small{display:block;font-size:6.5px!important;letter-spacing:1.2px!important;margin-top:2px;text-align:center}
+#menu a.mlogo .logo small{display:block;font-size:7.5px!important;letter-spacing:.5px!important;margin-top:2px;text-align:center}
 #menu a.mlogo .logo i{margin-left:auto;margin-right:auto}
 header{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;padding:10px 8px!important}
 header .ic{gap:8px;flex-shrink:0}header .ic button{padding:4px;flex-shrink:0}header .ic svg{width:24px;height:24px}
-header .logo small{letter-spacing:1px!important;font-size:7.5px!important}
+header .logo small{letter-spacing:1px!important;font-size:11px!important}
 #lg{font-size:14px!important;font-weight:700}
 @media(max-width:380px){.logo b{font-size:30px}.logo span{font-size:14px}}
 footer{background:linear-gradient(180deg,#fffdf7,#f6efe0)!important;color:#2b2620!important;border-top:0;padding:34px 16px 96px!important}
@@ -408,8 +408,8 @@ body:has(#gh) header .ic svg{stroke:url(#gh)}
 html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .ic svg{stroke:#fff}
 html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header #lg{background:none;color:#fff;-webkit-text-fill-color:#fff}
 html:not(.hero-pending) body.bar-over:not(.inner):has(#hero[data-media]) #bar .gold{background:none;color:#fff;-webkit-text-fill-color:#fff}
-/* The tagline under the logo is plain black in the header, the menu page and the About section. */
-header .logo small,#menu .logo small,.alogo .logo small{font-family:'IBM Plex Sans Arabic','Segoe UI',Arial,sans-serif!important;font-weight:700!important;-webkit-text-stroke:.25px #000;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#000!important;-webkit-text-fill-color:#000!important;filter:none!important;text-shadow:none!important}
+/* The tagline under the logo is plain black in the header, the menu page and the About section. Owner, 2026-12-02: «the tagline is small, make the font thicker»: bigger sizes in style.css (header) and below (menu, About), and a .5px stroke on top of the bold (IBM Plex Sans Arabic has no weight above 700). */
+header .logo small,#menu .logo small,.alogo .logo small{font-family:'IBM Plex Sans Arabic','Segoe UI',Arial,sans-serif!important;font-weight:700!important;-webkit-text-stroke:.5px #000;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#000!important;-webkit-text-fill-color:#000!important;filter:none!important;text-shadow:none!important}
 /* The contact section has no pill under its title any more. */
 #contact h3{margin-bottom:20px}
 /* A phone field keeps its digits left-to-right but sits on the right like every other field in the Arabic form. */
@@ -426,22 +426,19 @@ html.hero-img:not(.hero-pending) body.bar-over:not(.inner) #bar .gold{background
 html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header button[data-n]:not([data-n="0"]):after{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 /* The word "Scents" and the tagline in the header follow the icons: white over the hero, then black once the header is past it
    (the menu page and the About section keep the black tagline). Same gates as the icons above, so a half-built hero never shows white text. */
-html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo span{color:#fff;-webkit-text-fill-color:#fff}
-html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo small{color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke-color:#fff}
-html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo span{color:#fff;-webkit-text-fill-color:#fff}
-html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo small{color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke-color:#fff}
-/* «Élan», the word of the logo, is one gold everywhere (owner, 2026-11-27: «the gold of Élan in the header is not clear against the hero» then, after trying the lighter gold over the wave hero:
-   «I like the new shade, keep it fixed, it must not go back to the old one anywhere on the platform»). Measured on his screenshot the old gold is 3.7:1 against the dark water behind the word and 1.1:1 against the white spray.
-   The lighter, glossier gold below is the word's colour in the header (over the hero and after it, on the inner pages), the menu page and the About section (all of them are `.logo b.gold`), and on the orders page (account.css, same stops).
+html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo span{color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo small{color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)!important}
+html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo span{color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo small{color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)!important}
+/* «Élan», the word of the logo (owner, 2026-12-02: «there is a dark halo round the logo in the header over the hero», and «the gold of Élan is bad, I do not like it anywhere on the platform or in the header»).
+   History: on 27 Nov the old gold was 3.7:1 against the dark water behind the word and 1.1:1 against the white spray; the pale glossy gold that replaced it (and the dark shade behind the logo, his option 4) was a washed-out yellow on the white page
+   (median contrast of its pixels 1.8:1) with a brown blur round it. Now it is his option 2: over a hero that carries a picture or video, while the header is still over it, the word is plain white like «Scents» and the tagline, with the same hair-line shadow the
+   header counters have, and there is no shade behind the logo (the pseudo-element that drew it, and the property hdTone() wrote to cut it at the hero's edge, are gone). Everywhere else (the header after the hero, the inner pages, the menu page, the About section: all `.logo b.gold`; and the orders page in account.css,
+   same stops) it is one deeper, metallic gold: light at the top of the letters, dark at the foot with a sharp horizon in the middle, and a one-pixel edge instead of a blur (median contrast on white 3.2:1, it was 1.8:1).
    Do not give the word another gradient: the old `.gold` above stays for the other gold words (brand names, the strip) and is not the logo's. */
-.logo b.gold{background:linear-gradient(135deg,#ffe08a 0%,#f0c04a 35%,#d9a63a 65%,#f6d56a 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 2px rgba(60,35,0,.55))}
-/* Over a hero that carries a picture or video a soft dark shade also sits behind the whole logo (the tagline too, which the spray swallowed). The owner's option 4, a trial he asked for: if he does not like it the word goes white like the rest of the header (his option 2).
-   The shade is on the header, not on .logo: below 380px .logo is overflow:hidden and would cut it to a box. It fades to nothing at the edges of its own box (closest-side, so no faint rectangle shows), and it is cut at the bottom edge of the hero:
-   hdTone() in app-core.js writes --hcut, how much of the box is still above that edge, so the shade never lands on the white page or the title under the hero (the owner's screenshot of 27 Nov 14:23 had it spilling there).
-   Same gates as the white text above (a hero that carries a picture or video, the header still over it, not an inner page). */
-header::before{content:'';position:absolute;left:50%;top:50%;width:min(420px,94%);height:128px;transform:translate(-50%,-50%);background:radial-gradient(ellipse closest-side,rgba(12,8,3,.66) 0%,rgba(12,8,3,.4) 64%,transparent 100%);clip-path:inset(0 0 calc(128px - var(--hcut,128px)) 0);opacity:0;transition:opacity .3s;pointer-events:none;z-index:-1}
-html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header::before,
-html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header::before{opacity:1}
+.logo b.gold{background:linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 0 rgba(90,55,0,.35))}
+html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo b.gold,
+html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo b.gold{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 /* The cart icon in the header is a little smaller than the other icons (the heart and the rest stay as they were). */
 header .ic button[data-sheet="cart"] svg{width:20px!important;height:20px!important}
 /* Owner, 2026-11-23: the menu, the search and the notification icons are the same size as the cart and the heart. The heart and the cart are drawn about 16px

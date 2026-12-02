@@ -147,17 +147,20 @@ test('«الرئيسية» of the trail returns to the place the visitor left th
   assert.match(core, /<div class="card wide art" data-go="col\|cats\|'\+i\+'">/, 'and the home Categories cards still link by position, so the ids of the owner\'s saved edits (hashed from that text) do not change');
 });
 
-test('«Élan», the word of the logo, is one lighter gold everywhere, never the old gold, with a soft shade behind the logo over the hero only, cut at the hero\'s edge and without a hard edge (owner, 27 Nov; header-logo-hero.chromium.js measures it)', () => {
-  const s3 = read('style-3.css'), acct = read('account.css');
-  const stops = /linear-gradient\(135deg,#ffe08a 0%,#f0c04a 35%,#d9a63a 65%,#f6d56a 100%\)/;
-  assert.match(s3, /\.logo b\.gold\{background:linear-gradient\(135deg,#ffe08a 0%,#f0c04a 35%,#d9a63a 65%,#f6d56a 100%\);-webkit-background-clip:text;background-clip:text;filter:drop-shadow\(0 1px 2px rgba\(60,35,0,\.55\)\)\}/, 'the word of the logo (header, menu, About section: all `.logo b.gold`) is the lighter gold with no condition at all: the old gold was 1.1:1 against the white spray of the owner\'s picture and he asked for the new one to stay everywhere (27 Nov 19:26)');
-  assert.doesNotMatch(s3, /hd-over[^{]*\.logo b\.gold\s*[,{]/, 'and it is not gated on the header being over the hero (the first version was, and went back to the old gold after the hero)');
-  assert.match(acct, /body\.acct \.acct-mark b \{[^}]*background: linear-gradient\(135deg, #ffe08a 0%, #f0c04a 35%, #d9a63a 65%, #f6d56a 100%\)[^}]*filter: drop-shadow\(0 1px 2px rgba\(60, 35, 0, \.55\)\)/, 'the orders page carries the same stops');
-  assert.doesNotMatch(acct.match(/body\.acct \.acct-mark b \{[^}]*\}/)[0], /#f3c94f|#8a5e0c/i, 'and not the old ones');
-  assert.match(s3, /header::before\{content:'';position:absolute;left:50%;top:50%;[^}]*radial-gradient\(ellipse closest-side,[^}]*transparent 100%\);clip-path:inset\(0 0 calc\(128px - var\(--hcut,128px\)\) 0\);opacity:0;[^}]*pointer-events:none;z-index:-1\}/, 'the shade belongs to the header (below 380px .logo is overflow:hidden and would cut it to a box), off by default, fades to nothing at the edges of its own box (closest-side: the first version left a faint rectangle) and is cut at the hero\'s bottom edge by --hcut (it spilled onto the white page and the title under the hero)');
-  assert.match(s3, /html\.hero-img:not\(\.hero-pending\) body\.hd-over:not\(\.inner\) header::before\{opacity:1\}/, 'and on only while the header is over a hero that carries a picture, the same gates as the white text beside it');
-  assert.doesNotMatch(s3, /header \.logo::before/, 'no shade on .logo itself');
-  assert.match(read('app-core.js'), /function hdTone\(\)\{[^\n]*hdC\.hd\.style\.setProperty\('--hcut',c\+'px'\)/, 'hdTone() keeps --hcut (how much of the shade is still above the hero\'s edge) up to date, on the one line the unit tests cut it out by');
+test('«Élan», the word of the logo, is plain white over the hero and one deeper metallic gold everywhere else, with NO shade behind the logo, and the tagline is bigger and thicker (owner, 2 Dec 2026; header-logo-hero.chromium.js measures it)', () => {
+  const s3 = read('style-3.css'), acct = read('account.css'), top = read('style.css');
+  const stops = 'linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%)';
+  assert.ok(s3.includes('.logo b.gold{background:' + stops + ';-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 0 rgba(90,55,0,.35))}'), 'the word of the logo (header, menu, About section: all `.logo b.gold`) is the deeper metallic gold with a one-pixel edge, with no condition at all: the pale gold of 27 Nov (#ffe08a…) measured 1.8:1 on white and the owner called it bad on 2 Dec');
+  assert.doesNotMatch(s3, /\.logo b\.gold\{[^}]*#ffe08a/, 'and the pale gold is gone from the word');
+  assert.match(acct, /body\.acct \.acct-mark b \{[^}]*background: linear-gradient\(180deg, #e9c46a 0%, #c8962a 48%, #8a5e0c 52%, #b8861b 100%\)[^}]*filter: drop-shadow\(0 1px 0 rgba\(90, 55, 0, \.35\)\)/, 'the orders page carries the same stops');
+  assert.doesNotMatch(acct.match(/body\.acct \.acct-mark b \{[^}]*\}/)[0], /#ffe08a|#f3c94f/i, 'and not the pale or the old ones');
+  assert.match(s3, /header \.logo b\.gold\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'over a hero that carries a picture the word is plain white with the hair-line shadow of the header counters (the owner\'s option 2)');
+  assert.doesNotMatch(s3, /header::before/, 'no shade behind the logo any more: the owner called it a dark halo (2 Dec)');
+  assert.doesNotMatch(s3 + top + read('app-core.js'), /--hcut/, 'and the --hcut that cut it at the hero\'s edge is gone with it');
+  assert.doesNotMatch(s3, /header \.logo::before/, 'no shade on .logo itself either');
+  const tag = s3.match(/header \.logo small,#menu \.logo small,\.alogo \.logo small\{[^}]*\}/)[0];
+  assert.match(tag, /-webkit-text-stroke:\.5px #000/, 'the tagline is thickened with a .5px stroke (IBM Plex Sans Arabic has no weight above 700; it was .25px)');
+  assert.match(top, /header \.logo small \{\s*font-size: 11px !important;/, 'and bigger: 11px on desktop and tablet (it was 9px)');
 });
 
 test('«إنشاء سيكشن» and «إنشاء كارت عطر» make a CARD with a size and a picture or video, not perfumes dropped on the page; the section card opens the page of its perfumes and the perfume card opens that perfume\'s page (owner, 28 Nov; section-cards.chromium.js measures it)', () => {

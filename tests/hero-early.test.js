@@ -405,6 +405,12 @@ test('the tagline is a heavier, clearer sans and the gold shimmer under the logo
   assert.match(rule, /font-family:'IBM Plex Sans Arabic'/);
   assert.match(rule, /font-weight:700!important/);
   assert.doesNotMatch(rule, /Playfair/);
+  /* owner, 2 Dec 2026: «the tagline is small, make the font thicker»: IBM Plex Sans Arabic has nothing above 700, so the thickness is a stroke of half a pixel or more (it was .25px) */
+  assert.ok(Number(rule.match(/-webkit-text-stroke:([\d.]+)px #000/)[1]) >= 0.45, 'the stroke is at least .45px');
+  const sizes = [...top.matchAll(/header \.logo small \{\s*font-size: ([^;]+?) !important;/g)].map((m) => m[1]);
+  assert.ok(sizes.length >= 5, 'the header tagline has its size in every breakpoint: ' + sizes.join(' | '));
+  assert.equal(sizes[0], '11px', 'the desktop and tablet tagline is 11px (it was 9px)');
+  assert.ok(sizes.every((z) => !/^[0-8](\.\d+)?px$/.test(z) || z === '7.5px'), 'no breakpoint keeps the old 8–9px sizes except the narrowest (7.5px, where the logo column is only ~130px): ' + sizes.join(' | '));
   assert.equal(Number(base.match(/\.logo i\{display:block;height:2px;width:(\d+)%/)[1]), 88);
   assert.equal(Number(top.match(/header \.logo i \{ width: (\d+)% !important; \}/)[1]), 80);
 });

@@ -24,8 +24,8 @@
 header .logo b { font-size: 48px !important; }
 header .logo span { font-size: 22px !important; }
 header .logo small {
-  font-size: 9px !important;
-  letter-spacing: 1.2px !important;
+  font-size: 11px !important;
+  letter-spacing: 1px !important;
   display: block !important;
 }
 
@@ -414,8 +414,8 @@ body.sheet-open {
   header .logo b { font-size: 48px !important; }
   header .logo span { font-size: 22px !important; }
   header .logo small {
-    font-size: 9px !important;
-    letter-spacing: 1.2px !important;
+    font-size: 11px !important;
+    letter-spacing: 1px !important;
     display: block !important;
   }
   header .logo i { width: 80% !important; }
@@ -490,8 +490,8 @@ body.sheet-open {
   header .logo b { font-size: 40px !important; }
   header .logo span { font-size: 18px !important; }
   header .logo small {
-    font-size: 8.5px !important;
-    letter-spacing: 1px !important;
+    font-size: clamp(9px, 2.65vw, 10.5px) !important;
+    letter-spacing: .5px !important;
     display: block !important;
   }
   header .ic { gap: 4px !important; }
@@ -613,13 +613,21 @@ body.sheet-open {
   header .logo b { font-size: 34px !important; }
   header .logo span { font-size: 16px !important; }
   header .logo small {
-    font-size: 8px !important;
-    letter-spacing: 0.8px !important;
+    font-size: 9px !important;
+    letter-spacing: .4px !important;
     display: block !important;
   }
   #cats > .cb > .card {
     height: auto !important;
     aspect-ratio: 4 / 3 !important;
+  }
+}
+
+/* The tagline is bigger since 2 Dec 2026 (owner: «too small»); on the narrowest phones the logo column is only ~130px wide, so it steps down there instead of being cut at the edges. */
+@media (max-width: 340px) {
+  header .logo small {
+    font-size: 7.5px !important;
+    letter-spacing: .2px !important;
   }
 }
 
