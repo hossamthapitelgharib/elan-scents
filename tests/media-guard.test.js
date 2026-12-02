@@ -246,3 +246,16 @@ test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes u
   assert.match(css, /\.elan-smartcard\.elan-empty-edit \{[^}]*dashed/, 'the editor shows a plain frame');
   assert.match(layer, /if \(!b\.image && !b\.video\) root\.classList\.add\(window\.ELAN_EDITOR_PREVIEW \? 'elan-empty-edit' : 'elan-empty'\)/, 'a card with neither picture nor video is marked empty');
 });
+
+test('«وصل حديثًا» و«قريبًا» (owner, 30 Nov – 1 Dec 2026): a section with nothing to show is hidden with its menu entry, and no waiting sentence fills an empty strip', () => {
+  /* the visitor never sees either section while it is empty, the editor sees it faded; nothing says "waiting" in a strip */
+  assert.match(core, /function sectionEmpty\(id\)\{return id==='soon'\?!\(DATA_READY&&ANNOUNCEMENTS\.length\):id==='new'\?!\(DATA_READY&&flagged\('new'\)\.length\):false\}/, 'both sections are empty until the catalog holds something for them');
+  assert.match(core, /\(s\[0\]=='soon'\|\|s\[0\]=='new'\)&&sectionEmpty\(s\[0\]\)\?' class="elan-nodata"'/, 'an empty one is marked elan-nodata (hidden for a visitor, faded in the editor)');
+  assert.match(core, /MENU_ORDER\.filter\(function\(i\)\{return !\(i==4&&sectionEmpty\('new'\)\)\}\)/, 'its menu entry goes with it');
+  const stripFn = (core.match(/function strip\(id\)\{[^\n]*\}/) || [''])[0];
+  assert.ok(stripFn.length > 20, 'strip() is found');
+  assert.doesNotMatch(stripFn, /بانتظار|wait/i, 'no strip writes a waiting sentence');
+  /* an empty strip adds no padding, so the gap between any two sections stays equal when one of them is empty or absent */
+  assert.match(css, /#main > section \.strip:empty \{ padding-top: 0; \}/, 'an empty strip takes no room');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'new-arrivals-section.chromium.js')), 'the browser guard for appearing and disappearing is there');
+});
