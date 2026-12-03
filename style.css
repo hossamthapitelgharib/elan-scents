@@ -1009,8 +1009,23 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 #offers .card.opair .artbg svg,
 #view .offers-grid .card.opair .artbg img,
 #view .offers-grid .card.opair .artbg svg { object-fit: fill !important; object-position: center center !important; }
-.card.opair h4 { font-family: 'El Messiri', sans-serif; font-size: 22px !important; line-height: 1.2; }
-.card.opair small { font-size: 12px; }
+/* The two cards of «باقات وعروض» carry no writing either (owner, 2026-12-02: «احذف الكلام من على كارت سيكشن باقات وكذلك كارت سيكشن عروض»), like the category cards: the name, the count and
+   «استعرض» are not drawn and neither is the dark fade that only helped read them. The words stay in the page for a screen reader and for the editor's names of the two cards. */
+.card.opair h4,
+.card.opair small,
+.card.opair .st {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.card.opair::after { display: none !important; }
 
 /* ---------- The two filters «باقات» and «عروض» ---------- */
 /* «باقات» and «عروض» are the first two cells of the filter grid, the same size as every other control of the panel (owner, 2026-11-29): the row itself takes no box */
@@ -1041,9 +1056,10 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 .elan-smartcard > .st {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-/* a card with no picture and no video yet is an empty banner: a visitor does not see a blank box, the editor shows a plain frame to put the picture in */
+/* a card with no picture and no video yet is an empty banner: a visitor does not see a blank box, the editor shows a plain frame to put the picture in. The frame is the card's own ring and a cream
+   fill, not a dashed line inside it (owner, 2026-12-02: a new card is selected, so the editor's full frame already surrounds it and the dashed one made a frame inside a frame). */
 .elan-block.elan-smart.elan-smartcard.elan-empty { display: none; }
-.elan-block.elan-smart.elan-smartcard.elan-empty-edit { outline: 1.5px dashed #c8962a; outline-offset: -5px; }
+.elan-block.elan-smart.elan-smartcard.elan-empty-edit { background-color: rgba(200, 150, 42, .12); }
 /* nothing to open (a section with no perfume, a perfume that is not on sale): a visitor does not see a dead end, the editor shows the card faded */
 .elan-block.elan-smart.elan-smartcard.elan-unavail { display: none; }
 .elan-block.elan-smart.elan-smartcard.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }

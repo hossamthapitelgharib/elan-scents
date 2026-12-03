@@ -153,7 +153,7 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
 
   test('at ' + size.width + 'px a card with no picture and no video yet is an empty card: nothing is written on it, a visitor does not see a blank box, the editor shows a plain frame, and a picture ends the emptiness', async () => {
     const d = blocks(); d.blocks[0].image = undefined; delete d.blocks[0].image;   // x-card1 has none; x-card2 and x-card3 keep theirs
-    const seen = async (page) => page.evaluate(() => { const c = document.querySelector('[data-elan-id="x-card1"]'), cs = getComputedStyle(c), h = c.querySelector('h4').getBoundingClientRect(); return { cls: c.className, display: cs.display, outline: cs.outlineStyle, w: Math.round(c.getBoundingClientRect().width), hw: h.width, hh: h.height }; });
+    const seen = async (page) => page.evaluate(() => { const c = document.querySelector('[data-elan-id="x-card1"]'), cs = getComputedStyle(c), h = c.querySelector('h4').getBoundingClientRect(); return { cls: c.className, display: cs.display, outline: cs.outlineStyle, bg: cs.backgroundColor, w: Math.round(c.getBoundingClientRect().width), hw: h.width, hh: h.height }; });
     const visitor = await openHome(size, d);
     try {
       const a = await seen(visitor.page);
@@ -166,7 +166,7 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
       await owner.page.evaluate(() => { window.ELAN_EDITOR_PREVIEW = true; document.documentElement.classList.add('elan-editing'); ElanDesignLayer.set(ElanDesignLayer.current()); });
       await owner.page.waitForFunction(() => document.querySelector('[data-elan-id="x-card1"].elan-empty-edit'), null, { timeout: 8000 });
       const b = await seen(owner.page);
-      assert.notEqual(b.display, 'none', 'the editor shows the frame'); assert.equal(b.outline, 'dashed'); assert.ok(b.w > 100, 'with a size of its own: ' + JSON.stringify(b));
+      assert.notEqual(b.display, 'none', 'the editor shows the frame'); assert.equal(b.outline, 'none', 'no dashed line inside the frame the editor draws'); assert.equal(b.bg, 'rgba(200, 150, 42, 0.12)', 'a plain pale-gold frame to put the picture in'); assert.ok(b.w > 100, 'with a size of its own: ' + JSON.stringify(b));
       assert.ok(b.hw <= 1 && b.hh <= 1, 'and writes nothing on it, not the name and not «استكشف المجموعة»: ' + JSON.stringify(b));
       await owner.page.evaluate(() => { const L = ElanDesignLayer, d = JSON.parse(JSON.stringify(L.current())); d.blocks[0].image = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/cccccccccccccccccccc.png'; L.set(d); });
       await owner.page.waitForFunction(() => { const c = document.querySelector('[data-elan-id="x-card1"]'); return c && !/elan-empty/.test(c.className) && c.dataset.elanMedia === 'image'; }, null, { timeout: 8000 });
@@ -223,6 +223,57 @@ test('in the editor a picture goes on the card of a perfume by one click and com
     assert.deepEqual(removed, { mediaRemoved: true });
     assert.deepEqual(await block(), { kind: 'perfume', image: null, video: null }, 'the picture is gone and the card is still a card');
     assert.equal(await fr.evaluate((i) => document.querySelector('[data-elan-id="' + i + '"]').hasAttribute('data-elan-media'), made), false);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+/* Owner, 2026-12-02 (18:53): «بنشأ كارت سيكشن… برفع الصورة عليه بتغيب قوى… وبعدها النافذة تقفل ومفيش صورة تظهر على وجه السكشن» (the same 3.7 MB picture went up four times and the database holds all four, but none was ever
+   put on a card). The cards «إنشاء سيكشن» makes are in a group, and the picture was refused for every card of a group, with the reason only in the small status line. The whole path is walked here the way the owner
+   walks it: the picture dialog of the editor window, «من الجهاز», a file, the dialog closing, the card showing it; a second picture on the same card says so in the red message; and the frame of each card says whose it is
+   (the name of the section or of the perfume) instead of «بلوك إضافي», which is how the owner knew nothing about the four frames he had made. */
+test('in the editor a picture uploaded from the device lands on a card of a group, the frames carry the section and perfume names, and a refusal is said out loud', async () => {
+  const { context, page, frame: fr, errors } = await openEditor({ width: 1366, height: 860 });
+  try {
+    const UP = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/dddddddddddddddddddd.png';
+    const posted = [];
+    await page.route('**/api/editor-upload', async (route) => {
+      posted.push({ type: route.request().headers()['content-type'], bytes: (route.request().postDataBuffer() || Buffer.alloc(0)).length });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, url: UP }) });
+    });
+    const made = await fr.evaluate(async () => await window.ElanEditMode.execute('group.create', { cards: [{ ref: 'x-sec01' }, { ref: 'x-per01' }, { ref: 'x-sec01' }], mode: 'grid', rows: 2, size: { ratio: [1, 1] } }));
+    assert.equal(made.elementIds.length, 3);
+    await fr.waitForFunction((i) => { const c = document.querySelector('[data-elan-id="' + i + '"] h4'); return c && c.textContent === 'عروض الأسبوع'; }, made.elementIds[0], { timeout: 10000 });
+    const names = () => fr.evaluate(() => window.ElanDesignLayer.elements().reduce((m, e) => { m[e.id] = e.name; return m; }, {}));
+    const n = await names();
+    assert.equal(n[made.elementIds[0]], 'كارت سيكشن عروض الأسبوع', 'the frame of a section card names the section, not «بلوك إضافي»');
+    await fr.waitForFunction((i) => { const c = document.querySelector('[data-elan-id="' + i + '"] h4'); return c && c.textContent === 'عطر ألف'; }, made.elementIds[1], { timeout: 10000 });
+    assert.equal((await names())[made.elementIds[1]], 'كارت سيكشن عطر ألف', 'and so does the second one: a card of a group is a section card');
+    const master = await fr.evaluate(() => window.ElanDesignLayer.elements().filter((e) => e.el.classList && e.el.classList.contains('msel')).map((e) => e.name));
+    assert.deepEqual(master, ['كارت Masterpieces'], 'the Masterpieces card is called by its name, not «كارت ١»');
+    const perfume = (await fr.evaluate(async () => (await window.ElanEditMode.execute('element.create', { kind: 'smart', ref: 'x-per01', semanticKind: 'perfume' })).elementId));
+    await fr.waitForFunction((i) => { const c = document.querySelector('[data-elan-id="' + i + '"] h4'); return c && c.textContent === 'عطر ألف'; }, perfume, { timeout: 10000 });
+    assert.equal((await names())[perfume], 'كارت عطر عطر ألف', 'a perfume card is called by its perfume');
+
+    const first = made.elementIds[0];
+    const card = () => fr.evaluate((i) => { const b = window.ElanEditMode._debug().blocks.filter((x) => x.id === i)[0], el = document.querySelector('[data-elan-id="' + i + '"]'); return { image: b.image || null, group: b.group || null, media: el && el.dataset.elanMedia || null, empty: el && el.classList.contains('elan-empty-edit') }; }, first);
+    assert.deepEqual(await card(), { image: null, group: made.group, media: null, empty: true });
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const pickFromDevice = async () => {
+      await page.evaluate((i) => { window.elanLiveMedia({ id: i, hasMedia: false }, {}); }, first);
+      await page.waitForSelector('#elanMediaDlg');
+      await page.click('#elanMediaDlg button:has-text("من الجهاز")');
+      await page.setInputFiles('#elanMediaDlg input[type=file]', { name: 'card.png', mimeType: 'image/png', buffer: PNG });
+      await page.waitForSelector('#elanMediaDlg', { state: 'detached', timeout: 15000 });
+    };
+    await pickFromDevice();
+    assert.equal(posted.length, 1, 'one upload'); assert.deepEqual(posted[0], { type: 'image/png', bytes: PNG.length }, 'the file went up exactly as chosen');
+    await fr.waitForFunction((i) => { const e = document.querySelector('[data-elan-id="' + i + '"]'); return e && e.dataset.elanMedia === 'image'; }, first, { timeout: 8000 });
+    assert.deepEqual(await card(), { image: UP, group: made.group, media: 'image', empty: false }, 'the picture is on the card, which is still in its group');
+    assert.equal(await page.evaluate(() => { const e = document.getElementById('liveError'); return e ? e.textContent : ''; }), '', 'and nothing was reported as wrong');
+    /* a second picture on the same card: the refusal is the red message, in words that say what to do, not a line in the status bar */
+    await pickFromDevice();
+    await page.waitForFunction(() => { const e = document.getElementById('liveError'); return e && /فيه صورة/.test(e.textContent); }, null, { timeout: 8000 });
+    assert.equal((await card()).image, UP, 'the first picture is untouched');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

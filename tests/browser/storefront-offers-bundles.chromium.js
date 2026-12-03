@@ -100,6 +100,11 @@ test('«باقات وعروض»: the home block and the page are two cards (5:7)
     assert.equal(home[1].count, 'عرضان', 'the offers card counts the two perfumes a store promotes');
     assert.equal(home[0].top, home[1].top, 'side by side in one row');
     for (const c of home) { assert.ok(Math.abs(c.w / c.h - 5 / 7) < 0.02, 'each card is 5:7 (' + c.w + 'x' + c.h + ')'); assert.ok(c.art, 'with a picture the owner can replace'); }
+    /* Owner, 2026-12-02: «احذف الكلام من على كارت سيكشن باقات وكذلك كارت سيكشن عروض». The words are in the page (a screen reader, the editor's frame names) but nothing of them is drawn on the card. */
+    const drawn = await page.evaluate(() => [...document.querySelectorAll('#offers .strip .card.opair h4, #offers .strip .card.opair small, #offers .strip .card.opair .st')].map((e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return { text: e.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), clip: cs.clipPath }; }));
+    assert.equal(drawn.length, 6, 'the name, the count and «استعرض» are still in the page, on each of the two cards');
+    for (const d of drawn) { assert.ok(d.text, 'with their words'); assert.ok(d.w <= 1 && d.h <= 1 && d.clip !== 'none', 'but not drawn: ' + JSON.stringify(d)); }
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('#offers .strip .card.opair')].map((c) => getComputedStyle(c, '::after').display).join()), 'none,none', 'and no dark fade over the picture that only helped read them');
     assert.ok(await noSideScroll(page), 'no sideways scroll on the home page');
     await shotEl(page, '#offers', 'home-offers-' + H.WIDTHS[0].name);
 

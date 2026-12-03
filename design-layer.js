@@ -298,6 +298,24 @@
   /* A free text has no box of its own (its slot is zero high), so the text inside is the element the editor selects and moves. */
   function blockNode(b) { return b.classList && b.classList.contains('elan-float') && b.firstElementChild ? b.firstElementChild : b; }
 
+  /* The name the editor's frame wears (owner, 2026-12-02: a section card said «بلوك إضافي» and the Masterpieces card «كارت ١», so he had to open «تعديل المحتوى» just to learn which section it was):
+     a card of a section or of a perfume carries the name of that section or perfume, the strip of a section its title, a card the words under its picture, and only a block with nothing
+     to call it by stays «بلوك إضافي». The words are the page's own (hidden from sight, still there), so this reads them rather than keeping a second name. */
+  function blockName(b) {
+    var kind = b.getAttribute && b.getAttribute('data-elan-kind'), isSmart = b.classList && b.classList.contains('elan-smart');
+    if (isSmart) {
+      var node = b.querySelector(kind ? 'h4' : 'h3'), t = node ? node.textContent.trim().slice(0, 24) : '';
+      return (kind === 'perfume' ? 'كارت عطر' : kind === 'section' ? 'كارت سيكشن' : 'سيكشن') + (t ? ' ' + t : '');
+    }
+    return 'بلوك إضافي';
+  }
+  function cardName(card, i) {
+    var h4 = card.querySelector('h4'), t = h4 ? h4.textContent.trim() : '';
+    if (!t && card.classList.contains('msel')) t = 'Masterpieces';   // the Masterpieces card is only its picture, with no words in it
+    if (!t) t = (card.getAttribute('aria-label') || '').trim();
+    return 'كارت ' + (t ? t.slice(0, 24) : (i + 1));
+  }
+
   /* Every element the editor can touch, with a stable id that does not change between renders. */
   function elements() {
     var out = [], seen = {}, seenDefault = {};
@@ -317,14 +335,13 @@
          so a design saved once for the default finds its title, its cards and its blocks on every page of the kind. */
       var pk = hash(pageKey() || 'page'), vn = 0, dn = 0;
       var vt = V.querySelector('h3'); if (vt) add('pg:' + pk + ':title', vt, 'title', 'عنوان الصفحة', 'pg:_:title');
-      Array.prototype.slice.call(V.querySelectorAll('[data-elan-custom]')).forEach(function (b) { var bid = b.getAttribute('data-elan-id'); add(bid, blockNode(b), 'block', 'بلوك إضافي', bid); });
+      Array.prototype.slice.call(V.querySelectorAll('[data-elan-custom]')).forEach(function (b) { var bid = b.getAttribute('data-elan-id'); add(bid, blockNode(b), 'block', blockName(b), bid); });
       Array.prototype.slice.call(V.querySelectorAll('.card')).forEach(function (card, i) {
         var tag = hash(card.getAttribute('data-go') || 'i' + i), base = 'pcard:' + pk + tag, id = base, dbase = 'pcard:_:' + tag, did = dbase;
         while (seen[id]) id = base + '-' + (++vn);
         while (seenDefault[did]) did = dbase + '-' + (++dn);
         seenDefault[did] = 1;
-        var h4 = card.querySelector('h4');
-        add(id, card, 'card', 'كارت ' + ((h4 && h4.textContent.trim().slice(0, 24)) || (i + 1)), did);
+        add(id, card, 'card', cardName(card, i), did);
       });
     }
     /* The parts of the page below the sections: about, contact and every part of the footer. */
@@ -354,7 +371,7 @@
     var main = document.getElementById('main');
     if (!main) return out;
     topNodes(main).forEach(function (c) {
-      if (c.hasAttribute('data-elan-custom')) { add(c.getAttribute('data-elan-id'), blockNode(c), 'block', 'بلوك إضافي'); return; }
+      if (c.hasAttribute('data-elan-custom')) { add(c.getAttribute('data-elan-id'), blockNode(c), 'block', blockName(c)); return; }
       if (c.tagName !== 'SECTION' || !c.id || ED.BUILTIN.indexOf(c.id) === -1) return;
       add('sec:' + c.id, c, 'section', 'سيكشن ' + (SEC_NAMES[c.id] || c.id));
       add('sec:' + c.id + ':title', c.querySelector('h3'), 'title', 'عنوان ' + (SEC_NAMES[c.id] || c.id));
@@ -362,8 +379,7 @@
       Array.prototype.slice.call(c.querySelectorAll('.card')).forEach(function (card, i) {
         var base = 'card:' + hash(c.id + '|' + (card.getAttribute('data-go') || 'i' + i)), id = base;
         while (seen[id]) id = base + '-' + (++n);
-        var h4 = card.querySelector('h4');
-        add(id, card, 'card', 'كارت ' + ((h4 && h4.textContent.trim().slice(0, 24)) || (i + 1)));
+        add(id, card, 'card', cardName(card, i));
       });
     });
     return out;

@@ -235,7 +235,7 @@ test('the design the owner saves from the editor keeps passing the schema (a sav
 test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes up as its own bytes, the banner has no dark veil, and nothing is written on the face of a section or perfume card', () => {
   /* the picture is uploaded untouched: a redraw into WebP .85 made the hero 280 KB from 2.5 MB and changed single pixels by up to 100 of 255 */
   assert.doesNotMatch(media, /toBlob|createImageBitmap|createElement\('canvas'\)|\bslim\b/, 'no step re-encodes an uploaded picture');
-  assert.match(media, /async function uploadPicture\(file, folder\) \{\s*var headers = \{ 'Content-Type': file\.type/, 'the chosen file is what is sent');
+  assert.match(media, /async function uploadPicture\(file, folder, onProgress\) \{\s*var headers = \{ 'Content-Type': file\.type/, 'the chosen file is what is sent');
   /* the banner shows its picture as it is: no veil over it, its words carry their own shadow */
   assert.doesNotMatch(layer, /\.elan-banner:before/, 'no dark layer over a banner picture');
   assert.match(layer, /\.elan-banner h3,\.elan-banner p\{[^}]*text-shadow:/, 'the words on a banner stay readable by their own shadow');
@@ -243,7 +243,8 @@ test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes u
   assert.match(css, /\.elan-smartcard > h4,\s*\.elan-smartcard > small,\s*\.elan-smartcard > \.st \{[^}]*clip: rect\(0 0 0 0\)/, 'the words are always visually hidden, in the page for a screen reader');
   assert.doesNotMatch(css, /html\.elan-editing \.elan-smartcard\[data-elan-media\]/, 'the editor does not bring the words or a gradient back');
   assert.match(css, /\.elan-block\.elan-smart\.elan-smartcard\.elan-empty \{ display: none; \}/, 'a visitor sees nothing for an empty card');
-  assert.match(css, /\.elan-smartcard\.elan-empty-edit \{[^}]*dashed/, 'the editor shows a plain frame');
+  assert.match(css, /\.elan-smartcard\.elan-empty-edit \{ background-color: rgba\(200, 150, 42, \.12\); \}/, 'the editor shows a plain pale-gold frame, and no dashed line inside the editor\'s own frame (owner, 2 Dec 2026)');
+  assert.doesNotMatch(css, /\.elan-smartcard\.elan-empty-edit \{[^}]*(dashed|outline)/, 'a dashed outline inside the frame the editor already draws is a frame inside a frame');
   assert.match(layer, /if \(!b\.image && !b\.video\) root\.classList\.add\(window\.ELAN_EDITOR_PREVIEW \? 'elan-empty-edit' : 'elan-empty'\)/, 'a card with neither picture nor video is marked empty');
 });
 
