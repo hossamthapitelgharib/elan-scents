@@ -419,10 +419,15 @@ test('a picture goes up exactly as it was chosen: the very same file, never redr
   const src = read('editor/editor-media.js');
   assert.doesNotMatch(src, /toBlob|createImageBitmap|createElement\('canvas'\)|getContext\(|image\/webp', 0\./, 'no step in the editor re-encodes a picture before it is sent');
   assert.doesNotMatch(src, /\bslim\b|SLIM_/, 'and nothing is left of the old slimming step');
-  const code = src.match(/async function uploadPicture\(file, folder\) \{[\s\S]*?\n  \}\n/)[0];
+  const code = src.match(/async function uploadPicture\(file, folder, onProgress\) \{[\s\S]*?\n  \}\n/)[0];
   const sent = [];
-  const fetch = async (url, options) => { sent.push({ url, options }); return { ok: true, json: async () => ({ ok: true, url: 'https://x.test/uploads/2026/a.png' }) }; };
-  const upload = vm.runInNewContext(code + ';uploadPicture', { fetch, encodeURIComponent, failure: (e) => new Error(e) });
+  class XHR {
+    constructor() { this.headers = {}; this.upload = {}; }
+    open(method, url) { this.method = method; this.url = url; }
+    setRequestHeader(k, v) { this.headers[k] = v; }
+    send(body) { sent.push({ url: this.url, options: { method: this.method, headers: this.headers, body } }); this.status = 200; this.responseText = JSON.stringify({ ok: true, url: 'https://x.test/uploads/2026/a.png' }); if (this.upload.onprogress) this.upload.onprogress({ lengthComputable: true, loaded: 1, total: 2 }); this.onload(); }
+  }
+  const upload = vm.runInNewContext(code + ';uploadPicture', { XMLHttpRequest: XHR, Object, JSON, Math, encodeURIComponent, failure: (e) => new Error(e) });
   for (const [type, name, size] of [['image/png', 'hero.png', 2517 * 1024], ['image/jpeg', 'a.jpg', 4 * 1024 * 1024], ['image/webp', 'b.webp', 900 * 1024], ['image/png', 'small.png', 30 * 1024]]) {
     const file = { type, name, size };
     sent.length = 0;

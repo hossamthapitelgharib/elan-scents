@@ -269,6 +269,6 @@ test('the picker sends a video to the signed address with the public key, shows 
   assert.match(picker, /setRequestHeader\('apikey', s\.apikey\)/);
   assert.match(picker, /x\.upload\.onprogress/);
   assert.match(picker, /isVideo \? 50 : 10\) \* 1024 \* 1024/);
-  assert.match(picker, /fetch\('\/api\/editor-upload', \{ method: 'POST'/, 'a picture still goes through the server');
+  assert.match(picker, /x\.open\('POST', '\/api\/editor-upload'\)/, 'a picture still goes through the server (a request that reports how much has gone)');
   assert.doesNotMatch(picker, /service|supabase\.co|localStorage|sessionStorage/);
 });

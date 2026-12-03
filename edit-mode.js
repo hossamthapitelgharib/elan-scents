@@ -832,7 +832,15 @@
     try { e.el.scrollIntoView({ block: 'nearest' }); } catch (_) { /* optional */ }
   }
 
-  function validBlock(b) { var n = ED.normalize({ version: ED.VERSION, blocks: [b] }, { strict: true }); return n.ok && n.design.blocks.length === 1; }
+  /* A card of a group (every card «إنشاء سيكشن» makes when it makes more than one) names its group, and a design that has the card but not the group is refused by the schema ("group is not defined"):
+     checked alone, such a card used to fail every check, so a picture could not be put on it, it could not be copied and it could not come back from the archive, and all that was said was
+     «رابط الصورة أو الفيديو مش مسموح» in the small status line (owner, 2026-12-02: the picture was uploaded four times and never appeared on the card). The check is given the card's own group. */
+  function validBlock(b) {
+    var d = { version: ED.VERSION, blocks: [b] };
+    if (b && typeof b.group === 'string') { var own = work && work.groups && work.groups[b.group]; d.groups = {}; d.groups[b.group] = own ? clone(own) : { mode: 'strip', rows: 1 }; }
+    var n = ED.normalize(d, { strict: true });
+    return n.ok && n.design.blocks.length === 1;
+  }
 
   /* A free text is glued to the element before it in the page order and travels with it. A new flow element that goes right after
      that element must go after its free texts too, or it would take them over. */

@@ -61,14 +61,21 @@
      were softer than the originals). Until then a PNG or JPEG over 500 KB was redrawn on a canvas and saved as WebP at quality .85: a 2.5 MB original became 280 KB, and the
      colour of single pixels was off by up to 100 of 255 along text and fine edges (PSNR 34-39 dB on the owner's twelve originals). A lossless WebP saves only about 16% on such a
      picture (2.1 MB for 2.5 MB), so nothing is worth changing: the file goes up as it is. A picture the server refuses for its size says so (file_too_large) and the owner decides. */
-  /* A picture is small: it goes through the server. */
-  async function uploadPicture(file, folder) {
+  /* A picture is small: it goes through the server. It is sent with a request that reports how much has gone (owner, 2026-12-02: «بتغيب قوى قوى» on a 3.7 MB picture, with only «بيترفع...» on
+     the screen and nothing to say it was moving): the same file as the body, the same headers and the same answer as before, only the percentage is told. */
+  async function uploadPicture(file, folder, onProgress) {
     var headers = { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) };
     if (folder) headers['X-Media-Category'] = folder;   // the library folder it was uploaded from
-    var r = await fetch('/api/editor-upload', { method: 'POST', credentials: 'same-origin', headers: headers, body: file });
-    var j = await r.json().catch(function () { return {}; });
-    if (!r.ok || !j.ok) throw failure(j.error || (r.status === 401 ? 'unauthorized' : 'upload_failed'));
-    return j.url;
+    var r = await new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest(); x.open('POST', '/api/editor-upload'); x.withCredentials = true;
+      Object.keys(headers).forEach(function (k) { x.setRequestHeader(k, headers[k]); });
+      if (onProgress) x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+      x.onload = function () { var body = {}; try { body = JSON.parse(x.responseText); } catch (_) { body = {}; } resolve({ status: x.status, body: body }); };
+      x.onerror = function () { reject(failure('upload_failed')); };
+      x.send(file);
+    });
+    if (r.status < 200 || r.status >= 300 || !r.body.ok) throw failure(r.body.error || (r.status === 401 ? 'unauthorized' : 'upload_failed'));
+    return r.body.url;
   }
   /* A video goes straight to the storage bucket (the server only signs the upload and, afterwards, checks the stored file and records it),
      so its size is limited by the bucket, not by the Worker. Same upload the Supabase library sends: a form with the file. */
@@ -135,8 +142,9 @@
           var file = f.files[0]; if (!file) return;
           var isVideo = /^video\//.test(file.type), limit = (isVideo ? 50 : 10) * 1024 * 1024;
           if (file.size > limit) { note.textContent = isVideo ? 'الفيديو أكبر من 50 ميجا. قصّه أو صغّر حجمه.' : 'الصورة أكبر من 10 ميجا.'; return; }
-          note.textContent = 'بيترفع...';
-          try { finish(isVideo ? await uploadVideo(file, function (pct) { note.textContent = 'بيترفع... ' + pct + '%'; }) : await uploadPicture(file)); }
+          var mb = (file.size / 1048576).toFixed(1), told = function (pct) { note.textContent = pct >= 100 ? 'وصلت، بيتحفظ في المكتبة...' : 'بيترفع... ' + pct + '% (' + mb + ' ميجا)'; };
+          note.textContent = 'بيترفع... 0% (' + mb + ' ميجا)';
+          try { finish(isVideo ? await uploadVideo(file, told) : await uploadPicture(file, undefined, told)); }
           catch (e) { note.textContent = messages(isVideo)[e.code] || 'الرفع فشل.'; }
         };
       }
@@ -160,7 +168,7 @@
 
   /* Uploads a file the way the picker does (a picture through the server, a video straight to storage) and gives back its address.
      Used by the library to move the old browser-only media into the cloud library. */
-  window.elanUploadMediaFile = function (file, onProgress, folder) { return /^video\//.test(file.type) ? uploadVideo(file, onProgress || function () {}, folder) : uploadPicture(file, folder); };
+  window.elanUploadMediaFile = function (file, onProgress, folder) { return /^video\//.test(file.type) ? uploadVideo(file, onProgress || function () {}, folder) : uploadPicture(file, folder, onProgress); };
   // Menu tool: put a picked image into the selected element.
   window.elanLiveMedia = async function (element, tool) {
     if (element && element.hasMedia) { busyNotice(element); return; }
