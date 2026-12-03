@@ -9,6 +9,11 @@
    if «حسابي» opens, fills only its EMPTY fields with plainly fake data, then shows what comes next.
    It NEVER presses «موافق» on the order page, so no order is created and nothing is sent to a store.
 
+   LIMIT (3 December 2026): the live site has Cloudflare Turnstile ON and Supabase Auth refuses any sign-up or password sign-in without a real
+   captcha token (400 captcha_failed), and a headless runner never gets one. So today only the VISITOR part works from here (cart, the «غير متاح
+   حاليًا» lock, the readiness answer); the signed-in part (حسابي, the order page) is covered by the mocked browser journeys, not by this script.
+   The TURNSTILE_STUB route below only lets the form send; it does not get past the server. Do not try to get around the captcha.
+
    The password is read from the environment and is never printed. Without TRIAL_EMAIL it leaves one test account (elan-livetest-…@example.com)
    with its cart rows and «حسابي» row: remove them after the run.
    Every step prints one STEP| line, the end prints RESULT| lines, and each screen is saved as a picture. */

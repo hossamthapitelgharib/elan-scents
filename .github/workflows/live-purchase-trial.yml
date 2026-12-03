@@ -7,6 +7,8 @@ name: Live purchase trial
 # The repository is PUBLIC, so a password must never be a workflow input (inputs show in the run page). To use an existing test account instead of opening
 # one, put its e-mail and password in the repository secrets TRIAL_EMAIL and TRIAL_PASSWORD (Settings > Secrets and variables > Actions); with them empty
 # the run opens a new account as above.
+# LIMIT (3 December 2026): Turnstile is ON live and Supabase Auth enforces the captcha on the server (sign-up and password sign-in without a real token answer
+# 400 captcha_failed), and a headless runner never gets a token, so only the visitor part of the trial works today; sign-in and what follows it do not.
 # scripts/live-purchase-trial.js prints STEP| / RESULT| / NET| / PROBLEM| lines and saves one picture per screen (the artifact «purchase-trial-shots»).
 
 on:
