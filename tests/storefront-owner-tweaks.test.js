@@ -28,6 +28,7 @@ function cartHarness(cart) {
     byId: (id) => (id === 'p1' ? { id: 'p1', pid: 'q1', offers: [] } : null),
     platformEligibleOffer: () => ({ storeProductId: 'sp1' }),
     trackGuestProduct: (...a) => calls.track.push(a),
+    markCartRemoved: () => {},
     saveCart: () => { calls.saved++; },
     cartChangeDrop: () => {},
     toast: (m) => calls.toasts.push(m)

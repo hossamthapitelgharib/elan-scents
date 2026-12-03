@@ -34,6 +34,7 @@ function harness({ lang = 'ar', auth = null, perfumes = [], announcements = [], 
   const fetches = [];
   const context = vm.createContext({ document, localStorage, window: {}, lang, AUTH: auth, PERFUMES: perfumes, ANNOUNCEMENTS: announcements, DATA_READY: dataReady, console,
     SB: { url: 'https://project.example.invalid', key: 'anon-key' }, Object, encodeURIComponent, RegExp, String, JSON,
+    clearCartIntentState: () => localStorage.removeItem('elan_cart_intents'),
     fetch: async (url, init) => { fetches.push({ url: String(url), init: init || {} }); return { ok: true, json: async () => [] }; },
     setTimeout: (fn) => { fn(); return 0; }, location: { reload: () => calls.push('reload') } });
   const texts = vm.runInContext(read('texts.js') + ';D', context);

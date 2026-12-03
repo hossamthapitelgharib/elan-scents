@@ -82,12 +82,14 @@ test('signing up and being signed in at once says registered, not the sign-in we
 
 const OUT = CORE.slice(CORE.indexOf('function logoutNow('), CORE.indexOf('function card('));
 const MAIL = CORE.slice(CORE.indexOf('function mailEvent('), CORE.indexOf('\nfunction ', CORE.indexOf('function mailEvent(') + 10));
+const CART_INTENTS = CORE.slice(CORE.indexOf('function clearCartIntentState()'), CORE.indexOf('\nfunction markCartRemoved('));
 function signOut(extra = {}) {
   const log = { reloaded: 0, session: {}, local: [] };
   log.order = [];
   log.badges = 0; log.sheetsClosed = 0;
   const context = vm.createContext(Object.assign({
     AUTH: null, LOGGING_OUT: false, CART: [{ sid: 's1', q: 2 }], FAVS: ['s1'], CART_REV: 0, FAV_REV: 0,
+    CART_SERVER_TOMBSTONES: [], CART_PENDING_REMOVALS: {}, CART_PENDING_ADDS: {},
     cartBadge: () => { log.badges++; }, favBadge: () => { log.badges++; }, closeSheet: () => { log.sheetsClosed++; },
     ElanAuth: { signOut: async () => { log.order.push('signOut'); } },
     fetch: async (url, init) => { log.order.push('mail'); log.mail = { url: String(url), init }; return { ok: true }; },
@@ -97,7 +99,7 @@ function signOut(extra = {}) {
     setTimeout, Promise, JSON
   }, extra));
   context.window = context;
-  vm.runInContext(MAIL + '\n' + OUT, context);
+  vm.runInContext(MAIL + '\n' + CART_INTENTS + '\n' + OUT, context);
   return { run: () => vm.runInContext('logoutNow()', context), log, context, read: (expr) => vm.runInContext(expr, context) };
 }
 
@@ -128,7 +130,7 @@ test('signing out empties the cart and favourites on screen at once and shuts ev
   assert.equal(o.read('LOGGING_OUT'), true);
   assert.ok(o.log.badges >= 2, 'both header counters are redrawn');
   assert.equal(o.log.sheetsClosed, 1, 'an open cart or favourites sheet is closed so it cannot show the old rows');
-  for (const key of ['elan_cart', 'elan_favs', 'elan_cart_owner', 'elan_favs_owner']) assert.ok(o.log.local.includes(key), key + ' is removed from the device');
+  for (const key of ['elan_cart', 'elan_favs', 'elan_cart_owner', 'elan_favs_owner', 'elan_cart_intents']) assert.ok(o.log.local.includes(key), key + ' is removed from the device');
   await settle();
   assert.equal(o.log.reloaded, 1);
 });

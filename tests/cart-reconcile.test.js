@@ -38,6 +38,8 @@ function setup({ perfumes = [], cart = [], saved = {} } = {}) {
     PERFUMES: perfumes, ANNOUNCEMENTS: [], CART: cart,
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } },
     saveCart: () => { context.saves = (context.saves || 0) + 1; }, cartBadge: () => {}, cartPulse: () => {},
+    markCartRemoved: (sid) => { (context.removedIntents ||= []).push(String(sid)); },
+    markCartAdded: (sid) => { (context.addedIntents ||= []).push(String(sid)); },
     trackGuestProduct: (...a) => tracked.push(a), toast: (m) => toasts.push(m), sheet: (k) => sheets.push(k),
     saves: 0
   };
