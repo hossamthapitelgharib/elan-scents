@@ -105,7 +105,8 @@ for (const size of H.WIDTHS) {
         /* the gold on white measures 2.7–3.2 depending on the machine's text rendering; on a capsule that is 86% white over black (a light grey) a little less, and on the old glass it was 1.0–1.5 */
         assert.ok(word.median >= 2.0, 'the gold «Élan» is readable over ' + name + ' (median contrast of its pixels): ' + JSON.stringify(word));
         const tag = await pieceContrast(page, 'header .logo small');
-        assert.ok(tag.median >= 5, 'the black tagline is readable over ' + name + ': ' + JSON.stringify(tag));
+        /* black 8–11px words with a .5px stroke: about 5 here and 4.9 on the CI machine (anti-aliased edges), against 1.0 over black without the capsule */
+        assert.ok(tag.median >= 4, 'the black tagline is readable over ' + name + ': ' + JSON.stringify(tag));
         const cart = await pieceContrast(page, 'header .ic button[data-sheet="cart"] svg');
         /* a thin gold stroke: 2.0 on pure white, 1.66–1.71 on the capsule, 1.39 over the magenta without it (over black alone it is brighter, 3.3, which is why black is not the case that was bad) */
         assert.ok(cart.n > 20 && cart.median >= 1.5, 'and so is the cart icon over ' + name + ': ' + JSON.stringify(cart));
