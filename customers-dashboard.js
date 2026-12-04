@@ -92,8 +92,8 @@ function renderCustomers(data) {
   }).join('') : '<div class="empty">لا يوجد عملاء مسجلون</div>';
   document.querySelector('#guestCustomers').innerHTML = visitors.length ? visitors.map(visitor => {
     const label = String(visitor.visitor_label || ''), target = `activity-guest-${escP(visitor.id)}`;
-    return `<article class="customer-row customer-row-expanded"><div class="customer-row-main"><strong>زائر، <code>${escP(label)}</code></strong><small>أول زيارة: ${escP(dateP(visitor.first_seen_at))}، آخر نشاط: ${escP(dateP(visitor.last_seen_at))}</small><button type="button" class="ghost activity-open" data-load-activity data-kind="guest" data-id="${escP(visitor.id)}" data-target="${target}">عرض السلة وسجل النشاط</button></div><div class="customer-cart"><b>${Number(visitor.cart_items_count || 0)} صنف</b><small>${numberP(Number(visitor.cart_units || 0))} قطعة في السلة</small></div><div id="${target}" class="customer-activity-panel" hidden></div></article>`;
-  }).join('') : '<div class="empty">لا يوجد زوار نشطون</div>';
+    return `<article class="customer-row customer-row-expanded"><div class="customer-row-main"><strong>هوية متصفح ضيف، <code>${escP(label)}</code></strong><small>أول زيارة: ${escP(dateP(visitor.first_seen_at))}، آخر نشاط: ${escP(dateP(visitor.last_seen_at))}</small><button type="button" class="ghost activity-open" data-load-activity data-kind="guest" data-id="${escP(visitor.id)}" data-target="${target}">عرض السلة وسجل النشاط</button></div><div class="customer-cart"><b>${Number(visitor.cart_items_count || 0)} صنف</b><small>${numberP(Number(visitor.cart_units || 0))} قطعة في السلة</small></div><div id="${target}" class="customer-activity-panel" hidden></div></article>`;
+  }).join('') : '<div class="empty">لا توجد سجلات ضيوف</div>';
   const pagination = data.pagination || {};
   if (pagination.registered) {
     customerOffsets.registered = Number(pagination.registered.offset) || 0;

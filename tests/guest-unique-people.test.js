@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const handler = require(path.join(root, 'api', 'guest-analytics'));
 const customerSource = fs.readFileSync(path.join(root, 'customers-dashboard.js'), 'utf8');
+const platformMarkup = fs.readFileSync(path.join(root, 'platform-dashboard.html'), 'utf8');
 
 const adminId = '45a6e52c-46c6-42e9-a730-9e5bec3dd201';
 const savedFetch = global.fetch;
@@ -107,4 +108,10 @@ test('the visitors tab shows the estimate of people next to the browser count, a
   click('all');
   await flush();
   assert.doesNotMatch(nodes.get('#allAnalyticsStats').innerHTML, /تقدير الأشخاص/);
+});
+
+test('the customer dashboard labels its unconverted rows as browser identities, not confirmed people', () => {
+  assert.match(platformMarkup, /سجلات متصفحات الضيوف\s*<b id="visitorCount">/);
+  assert.match(platformMarkup, /لا عدد أشخاص أو زوار في اللحظة الحالية[\s\S]*?حتى 400 يوم من آخر نشاط/);
+  assert.match(customerSource, /هوية متصفح ضيف/);
 });

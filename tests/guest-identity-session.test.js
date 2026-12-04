@@ -58,6 +58,22 @@ test('claim waits for an in-flight resolve so its stale Set-Cookie cannot follow
   assert.deepEqual(requests.filter(call => call.url === '/api/guest-cart').map(call => call.body.action), ['resolve', 'claim']);
 });
 
+test('claim resolves a stored key first and preserves it when the server reports claimed:false', async () => {
+  const key = '8ac7c4ab-02f0-4c2c-9cde-b29151ee7712';
+  const { identity, local, requests } = loadIdentity(call => {
+    if (call.url === '/api/guest-cart' && call.body.action === 'resolve')
+      return Promise.resolve(response({ ok: true, visitorId: 'guest-1', cart: [] }));
+    if (call.url === '/api/guest-cart' && call.body.action === 'claim')
+      return Promise.resolve(response({ ok: true, claimed: false, cart: 0 }));
+    return Promise.resolve(response({ ok: true, tracked: true }));
+  });
+  local.setItem('elan_guest_browser_key_v2', key);
+  const result = await identity.claim('registered-token');
+  assert.equal(result.claimed, false);
+  assert.deepEqual(requests.filter(call => call.url === '/api/guest-cart').map(call => call.body.action), ['resolve', 'claim']);
+  assert.equal(local.getItem('elan_guest_browser_key_v2'), key, 'a failed transfer must remain available for a later retry');
+});
+
 test('a different tab reloads when a successful claim removes the shared guest key', () => {
   const { local, fireStorage, reloads } = loadIdentity();
   const oldKey = '8ac7c4ab-02f0-4c2c-9cde-b29151ee7712';

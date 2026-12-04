@@ -322,8 +322,10 @@ module.exports = async (req, res) => {
     });
     if (!response.ok) return json(res, 502, { error: 'cart_transfer_failed' });
     const result = await response.json();
-    expireKeyCookie(req, res);
-    return json(res, 200, { ok: true, claimed: !!result.claimed, cart: Number(result.cart) || 0 });
+    const claimed = !!(result && result.claimed === true);
+    const blocked = !!(result && result.blocked === true);
+    if (claimed || blocked) expireKeyCookie(req, res);
+    return json(res, 200, { ok: true, claimed, ...(blocked ? { blocked: true } : {}), cart: Number(result && result.cart) || 0 });
   } catch (_) {
     return json(res, 502, { error: 'guest_sync_unavailable' });
   }

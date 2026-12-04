@@ -461,11 +461,18 @@
     function claim(token) {
       // without the visitor's consent there is no browser key and no guest basket to move: only the account's own visit starts
       if (!allowed()) return startSession(token).catch(function () {}).then(function () { return { ok: true, claimed: false, cart: 0 }; });
-      if (!readStoredKey() && !cachedKey && !hasSecureRandom())
+      if (!readStoredKey() && !cachedKey)
         return startSession(token).catch(function () {}).then(function () { return { ok: true, claimed: false, cart: 0 }; });
       return Promise.all([saveQueue.catch(function () {}), identification ? identification.catch(function () {}) : Promise.resolve()])
-        .then(function () { return request('claim', {}, token); }).then(function (result) {
-        if (result && result.ok) clearKey();
+        .then(function () { return resolve(); }).then(function (profile) {
+        // A key is not a guest identity until the server has resolved it. This also closes the
+        // page-start/login race where claim used to run before the delayed initial resolve.
+        if (profile && profile.blocked === true) return { ok: true, claimed: false, blocked: true, cart: 0 };
+        return request('claim', {}, token);
+      }).then(function (result) {
+        // A successful HTTP/RPC round trip is not itself a successful transfer. Keep the key
+        // on claimed:false so a later retry can still resolve and claim its guest record.
+        if (result && result.ok && (result.claimed === true || result.blocked === true)) clearKey();
         return startSession(token).catch(function () { return result; }).then(function () { return result; });
       });
     }

@@ -1,4 +1,4 @@
--- Run after guest_identity_revocation_barrier is applied, or together with that migration inside one rolled-back transaction.
+-- Run after guest_identity_revocation_barrier and guest_claim_only_on_success are applied.
 -- Every key, account, event, and cart here is synthetic; no test data survives ROLLBACK.
 begin;
 do $$
@@ -7,6 +7,10 @@ declare
   v_an text := md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text);
   v_other_fp text := md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text);
   v_other_an text := md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text);
+  v_missing_fp text := md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text);
+  v_missing_an text := md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text);
+  v_success_fp text := md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text);
+  v_success_an text := md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text);
   v_link_an text := md5(random()::text || clock_timestamp()::text) || md5(random()::text || clock_timestamp()::text);
   v_product uuid;
   v_customer uuid := gen_random_uuid();
@@ -68,6 +72,22 @@ begin
   insert into auth.users (id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, email_confirmed_at, created_at, updated_at)
   values (v_customer, 'authenticated', 'authenticated', 'fixture-' || v_customer::text || '@example.invalid', '', '{}'::jsonb, '{"full_name":"revocation-fixture"}'::jsonb, now(), now(), now());
   assert exists (select 1 from public.profiles where id = v_customer and role = 'customer'), 'synthetic account profile exists';
+
+  -- A false claim must not retire a key: the delayed initial resolve can still create its guest row.
+  v_result := public.claim_guest_browser_cart(v_missing_fp, v_missing_an, v_customer);
+  assert coalesce((v_result->>'claimed')::boolean, false) = false, 'a missing guest identity is not claimed';
+  assert not exists (select 1 from private.guest_identity_blocks where fingerprint_hash = v_missing_fp), 'a false claim must not install a claimed barrier';
+  v_profile := public.resolve_guest_browser(v_missing_fp, v_missing_an);
+  assert coalesce((v_profile->>'blocked')::boolean, false) = false and v_profile->>'visitorId' is not null, 'the same key can resolve after a false claim';
+  assert exists (select 1 from public.guest_visitors where fingerprint_hash = v_missing_fp and status = 'guest'), 'the retryable identity is retained';
+
+  -- A real successful transfer still removes the guest row and installs the short-lived barrier.
+  perform public.resolve_guest_browser(v_success_fp, v_success_an);
+  v_result := public.claim_guest_browser_cart(v_success_fp, v_success_an, v_customer);
+  assert coalesce((v_result->>'claimed')::boolean, false), 'a resolved guest identity is claimed';
+  assert exists (select 1 from private.guest_identity_blocks where fingerprint_hash = v_success_fp and reason = 'claimed' and expires_at > now()), 'a successful claim installs the barrier';
+  assert not exists (select 1 from public.guest_visitors where fingerprint_hash = v_success_fp), 'a successful claim removes the guest row';
+
   v_result := public.claim_guest_browser_cart(v_fp, v_an, v_customer);
   assert coalesce((v_result->>'blocked')::boolean, false) and coalesce((v_result->>'claimed')::boolean, true) = false, 'a refused identity is never claimed into an account';
 

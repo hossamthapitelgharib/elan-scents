@@ -50,6 +50,29 @@ test('claim transfers both server HMACs with the authenticated customer ID', asy
   assert.equal(payload.p_user_id, 'a6d53c31-c9d7-428a-82f4-c742bf923690');
 });
 
+test('a false claim remains retryable and does not expire the server browser key', async () => {
+  process.env.SUPABASE_URL = 'https://test.supabase.co'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'unit-test-server-secret';
+  global.fetch = async url => String(url).endsWith('/auth/v1/user')
+    ? response({ id: 'a6d53c31-c9d7-428a-82f4-c742bf923690' })
+    : response({ claimed: false, cart: 0 });
+  const res = cookieRes();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer unit-test-token', 'x-forwarded-proto': 'https' }, body: { action: 'claim', visitorKey } }, res);
+  assert.equal(res.out.status, 200);
+  assert.deepEqual(res.out.body, { ok: true, claimed: false, cart: 0 });
+  assert.equal(res.headers['Set-Cookie'], undefined, 'a false result must not retire the retry key');
+});
+
+test('a blocked false claim retires a key already suppressed by the server', async () => {
+  process.env.SUPABASE_URL = 'https://test.supabase.co'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'unit-test-server-secret';
+  global.fetch = async url => String(url).endsWith('/auth/v1/user')
+    ? response({ id: 'a6d53c31-c9d7-428a-82f4-c742bf923690' })
+    : response({ claimed: false, blocked: true, cart: 0 });
+  const res = cookieRes();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer unit-test-token', 'x-forwarded-proto': 'https' }, body: { action: 'claim', visitorKey } }, res);
+  assert.deepEqual(res.out.body, { ok: true, claimed: false, blocked: true, cart: 0 });
+  assert.equal(res.headers['Set-Cookie'], 'elan_gid=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax; Secure');
+});
+
 test('a retired key cannot receive a new HttpOnly cookie after a delayed resolve', async () => {
   useDatabase(() => response({ blocked: true, visitorId: null, status: 'guest', cart: [] }));
   const res = cookieRes();
