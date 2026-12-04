@@ -226,6 +226,7 @@
       },
       "ref": "x-c3kyi",
       "kind": "section",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/c4724f05de2fe16498b5.png",
       "group": "g-rlt8h"
     },
     {
@@ -237,6 +238,7 @@
       },
       "ref": "x-871ty",
       "kind": "section",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/ac2f89902340247a2ec3.png",
       "group": "g-rlt8h"
     },
     {
@@ -248,6 +250,7 @@
       },
       "ref": "x-4zhv8",
       "kind": "section",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/6d25f691c2abf89d3238.jpg",
       "group": "g-rlt8h"
     },
     {
@@ -259,6 +262,7 @@
       },
       "ref": "x-fwp82",
       "kind": "section",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/07dfcd346f1a1d818dbf.png",
       "group": "g-rlt8h"
     }
   ],
@@ -583,6 +587,30 @@
         "style": {
           "color": "#ffffff"
         }
+      },
+      "x-fvin0": {
+        "style": {
+          "color": "#ffffff",
+          "background": "#ffffff"
+        }
+      },
+      "x-z1hhu": {
+        "style": {
+          "color": "#ffffff",
+          "background": "#ffffff"
+        }
+      },
+      "x-nn7f9": {
+        "style": {
+          "color": "#ffffff",
+          "background": "#ffffff"
+        }
+      },
+      "x-ux0qx": {
+        "style": {
+          "color": "#ffffff",
+          "background": "#ffffff"
+        }
       }
     },
     "mobile": {
@@ -634,19 +662,19 @@
       },
       "x-ux0qx": {
         "w": 178,
-        "h": 178
+        "h": 267
       },
       "x-z1hhu": {
         "w": 178,
-        "h": 178
+        "h": 267
       },
       "x-nn7f9": {
         "w": 178,
-        "h": 178
+        "h": 267
       },
       "x-fvin0": {
         "w": 178,
-        "h": 178
+        "h": 267
       },
       "x-2zp51": {
         "w": 178,
