@@ -131,8 +131,8 @@ html{--p:0}
 #menu a.mlogo{display:block;padding:8px 0 16px;margin:0;text-align:center}
 #menu a.mlogo .logo{transform:none!important;text-align:center;margin:0 auto}
 #menu a.mlogo .logo>div{display:block;text-align:center}
-#menu a.mlogo .logo>div b{font-size:32px!important}
-#menu a.mlogo .logo>div span{font-size:15px!important}
+#menu a.mlogo .logo>div b{font-size:36px!important}
+#menu a.mlogo .logo>div span{font-size:17px!important}
 #menu a.mlogo .logo small{display:block;font-size:7.5px!important;letter-spacing:.5px!important;margin-top:2px;text-align:center}
 #menu a.mlogo .logo i{margin-left:auto;margin-right:auto}
 header{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;padding:10px 8px!important}
@@ -150,7 +150,7 @@ footer a{color:#8a5e0c!important;font-weight:500}
 .fch span{color:#6b655a}
 footer .copy{font-size:11px;margin-top:16px;opacity:.7}
 .disc{display:block;width:100%;max-width:360px;margin:26px auto 8px;padding:22px 18px 24px;border-radius:26px;border:2px solid #c8962a;background:#fff;text-align:center}
-.disc h4{font-family:'El Messiri',sans-serif;font-size:24px;line-height:1.5;font-weight:700}.disc h4.gold{filter:none}
+.disc h4{font-family:'El Messiri',sans-serif;font-size:24px;line-height:1.5;font-weight:700}.disc h4.gold{background:linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 0 rgba(90,55,0,.35))}
 .about #abIn .disc p{font-size:17px;font-weight:600;color:#17140f;margin:4px auto 16px;line-height:1.7}
 .disc .btn{padding:11px 30px;font-size:14px}
 footer{background:linear-gradient(180deg,#1a1610,#0d0b08)!important;color:#d9cfb8!important;border-top:0;padding:40px 18px 100px!important}
@@ -439,6 +439,26 @@ html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo small{col
 .logo b.gold{background:linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 0 rgba(90,55,0,.35))}
 html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo b.gold,
 html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo b.gold{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+/* The header over the pictures of cards and banners (owner, 2026-12-02: «the gold of the logo and the rest of the header elements is very bad when the header stands over the pictures of the cards, section, perfume or banner», and «I did not say cancel the header's transparency: find a nice, acceptable treatment»).
+   The glass of the header is untouched (20% white and a blur, growing with --p). What is added is a pale capsule behind each of its three groups (menu, notifications and search; the logo; favourites, cart and EN), 86% white, drawn by the group's own :before and growing with --p like the glass, and the same pale band behind the strip text above the header.
+   On the white page a white capsule cannot be seen, so nothing changes there; over a picture it is a small frosted lozenge that the gold, the black words and the counters read on, and the picture shows between the three of them. Over the hero (the white state above: white words) there is no capsule, it would hide them; it fades in as the white state ends.
+   No shadow and no dark edge, that was the halo he refused. */
+header .ic,header .logo{position:relative;isolation:isolate}
+header .ic:before,header .logo:before{content:"";position:absolute;z-index:-1;inset:-3px -5px;border-radius:999px;background:rgba(255,255,255,calc(var(--p)*.86));pointer-events:none;transition:opacity .2s}
+header .logo:before{inset:0;border-radius:16px}
+html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .ic:before,
+html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo:before,
+html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .ic:before,
+html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo:before{opacity:0}
+body:not(.bar-over) #bar{background:rgba(255,255,255,calc(var(--p)*.86))}
+/* «Élan» a little larger in the menu page and in the About section (owner, 2026-12-02: «make the size of Élan a bit bigger in the menu page and in عن إيلان سينتس»). The menu panel was a 135px strip above 480px wide, with 107px for the logo and the word already filling it,
+   so the panel is 190px like on a phone (style.css) and the word grows with the room the logo has (container units, 36px / 17px where they are not supported, up to 40px / 18.5px, and never wider than the room: the phone at 320px has 131px). The tagline keeps its size.
+   The About logo keeps its 1.25 scale and its tagline; only the two words grow (34px to 40px, 16px to 19px). */
+#menu a.mlogo{container-type:inline-size}
+#menu a.mlogo .logo>div b{font-size:min(40px,26.5cqw)!important}
+#menu a.mlogo .logo>div span{font-size:min(18.5px,12.4cqw)!important}
+.alogo .logo b{font-size:40px!important}
+.alogo .logo span{font-size:19px!important}
 /* The cart icon in the header is a little smaller than the other icons (the heart and the rest stay as they were). */
 header .ic button[data-sheet="cart"] svg{width:20px!important;height:20px!important}
 /* Owner, 2026-11-23: the menu, the search and the notification icons are the same size as the cart and the heart. The heart and the cart are drawn about 16px

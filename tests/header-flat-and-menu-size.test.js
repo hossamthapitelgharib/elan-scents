@@ -55,12 +55,13 @@ test('header icons and the language button are bigger than before and the logo b
   assert.match(phone, /header \.ic button \{ padding: 0 !important; \}/);
 });
 
-test('menu items are slightly larger than the old 13px, while the menu logo and tagline are untouched', () => {
+test('menu items are slightly larger than the old 13px, and the menu logo word is larger than the 32px it had (tagline untouched)', () => {
   const rules = top.match(/#menu a:not\(\.mlogo\) \{[^}]*\}/g);
   assert.equal(rules.length, 2, 'base rule and phone rule');
   for (const rule of rules) assert.ok(px(rule, /font-size: (\d+)px/) >= 14, rule);
   assert.doesNotMatch(rules.join('\n'), /mlogo[^)]/);
-  assert.match(base, /#menu a\.mlogo \.logo>div b\{font-size:32px!important\}/);
+  /* «Élan» was 32px here; the owner (2 Dec 2026) asked for it a bit bigger in the menu page: 36px where container units are missing, up to 40px otherwise (guarded on the pixels in header-over-cards.chromium.js) */
+  assert.ok(px(base, /#menu a\.mlogo \.logo>div b\{font-size:(\d+)px!important\}/) >= 36, 'the word of the menu logo is larger than the 32px it had');
   /* the menu's tagline was 6.5px; the owner (2 Dec 2026) found the tagline small everywhere, so it is 7.5px or more (header-logo-hero.chromium.js checks it fits) */
   assert.ok(px(base, /#menu a\.mlogo \.logo small\{[^}]*font-size:([\d.]+)px!important/) >= 7.5);
 });

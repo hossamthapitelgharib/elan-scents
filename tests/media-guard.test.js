@@ -248,6 +248,29 @@ test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes u
   assert.match(layer, /if \(!b\.image && !b\.video\) root\.classList\.add\(window\.ELAN_EDITOR_PREVIEW \? 'elan-empty-edit' : 'elan-empty'\)/, 'a card with neither picture nor video is marked empty');
 });
 
+test('الهيدر فوق صور الكروت، و«Élan» الأكبر في القائمة وفي «عن إيلان»، وذهبي «اكتشف عطرك»، وأسماء إطارات الكروت في المحرر (owner, 2–4 Dec 2026)', () => {
+  const s3 = read('style-3.css');
+  /* the header stays a glass (20% white and a blur); what makes the gold and the black words readable over the picture of a card is a pale capsule behind each of its three groups and a pale band behind the strip: no solid header, no shadow, no halo */
+  assert.match(s3, /header\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.2\)\)!important;-webkit-backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\);backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\)!important/, 'the glass of the header is untouched: the owner said «do not cancel its transparency»');
+  assert.match(s3, /header \.ic:before,header \.logo:before\{content:"";position:absolute;z-index:-1;inset:-3px -5px;border-radius:999px;background:rgba\(255,255,255,calc\(var\(--p\)\*\.86\)\);pointer-events:none/, 'a pale capsule behind each group of the header, growing with the glass');
+  assert.doesNotMatch(s3.match(/header \.ic:before,header \.logo:before\{[^}]*\}/)[0], /shadow|border:|blur|filter/, 'no shadow, no edge and no blur on the capsule: that was the halo');
+  assert.match(s3, /header \.logo:before\{inset:0;border-radius:16px\}/, 'the logo\'s capsule is the logo box (the logo cuts what overflows it below 960px)');
+  assert.match(s3, /html\.hero-img:not\(\.hero-pending\) body\.hd-over:not\(\.inner\) header \.logo:before\{opacity:0\}/, 'over the hero, where the words are white, there is no capsule');
+  assert.match(s3, /body:not\(\.bar-over\) #bar\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.86\)\)\}/, 'the strip above the header has its pale band once it is past the hero');
+  /* «Élan» a bit bigger: the menu panel is no longer a 135px strip above 480px, the word grows with its room, the About words are 40px and 19px */
+  assert.match(css, /#menu \{\s*padding-top: 64px !important;\s*width: 32% !important;\s*max-width: 190px !important;/, 'the menu panel is 190px at most, as on a phone, so the larger word has room');
+  assert.match(s3, /#menu a\.mlogo\{container-type:inline-size\}\s*#menu a\.mlogo \.logo>div b\{font-size:min\(40px,26\.5cqw\)!important\}/, 'the word in the menu grows with the room the logo has');
+  assert.match(s3, /\.alogo \.logo b\{font-size:40px!important\}\s*\.alogo \.logo span\{font-size:19px!important\}/, 'and in the About section');
+  /* «اكتشف عطرك مع Élan Scents» has the logo's gold */
+  assert.match(s3, /\.disc h4\.gold\{background:linear-gradient\(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%\);-webkit-background-clip:text;background-clip:text;filter:drop-shadow\(0 1px 0 rgba\(90,55,0,\.35\)\)\}/, 'the heading of the discovery card is the metallic gold of the logo');
+  /* in the editor the frame of a card is called by what it holds (the owner only found out the name of a section by opening «تعديل المحتوى»), and the two cards of «باقات وعروض» have no writing on them */
+  assert.match(layer, /function blockName\(b\) \{[\s\S]*'كارت عطر'[\s\S]*'كارت سيكشن'[\s\S]*'بلوك إضافي'/, 'a section card and a perfume card are named by their section or perfume, «بلوك إضافي» only for what has no name');
+  assert.match(layer, /function cardName\(card, i\) \{[\s\S]*'Masterpieces'/, 'the Masterpieces card is called Masterpieces, not «كارت ١»');
+  assert.match(css, /\.card\.opair h4,\s*\.card\.opair small,\s*\.card\.opair \.st \{[^}]*clip: rect\(0 0 0 0\)/, 'the cards of «باقات وعروض» draw no writing, it stays in the page');
+  assert.match(css, /\.card\.opair::after \{ display: none !important; \}/, 'and no dark fade that only helped read it');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'header-over-cards.chromium.js')), 'the browser guard for the capsules, the sizes and the gold is there');
+});
+
 test('«وصل حديثًا» و«قريبًا» (owner, 30 Nov – 1 Dec 2026): a section with nothing to show is hidden with its menu entry, and no waiting sentence fills an empty strip', () => {
   /* the visitor never sees either section while it is empty, the editor sees it faded; nothing says "waiting" in a strip */
   assert.match(core, /function sectionEmpty\(id\)\{return id==='soon'\?!\(DATA_READY&&ANNOUNCEMENTS\.length\):id==='new'\?!\(DATA_READY&&flagged\('new'\)\.length\):false\}/, 'both sections are empty until the catalog holds something for them');
