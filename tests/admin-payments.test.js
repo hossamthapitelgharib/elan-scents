@@ -217,7 +217,7 @@ test('every kind of discrepancy the database can open has a sentence on this pag
   }
   assert.ok(latest, 'the check is found');
   const kinds = new Set([...latest.matchAll(/'([a-z_]+)'/g)].map(match => match[1]));
-  assert.equal(kinds.size, 13, 'the pattern finds the kinds');
+  assert.equal(kinds.size, 17, 'the pattern finds the kinds');
   const { page } = load();
   for (const kind of kinds) {
     const markup = page.casesMarkup([{ id: 'd', kind, status: 'open', openedAt: '2026-12-01T11:00:00Z', requestId: 'r', trackingNumber: 'ELN-1', storeId: 's', storeName: 'متجر', detail: {} }]);
