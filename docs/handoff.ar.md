@@ -11,6 +11,10 @@
 
 ## مفتوح
 
+### 2026-12-05: فحص «Supabase Preview» أحمر على `main` لأن ترحيلين مطبَّقين على الحية بلا ملف في المستودع (ليسا من عمل نسخة الكتالوج)
+- الرسالة: «Remote migration versions not found in local migrations directory». المطبَّق على الحية ولا ملف له في `supabase/migrations/`: `20261204194517_stage3_discrepancy_closure` و`20261204200940_order_customer_numbering`. الفحص كان أخضر قبلهما (`8357ac4` و`239c0ee`) وترحيل الكتالوج `20261204193542_catalog_store_sync` ملفه مرفوع.
+- **المطلوب ممن طبّقهما** (منطقة المرحلة 3 وترقيم الطلب): رفع ملفيهما بالإصدارين نفسهما مع ملفي التراجع في `supabase/rollback/`. لم ألمسهما ولا أكتبهما من ذاكرتي (قاعدة CLAUDE.md: صاحبة الترحيل هي من ترفعه).
+
 ### 2026-12-05: **مزامنة كتالوج المتجر المربوط بنفسها** (المالك 4 ديسمبر: المتجر وحده المتحكم، بلا تدخل يدوي) — الباب والقاعدة مبنيان ومطبَّقان؛ يبقى المسحِّب والتنبيه (نسخة الكتالوج)
 - **ما صار:** الترحيل `20261204193542_catalog_store_sync` على الحية (جدول `catalog_sync_runs` ودوال `catalog_sync_begin/receive/finish` لـ`service_role` وحده)، والباب `POST /api/store-catalog-sync`، و`lib/catalog-intake.js` (قراءة الصورة والوصف والنوتات والمناسبات و«جديد» و«قريبًا» والعروض من كلام المتجر `words`). **عرض يحذفه المتجر من لقطته الكاملة يختفي وحده** (`stale`) ويعود حين يرسله؛ وحارس 15% يمنع متجرًا متعطّلًا لحظة من إفراغ كتالوجه. الشرح في `docs/catalog-ingestion.ar.md` القسم 10. اختباراته: `tests/catalog-store-sync.test.sql` (الحية داخل `ROLLBACK`) و`tests/store-catalog-sync-api.test.js` و`tests/catalog-intake.test.js`.
 - **مهم لمن يعمل على الطلبات (لا تغيير مني في الدفع ولا الطلبات):** فُحص على الحية أن `place_store_order` يشترط وجود العرض في `catalog_platform_offers` بالسعر والعملة نفسيهما، فعرض `stale` في سلة عميل يُرفض بـ`Product is not offered by this store`. لم أمسّ أي دالة دفع أو طلبات.
