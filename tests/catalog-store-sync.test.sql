@@ -8,6 +8,7 @@
 --   * a store that is merely broken for a moment cannot empty its catalog: a snapshot lacking more than 15% (and at least 5) of what is live hides nothing
 --     the first time ('held'), and is applied when the next complete snapshot lacks the same;
 --   * a partial run never hides anything; another store's offers and another data source's rows are never touched;
+--   * a held snapshot tells the platform admin once (the one that applies does not alert again);
 --   * a run of another store, a finished run and a missing run are refused; only the server (service_role) can call any of it.
 begin;
 
@@ -132,6 +133,8 @@ begin
   v_fin := public.catalog_sync_finish(v_s, v_run, true);
   perform pg_temp.must(v_fin ->> 'status' = 'held' and (v_fin ->> 'stale_marked')::int = 0 and (v_fin ->> 'stale_candidates')::int = 43, 'a snapshot that lacks almost everything hides nothing the first time: ' || v_fin::text);
   perform pg_temp.must((select count(*) from public.store_products where store_id = v_s and data_source = 'store_catalog' and sync_status = 'synced') = 43, 'all 43 offers are still synced');
+  perform pg_temp.must((select count(*) from public.notifications where type = 'catalog_sync_held' and store_id = v_s and recipient_role = 'platform_admin') = 1,
+                       'the held snapshot tells the platform admin once');
   -- the same thing again: now it is believed
   update public.store_products set last_synced_at = now() - interval '1 hour' where store_id in (v_s, v_t);
   v_run2 := public.catalog_sync_begin(v_s, 'store_catalog');
@@ -140,6 +143,7 @@ begin
     jsonb_build_object('brand', v_brand, 'name', 'Aurora', 'size_ml', 100, 'price', 1010, 'stock_quantity', 5, 'product_url', 'https://s.example/aurora')), 'store_catalog');
   v_fin := public.catalog_sync_finish(v_s, v_run2, true);
   perform pg_temp.must(v_fin ->> 'status' = 'ok' and (v_fin ->> 'stale_marked')::int = 43, 'the second identical snapshot is applied: ' || v_fin::text);
+  perform pg_temp.must((select count(*) from public.notifications where type = 'catalog_sync_held' and store_id = v_s) = 1, 'the snapshot that applies does not alert again');
   perform pg_temp.must((select count(*) from public.store_products where store_id = v_s and data_source = 'store_catalog' and sync_status = 'synced') = 1, 'only Aurora is left synced');
   -- what the store stopped sending is invisible everywhere a shopper or an order reads the catalog (the eligible-offer layer requires 'synced'):
   -- the 40 bulk perfumes were the store's only offers of those perfumes; Aurora, T's Cirrus and the other data source's row are what is left
