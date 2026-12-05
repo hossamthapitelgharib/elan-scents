@@ -52,6 +52,7 @@ module.exports = {
     'signup-carry': () => require('../api/signup-carry.js'),
     'store-dashboard-orders': () => require('../api/store-dashboard-orders.js'),
     'store-catalog-figures': () => require('../api/store-catalog-figures.js'),
+    'store-catalog-sync': () => require('../api/store-catalog-sync.js'),
     'store-integrations': () => require('../api/store-integrations.js'),
     'store-order-cancelled': () => require('../api/store-order-cancelled.js'),
     'store-order-readiness': () => require('../api/store-order-readiness.js'),
