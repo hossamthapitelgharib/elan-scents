@@ -611,6 +611,46 @@
           "color": "#ffffff",
           "background": "#ffffff"
         }
+      },
+      "card:3a4fur": {
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/ede9bdbe0c8196ebc645.png"
+        }
+      },
+      "card:12yc9u6": {
+        "noMedia": true
+      },
+      "card:yi1wy8": {
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/580cd585727bc34ca65a.png"
+        }
+      },
+      "card:yxmyor": {
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/60d990a8f9853651d5aa.png"
+        }
+      },
+      "card:1qbuy4t": {
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/1988e26c7b6c7e9abe91.png"
+        }
+      },
+      "card:l18wkx": {
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/dfda6130eb97762778cb.png"
+        }
+      },
+      "card:2h6tn1": {
+        "noMedia": true
+      },
+      "card:144wqxw": {
+        "noMedia": true
+      },
+      "card:144hsdb": {
+        "noMedia": true
+      },
+      "card:144k9xn": {
+        "noMedia": true
       }
     },
     "mobile": {
@@ -691,6 +731,14 @@
       "x-z6rad": {
         "w": 178,
         "h": 267
+      },
+      "card:1qbuy4t": {
+        "w": 300,
+        "h": 450
+      },
+      "card:12yc9u6": {
+        "w": 300,
+        "h": 450
       }
     }
   },
