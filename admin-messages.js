@@ -12,8 +12,8 @@ const AdminMessages = (() => {
     const toNotice = kind.href === '#first-notices' && message.trackingNumber;
     return `<li class="message tone-${escP(kind.tone)}${message.isRead ? '' : ' is-unread'}" data-message-id="${escP(message.id)}">`
       + `<span class="message-dot" aria-hidden="true"></span>`
-      + `<div class="message-body"><div class="message-top"><b>${escP(message.title || kind.label)}</b>${chip(kind.label, kind.tone)}${message.isRead ? '' : '<span class="message-new">جديدة</span>'}</div>`
-      + `${message.body ? `<p>${escP(message.body)}</p>` : ''}`
+      + `<div class="message-body"><div class="message-top"><b>${escT(message.title || kind.label)}</b>${chip(kind.label, kind.tone)}${message.isRead ? '' : '<span class="message-new">جديدة</span>'}</div>`
+      + `${message.body ? `<p>${escT(message.body)}</p>` : ''}`
       + `<div class="message-meta"><time>${escP(dateP(message.createdAt))}</time>${message.trackingNumber ? `<span dir="ltr">${escP(message.trackingNumber)}</span>` : ''}</div></div>`
       + `<div class="message-actions">${toNotice ? '<a class="ghost" href="#first-notices">قراءة الإشعار الأول</a>' : ''}${message.isRead ? '' : `<button class="ghost" type="button" data-message-read="${escP(message.id)}">تمت القراءة</button>`}</div></li>`;
   }

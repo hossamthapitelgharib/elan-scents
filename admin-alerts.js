@@ -266,7 +266,7 @@ const AdminAlerts = (() => {
   function stripMarkup() {
     const shown = state.strip.slice(0, MAX_STRIP);
     const more = state.strip.length - shown.length;
-    return shown.map(item => `<li class="alert-item tone-${escP(item.tone)}" data-alert-id="${escP(item.id)}"><div class="alert-text"><b>${escP(item.title)}</b>${item.body ? `<span>${escP(item.body)}</span>` : ''}<time>${escP(timeText(item.createdAt))}</time></div><div class="alert-actions"><a class="alert-open" href="${escP(item.href)}" data-alert-open="${escP(item.id)}">افتح</a>${item.synthetic ? '' : `<button type="button" data-alert-read="${escP(item.id)}">تمت القراءة</button>`}<button type="button" class="alert-hide" data-alert-hide="${escP(item.id)}" aria-label="إخفاء التنبيه">إخفاء</button></div></li>`).join('')
+    return shown.map(item => `<li class="alert-item tone-${escP(item.tone)}" data-alert-id="${escP(item.id)}"><div class="alert-text"><b>${escT(item.title)}</b>${item.body ? `<span>${escT(item.body)}</span>` : ''}<time>${escP(timeText(item.createdAt))}</time></div><div class="alert-actions"><a class="alert-open" href="${escP(item.href)}" data-alert-open="${escP(item.id)}">افتح</a>${item.synthetic ? '' : `<button type="button" data-alert-read="${escP(item.id)}">تمت القراءة</button>`}<button type="button" class="alert-hide" data-alert-hide="${escP(item.id)}" aria-label="إخفاء التنبيه">إخفاء</button></div></li>`).join('')
       + (more > 0 ? `<li class="alert-more"><a href="#messages">و${escP(numberP(more))} ${more === 1 ? 'تنبيه آخر' : 'تنبيهات أخرى'} في الرسائل</a></li>` : '');
   }
   function render() {

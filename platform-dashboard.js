@@ -134,7 +134,8 @@ function renderStats(orders, customers) {
   } else problems.push(errorTextP(orders.reason, 'تعذر تحميل ملخص الطلبات.'));
   if (customers.status === 'fulfilled') {
     const counts = customers.value.counts || {};
-    cards.push(['عملاء مسجلون', numberP(counts.registered)], ['الزوار', numberP(counts.visitors)]);
+    cards.push(['عملاء مسجلون', numberP(counts.registered)], ['الزوار', numberP(counts.visitors)],
+      ['حسابات محذوفة', counts.deletedAccounts === null || counts.deletedAccounts === undefined ? '—' : numberP(counts.deletedAccounts)]);
   } else problems.push(errorTextP(customers.reason, 'تعذر تحميل ملخص العملاء.'));
   $('#stats').innerHTML = statMarkup(cards);
   const box = $('#platformError');

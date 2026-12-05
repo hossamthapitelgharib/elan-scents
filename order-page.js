@@ -1,8 +1,6 @@
 /* Élan Scents: the order page (steps 2 to 6 of docs/purchase-flow-final.ar.md), shown in the storefront's sheet after «تنفيذ الطلب».
-   1. The page is filled from «حسابي» (read fresh every time it opens) and from the cart. It shows the order's own tracking number (reserved by
-      /api/order-draft, so the number the customer saw is the number the order gets), the store, the date and time, every line with the number it
-      will carry (the tracking number then -01, -02 ... in the byte order of the store product id, the same order the database numbers them in),
-      the prices, the shipping (the store decides it inside its payment window) and the total of the products.
+   1. The page is filled from «حسابي» (read fresh every time it opens) and from the cart. It shows the platform, the store, the customer's number (from
+      /api/order-draft) and the date and time, every line in the byte order of the store product id (the order the database numbers them in), the prices, the shipping (the store decides it inside its payment window) and the total of the products.
       The customer can edit here the same details «حسابي» holds (phone, address, shipping address, another recipient, delivery notes; the name
       and the e-mail are locked) and the quantities, within the stock. Edits live in the page only: nothing is written until «موافق».
    2. «موافق» first saves the details to «حسابي» (a save that fails stops everything: the order is not sent), then sends the order
@@ -29,7 +27,7 @@
 
   var UI = {
     ar: {
-      title: 'مراجعة طلبك', loading: 'جارٍ تجهيز صفحة طلبك…', trackNo: 'رقم تتبع Élan Scents', store: 'المتجر', when: 'التاريخ والوقت',
+      title: 'مراجعة طلبك', loading: 'جارٍ تجهيز صفحة طلبك…', trackNo: 'رقم تتبع Élan Scents', platform: 'المنصة', platformName: 'Élan Scents', customerNo: 'رقم العميل', store: 'المتجر', when: 'التاريخ والوقت',
       lines: 'منتجات الطلب', lineNo: 'رقم السطر', qtyLess: 'إنقاص الكمية', qtyMore: 'زيادة الكمية', egp: 'ج.م',
       subtotal: 'إجمالي المنتجات', shipping: 'الشحن', shippingLater: 'يحدده المتجر في نافذة الدفع', total: 'إجمالي المنتجات',
       approve: 'موافق', cancel: 'إلغاء',
@@ -55,7 +53,7 @@
       paidTitle: 'تم تأكيد طلبك', paidText: 'وصلنا تأكيد الدفع، وسيجهّز المتجر طلبك. تابع حالته من «طلباتي».'
     },
     en: {
-      title: 'Review your order', loading: 'Preparing your order page…', trackNo: 'Élan Scents tracking number', store: 'Store', when: 'Date and time',
+      title: 'Review your order', loading: 'Preparing your order page…', trackNo: 'Élan Scents tracking number', platform: 'Platform', platformName: 'Élan Scents', customerNo: 'Customer number', store: 'Store', when: 'Date and time',
       lines: 'Order items', lineNo: 'Line number', qtyLess: 'Decrease quantity', qtyMore: 'Increase quantity', egp: 'EGP',
       subtotal: 'Products total', shipping: 'Shipping', shippingLater: 'Set by the store in its payment window', total: 'Products total',
       approve: 'Agree', cancel: 'Cancel',
@@ -94,7 +92,6 @@
   function stopTimers() { clearTimeout(OP.poll); clearInterval(OP.tick); OP.poll = 0; OP.tick = 0; }
   function token() { return AUTH && AUTH.access_token || ''; }
   function headers() { return { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }; }
-  function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function money(n) { var v = Number(n) || 0; return v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ' + U().egp; }
   function nowText() {
     try {
@@ -144,17 +141,18 @@
     if (p.scrollIntoView) try { p.scrollIntoView({ block: 'nearest' }); } catch (_) { /* old browsers */ }
   }
   function pageHTML() {
-    var u = U(), items = lineList(OP.store), trk = OP.draft.trackingNumber, sub = subtotalOf(items), name = items[0] && items[0].b.store || OP.store;
+    var u = U(), items = lineList(OP.store), cno = OP.draft.customerNumber, sub = subtotalOf(items), name = items[0] && items[0].b.store || OP.store;
     var lines = items.map(function (x, i) {
       var q = +x.c.q, stock = x.b.stock, max = Math.min(99, stock != null ? stock : 99), line = +(x.b.price * q).toFixed(2);
-      return '<li class="op-line"><span class="op-no" title="' + esc(u.lineNo) + '">' + esc(trk + '-' + pad2(i + 1)) + '</span>' +
+      return '<li class="op-line"><span class="op-no" title="' + esc(u.lineNo) + '">' + esc(String(i + 1)) + '</span>' +
         '<div class="op-name"><b>' + esc(x.p.name) + '</b><small>' + esc(x.p.brand + (x.p.sz ? ' · ' + x.p.sz : '')) + '</small></div>' +
         '<div class="op-q"><button type="button" data-op-q="' + esc(x.c.sid) + '|-1" aria-label="' + esc(u.qtyLess) + '"' + (q <= 1 ? ' disabled' : '') + '>−</button><span>' + q +
         '</span><button type="button" data-op-q="' + esc(x.c.sid) + '|1" aria-label="' + esc(u.qtyMore) + '"' + (q >= max ? ' disabled' : '') + '>+</button></div>' +
         '<div class="op-amt"><small>' + money(x.b.price) + ' × ' + q + '</small><b>' + money(line) + '</b></div></li>';
     }).join('');
     return '<div class="op"><h3>' + esc(u.title) + '</h3>' +
-      '<div class="op-meta"><div><span>' + esc(u.trackNo) + '</span><b class="op-trk" dir="ltr">' + esc(trk) + '</b></div><div><span>' + esc(u.store) + '</span><b>' + esc(name) + '</b></div>' +
+      '<div class="op-meta"><div><span>' + esc(u.platform) + '</span><b>' + esc(u.platformName) + '</b></div><div><span>' + esc(u.store) + '</span><b>' + esc(name) + '</b></div>' +
+      (cno ? '<div><span>' + esc(u.customerNo) + '</span><b class="op-cno" dir="ltr">' + esc(String(cno)) + '</b></div>' : '') +
       '<div><span>' + esc(u.when) + '</span><b dir="ltr" data-op-time>' + esc(nowText()) + '</b></div></div>' +
       '<ul class="op-lines" aria-label="' + esc(u.lines) + '">' + lines + '</ul>' +
       '<div class="op-totals"><div><span>' + esc(u.subtotal) + '</span><b>' + money(sub) + '</b></div><div><span>' + esc(u.shipping) + '</span><b>' + esc(u.shippingLater) + '</b></div>' +
@@ -324,10 +322,10 @@
       .then(function (both) {
         if (!mounted(seq)) return;
         var res = both[0], acct = both[1], b = res.body;
-        if (!res.ok || !b || b.ok === false || !b.draftId || !b.trackingNumber) { failView(seq, errorOf(new Error(b && (b.message || b.error) || 'draft_failed'))); return; }
+        if (!res.ok || !b || b.ok === false || !b.draftId) { failView(seq, errorOf(new Error(b && (b.message || b.error) || 'draft_failed'))); return; }
         if (acct.failed && !acct.row) { failView(seq, 'load'); return; }
         if (!acct.failed && !acctComplete(acct.row)) { openAccount(store, true); return; }
-        OP.draft = { id: b.draftId, trackingNumber: b.trackingNumber, expiresAt: b.expiresAt };
+        OP.draft = { id: b.draftId, customerNumber: b.customerNumber || null, expiresAt: b.expiresAt };
         draw(seq);
       })
       .catch(function () { failView(seq, 'eNet'); });

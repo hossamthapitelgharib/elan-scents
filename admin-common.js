@@ -12,6 +12,10 @@ function errorTextP(error, fallback) {
 function escP(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
 }
+// A tracking number starts with digits, so inside an Arabic sentence its parts would be laid out in the wrong order: escT keeps each one left-to-right (same rule as Portal.escapeText).
+function escT(value) {
+  return escP(value).replace(/\b\d{1,9}-\d{8}-ELAN-[A-Z][A-Z0-9]{1,15}-\d{6,}-\d{4,}(?:-\d{1,3})?\b/g, '<bdi dir="ltr">$&</bdi>');
+}
 function numberP(value) { return Math.max(0, Number(value) || 0).toLocaleString('ar-EG'); }
 function dateP(value) {
   if (value === null || value === undefined || value === '') return '—';

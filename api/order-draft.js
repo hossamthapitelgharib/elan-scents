@@ -11,9 +11,10 @@ function reply(res, status, body) {
   return res.status(status).setHeader('Content-Type', 'application/json').json(body);
 }
 
-/* POST /api/order-draft  { storeId }  — the order page asks for the tracking number the order will carry, before the customer presses "موافق".
+/* POST /api/order-draft  { storeId }  — the order page asks for its draft (and the customer's number to show) before the customer presses "موافق".
    One open draft per customer and store (two hours); asking again returns the same one. A store without a technical link has none:
-   the page says "غير متاح حاليًا". The number comes from the database, never from the browser. */
+   the page says "غير متاح حاليًا". The draft carries no tracking number: the platform and store numbers are reserved by place_store_order,
+   when the customer approves. An account whose e-mail is not confirmed has no customer number and gets no draft. */
 module.exports = async function orderDraft(req, res) {
   if (req.method !== 'POST') return reply(res, 405, { ok: false, error: 'method_not_allowed' });
   const context = await authenticateCustomer(req);

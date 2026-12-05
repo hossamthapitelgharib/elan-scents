@@ -60,6 +60,11 @@ Portal.escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
 }[character]));
 
+// A tracking number starts with digits (<customer>-<date>-ELAN-<store>-<n>-<n>, with -1, -2 on a product line). Inside an Arabic sentence the browser would
+// lay its parts out in the wrong order, so a sentence that may carry one is written with Portal.escapeText, which keeps each number left-to-right as one piece.
+Portal.TRACKING_IN_TEXT = /\b\d{1,9}-\d{8}-ELAN-[A-Z][A-Z0-9]{1,15}-\d{6,}-\d{4,}(?:-\d{1,3})?\b/g;
+Portal.escapeText = value => Portal.escape(value).replace(Portal.TRACKING_IN_TEXT, '<bdi dir="ltr">$&</bdi>');
+
 // The API and Supabase answer with English codes; the portals are Arabic, so a person never sees a raw code.
 Portal.errorMessages = {
   invalid_credentials: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
@@ -237,7 +242,7 @@ Portal.renderNotifications = () => {
   count.textContent = unread > 99 ? '99+' : String(unread);
   count.hidden = unread === 0;
   wrap.querySelector('[data-notification-list]').innerHTML = list.length
-    ? list.map(notification => `<article class="notification-entry"><button class="notification-row ${notification.is_read ? 'read' : 'unread'}" data-notification-id="${Portal.escape(notification.id)}"><span class="notification-dot"></span><span><b>${Portal.escape(notification.title)}</b><small>${Portal.escape(notification.body)}</small><em>${new Date(notification.created_at).toLocaleString('ar-EG')}</em></span></button>${notificationOrderDetails(notification.order)}</article>`).join('')
+    ? list.map(notification => `<article class="notification-entry"><button class="notification-row ${notification.is_read ? 'read' : 'unread'}" data-notification-id="${Portal.escape(notification.id)}"><span class="notification-dot"></span><span><b>${Portal.escapeText(notification.title)}</b><small>${Portal.escapeText(notification.body)}</small><em>${new Date(notification.created_at).toLocaleString('ar-EG')}</em></span></button>${notificationOrderDetails(notification.order)}</article>`).join('')
     : '<p class="notification-empty">لا توجد إشعارات</p>';
 };
 
