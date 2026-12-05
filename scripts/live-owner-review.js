@@ -76,17 +76,25 @@ async function sections(browser) {
 async function master(browser) {
   const { page, state, ctx } = await newPage(browser, { w: 390, h: 844 });
   await home(page);
-  const chips = await page.$$eval('#master [data-ind], [data-ind]', (els) => els.map((e) => e.dataset.ind));
-  say('MASTER', 'chips=' + JSON.stringify(Array.from(new Set(chips))), 'rankings=' + JSON.stringify(state.rest.storefront_product_rankings));
-  for (const k of Array.from(new Set(chips))) {
-    try {
+  say('MASTER', 'rankings-rows=' + JSON.stringify(state.rest.storefront_product_rankings));
+  try {
+    await page.locator('[data-go="sec|master"]').first().click({ timeout: 8000 });
+    await wait(1800);
+    const chips = await page.$$eval('[data-ind]', (els) => els.map((e) => e.dataset.ind));
+    say('MASTER', 'chips=' + JSON.stringify(chips));
+    const base = await page.evaluate(() => Array.from(document.querySelectorAll('#view .card.pf')).filter((e) => e.offsetParent !== null).length);
+    say('MASTER', 'no-chip', 'cards=' + base);
+    for (const k of chips) {
       await page.locator('[data-ind="' + k + '"]').first().click({ timeout: 6000 });
-      await wait(1200);
-      const n = await page.evaluate(() => Array.from(document.querySelectorAll('#master .card.pf, #master .card')).filter((e) => e.offsetParent !== null).length);
-      const t = await page.evaluate(() => ((document.querySelector('#master .empty') || {}).innerText || '').slice(0, 60));
-      say('MASTER', k, 'cards=' + n, 'empty=' + t);
-    } catch (e) { say('MASTER', k, 'click-failed', String(e).slice(0, 100)); }
-  }
+      await wait(1500);
+      const f = await page.evaluate(() => ({
+        cards: Array.from(document.querySelectorAll('#view .card.pf')).filter((e) => e.offsetParent !== null).length,
+        on: Array.from(document.querySelectorAll('[data-ind].on')).map((e) => e.dataset.ind).join(','),
+        empty: ((document.querySelector('#view .empty') || {}).innerText || '').slice(0, 80)
+      }));
+      say('MASTER', k, JSON.stringify(f));
+    }
+  } catch (e) { say('MASTER', 'failed', String(e).slice(0, 120)); }
   await ctx.close();
 }
 
