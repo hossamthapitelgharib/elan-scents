@@ -78,7 +78,9 @@ async function master(browser) {
   await home(page);
   say('MASTER', 'rankings-rows=' + JSON.stringify(state.rest.storefront_product_rankings));
   try {
-    await page.locator('[data-go="sec|master"]').first().click({ timeout: 8000 });
+    const box = await page.evaluate(() => { const e = document.querySelector('[data-go="sec|master"]'); if (!e) return null; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { w: Math.round(r.width), h: Math.round(r.height), display: cs.display, vis: cs.visibility, cls: e.className.toString().slice(0, 60), inMenu: !!e.closest('#menu') }; });
+    say('MASTER', 'entry=' + JSON.stringify(box));
+    await page.evaluate(() => document.querySelector('[data-go="sec|master"]').click());
     await wait(1800);
     const chips = await page.$$eval('[data-ind]', (els) => els.map((e) => e.dataset.ind));
     say('MASTER', 'chips=' + JSON.stringify(chips));
