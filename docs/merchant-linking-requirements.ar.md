@@ -88,3 +88,7 @@
 - [Paymob: HMAC Transaction Callback](https://developers.paymob.com/paymob-docs/developers/webhook-callbacks-and-hmac/hmac/hmac-transaction-callback)
 - [Paymob: BNPL](https://developers.paymob.com/paymob-docs/payments-and-features/payment-methods/bnpls-egy-ksa-uae)
 - [Bosta: Get Shipment Status via Webhook](https://docs.bosta.co/docs/how-to/get-delivery-status-via-webhook/)
+
+## 8. ما يصل التاجر من ترقيم إيلان (3–4 ديسمبر 2026)
+
+حمولة الطلب `elan_order` تحمل `trackingNumber` بالشكل `<رقم العميل>-<التاريخ YYYYMMDD>-ELAN-<كود المتجر>-<تسلسل المنصة>-<تسلسل المتجر>` (مثل `12-20261205-ELAN-AFNAN-000123-0045`؛ يبدأ برقم العميل، فيُكتب في أي واجهة تعرضه داخل جملة عربية معزولًا من اليسار لليمين)، و`platformOrderSeq` و`storeOrderSeq` رقمين صحيحين، و`customerNumber` (رقم العميل على المنصة؛ لا معرّف الحساب الداخلي)، وسطور المنتجات `platformOrderNumber` = رقم التتبع + `-1` و`-2`… ولا يُشترط في المرجع الذي يمرّره التاجر لمزوده أو ناقله إلا أن يكون **رقم التتبع كاملًا** (حروف وأرقام وشرطة، حتى 64 حرفًا)؛ وإشعارات الشحن القديمة بالبادئة `ELN-` تبقى مقبولة.
