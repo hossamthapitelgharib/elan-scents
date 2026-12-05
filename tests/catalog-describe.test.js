@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { describeProduct: describe } = require('../lib/catalog-describe.js');
+const { describeProduct: describe, genderOf } = require('../lib/catalog-describe.js');
 
 const FIX = path.join(__dirname, '..', 'tools', 'catalog-trial', 'fixtures');
 const page = (f) => JSON.parse(fs.readFileSync(path.join(FIX, f), 'utf8')).products;
@@ -134,4 +134,30 @@ test('a missing product or text answers nothing instead of failing', () => {
     const r = describe(p);
     assert.deepEqual([r.notes, r.occasions, r.newArrival, r.comingSoon], [[], [], false, false]);
   }
+});
+
+test('the category (men / women / unisex) is read only from what the merchant\'s words state outright', () => {
+  // the header line of a description: NAME – EDP – SIZE – GENDER [By BRAND]
+  assert.equal(genderOf({ title: 'Zahwa', description: '<p>ZAHWA – Eau de Parfum – 100 ML – Women By ASSAF ━━ DESCRIPTION</p>' }).gender, 'women');
+  assert.equal(genderOf({ title: 'x', description: 'NAME – EDP – 100 ML – Pour Homme' }).gender, 'men');
+  // a structured line
+  assert.equal(genderOf({ title: 'x', description: 'Men / Women: Unisex' }).gender, 'unisex');
+  assert.equal(genderOf({ title: 'x', description: 'Gender: Men' }).gender, 'men');
+  // the merchant's own sections and labels (whole word), in Arabic too
+  assert.equal(genderOf({ title: 'x', tags: ['رجالي'] }).gender, 'men');
+  assert.equal(genderOf({ title: 'x', sections: [{ title: 'Women', handle: 'women' }] }).gender, 'women');
+  assert.equal(genderOf({ title: 'x', tags: ['للجنسين'] }).gender, 'unisex');
+  // the title when it says it with a preposition ("pour femme"), never a bare name such as "Journey Woman"
+  assert.equal(genderOf({ title: '9 AM - Pour Femme' }).gender, 'women');
+  assert.equal(genderOf({ title: 'Journey Woman' }).gender, null);
+});
+
+test('the category: words that disagree, or say nothing, give no category (unknown is better than wrong)', () => {
+  assert.equal(genderOf({ title: 'x', tags: ['Men', 'unisex'] }).gender, null);
+  assert.match(genderOf({ title: 'x', tags: ['Men', 'Women'] }).reason, /disagree/);
+  assert.equal(genderOf({ title: 'x', description: 'A warm amber perfume for every day' }).gender, null);
+  assert.equal(genderOf({}).gender, null);
+  assert.equal(genderOf(undefined).gender, null);
+  // a tag that only CONTAINS the word is not the word (a collection name is not a statement)
+  assert.equal(genderOf({ title: 'x', tags: ['Best sellers for men and women'] }).gender, null);
 });

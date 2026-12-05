@@ -72,3 +72,16 @@ test('words that are not an object, or have odd shapes, never throw', () => {
     assert.doesNotThrow(() => prepareOne({ ...base, words }));
   }
 });
+
+test('words: the category comes from the store\'s own words, an explicit gender wins, and no statement leaves it untouched', () => {
+  const base = { brand: 'ASSAF', name: 'Zahwa', size_ml: 100, price: 2750, stock_quantity: 5 };
+  const read = (extra, words) => prepareItems([{ ...base, ...extra, words }]).items[0];
+  assert.equal(read({}, { title: 'Zahwa', description: 'ZAHWA – Eau de Parfum – 100 ML – Women By ASSAF' }).gender, 'women');
+  assert.equal(read({}, { title: 'Zahwa', tags: ['unisex'] }).gender, 'unisex');
+  assert.equal(read({ gender: 'men' }, { title: 'Zahwa', tags: ['unisex'] }).gender, 'men');
+  // the words say nothing or disagree: no gender key at all (the door leaves the platform's value alone)
+  assert.equal('gender' in read({}, { title: 'Zahwa', description: 'A warm amber perfume' }), false);
+  assert.equal('gender' in read({}, { title: 'Zahwa', tags: ['men', 'women'] }), false);
+  // a bundle has no category
+  assert.equal('gender' in prepareItems([{ kind: 'bundle', source_key: 'b', title: 'Duo', price: 10, stock_quantity: 1, words: { tags: ['men'] } }]).items[0], false);
+});
