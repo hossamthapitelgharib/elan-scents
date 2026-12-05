@@ -22,8 +22,8 @@ declare
 begin
   -- A synthetic customer (no real account is read or touched); everything is rolled back.
   v_uid := 'b0000000-0000-4000-8000-0000000000e1';
-  INSERT INTO auth.users (id, aud, role, email, raw_user_meta_data)
-  VALUES (v_uid, 'authenticated', 'authenticated', 'bestseller-1@example.invalid', '{"full_name":"Best Seller One"}'::jsonb);
+  INSERT INTO auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  VALUES (v_uid, 'authenticated', 'authenticated', 'bestseller-1@example.invalid', now(), '{"full_name":"Best Seller One"}'::jsonb);
   INSERT INTO public.customer_details (user_id, full_name, phone, governorate, address, ship_same)
   VALUES (v_uid, 'احمد محمد علي حسن', '01012345678', 'القاهرة', 'شارع التحرير', true);
   SELECT sp.* INTO v_sp
@@ -73,7 +73,7 @@ begin
 
   v_request_id := (v_result->>'id')::uuid;
   v_tracking := v_result->>'trackingNumber';
-  ASSERT v_tracking ~ '^ELN-[0-9]{8}-[0-9]{6}$', 'the tracking number is made by the server';
+  ASSERT v_tracking ~ '^[0-9]{1,9}-[0-9]{8}-ELAN-[A-Z][A-Z0-9]{1,15}-[0-9]{6,}-[0-9]{4,}$', 'the tracking number is made by the server';
   ASSERT v_result->>'createdFromCart' = 'true', 'request must be created from the cart';
   ASSERT v_result->>'cartCleared' = 'false', 'the cart is not cleared at creation: only a trusted payment result clears it (phase 2)';
   ASSERT EXISTS (SELECT 1 FROM public.cart_items WHERE id = v_cart_item_id), 'the cart row is still there after submission';

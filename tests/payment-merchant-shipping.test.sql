@@ -59,9 +59,9 @@ begin
   select * into a1 from public.store_products where id = a1.id;
   select * into a2 from public.store_products where id = a2.id;
   select * into b1 from public.store_products where id = b1.id;
-  insert into auth.users (id, aud, role, email, raw_user_meta_data)
-  values (v_u1, 'authenticated', 'authenticated', 'phase2-1@example.invalid', '{"full_name":"Pay One"}'::jsonb),
-         (v_u2, 'authenticated', 'authenticated', 'phase2-2@example.invalid', '{"full_name":"Pay Two"}'::jsonb);
+  insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  values (v_u1, 'authenticated', 'authenticated', 'phase2-1@example.invalid', now(), '{"full_name":"Pay One"}'::jsonb),
+         (v_u2, 'authenticated', 'authenticated', 'phase2-2@example.invalid', now(), '{"full_name":"Pay Two"}'::jsonb);
   insert into public.customer_details (user_id, full_name, phone, governorate, city, address, building_no, floor_no, apartment_no, ship_same)
   values (v_u1, 'احمد محمد علي حسن', '01012345678', 'القاهرة', 'القاهرة', 'شارع التحرير', '5', '3', '12', true),
          (v_u2, 'منى سمير فتحي عبد', '01112345678', 'الجيزة', 'الجيزة', 'شارع الهرم', '10', '2', '4', true);

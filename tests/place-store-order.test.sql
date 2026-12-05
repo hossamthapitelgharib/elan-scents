@@ -53,10 +53,10 @@ begin
   select * into a2 from public.store_products where id = a2.id;
   select * into b1 from public.store_products where id = b1.id;
 
-  insert into auth.users (id, aud, role, email, raw_user_meta_data)
-  values (v_u1, 'authenticated', 'authenticated', 'phase1-1@example.invalid', '{"full_name":"Order One"}'::jsonb),
-         (v_u2, 'authenticated', 'authenticated', 'phase1-2@example.invalid', '{"full_name":"Order Two"}'::jsonb),
-         (v_u3, 'authenticated', 'authenticated', 'phase1-3@example.invalid', '{"full_name":"Order Three"}'::jsonb);
+  insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  values (v_u1, 'authenticated', 'authenticated', 'phase1-1@example.invalid', now(), '{"full_name":"Order One"}'::jsonb),
+         (v_u2, 'authenticated', 'authenticated', 'phase1-2@example.invalid', now(), '{"full_name":"Order Two"}'::jsonb),
+         (v_u3, 'authenticated', 'authenticated', 'phase1-3@example.invalid', now(), '{"full_name":"Order Three"}'::jsonb);
   -- u1: a complete account, shipping to the same address. u3: a recipient and a different shipping address. u2: no account details at all.
   -- u1's city repeats the governorate (it is written once); u3's shipping address has all its parts.
   insert into public.customer_details (user_id, full_name, phone, governorate, city, address, building_no, floor_no, apartment_no, address_lat, address_lng, ship_same, delivery_notes)
@@ -68,7 +68,7 @@ begin
   assert not has_function_privilege('anon', 'public.place_store_order(jsonb)', 'execute'), 'anon cannot place an order';
   assert not has_function_privilege('authenticated', 'public.place_store_order(jsonb)', 'execute'), 'a browser token cannot place an order directly';
   assert has_function_privilege('service_role', 'public.place_store_order_server(jsonb, uuid)', 'execute'), 'the server can place an order for a verified user';
-  assert not has_function_privilege('authenticated', 'private.new_tracking_number()', 'execute'), 'the number maker is not callable by clients';
+  assert not has_function_privilege('authenticated', 'private.allocate_order_number(uuid)', 'execute'), 'the number maker is not callable by clients';
   begin
     perform public.place_store_order(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'anon-key-0001'));
     raise exception 'an anonymous call must be refused';
@@ -111,7 +111,7 @@ begin
     'expectedSubtotal', v_expected, 'subtotal', 0.01, 'total', 0.01,
     'customer', jsonb_build_object('name', 'Forged Name', 'phone', '1', 'address', 'Forged address', 'email', 'forged@example.invalid'),
     'items', jsonb_build_array(jsonb_build_object('storeProductId', b1.id, 'productSizeId', b1.product_size_id, 'quantity', 99, 'unitPrice', 0.01))), v_u1);
-  assert v_res->>'trackingNumber' ~ '^ELN-[0-9]{8}-[0-9]{6}$', 'the tracking number is made by the server';
+  assert v_res->>'trackingNumber' ~ '^[0-9]{1,9}-[0-9]{8}-ELAN-[A-Z][A-Z0-9]{1,15}-[0-9]{6,}-[0-9]{4,}$', 'the tracking number is made by the server';
   assert v_res->>'trackingNumber' <> 'CLIENT-CHOSEN-1', 'a number chosen by the client is ignored';
   assert v_res->>'status' = 'awaiting_store_confirmation', 'the order waits for the store';
   assert v_res->>'currency' = 'EGP', 'a currency sent by the client is ignored: EGP';

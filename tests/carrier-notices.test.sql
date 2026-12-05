@@ -74,11 +74,11 @@ begin
   assert v_store2 is not null, 'a second store exists to test the store boundary with';
   select * into a1 from public.store_products where store_id = v_store order by id limit 1;
   update public.store_products set is_available = true, stock_quantity = 100, price = 120.00 where id = a1.id;
-  insert into auth.users (id, aud, role, email, raw_user_meta_data) values (v_actor, 'authenticated', 'authenticated', 'carrier-admin@example.invalid', '{"full_name":"Carrier Admin"}'::jsonb);
+  insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data) values (v_actor, 'authenticated', 'authenticated', 'carrier-admin@example.invalid', now(), '{"full_name":"Carrier Admin"}'::jsonb);
   for i in 1 .. 10 loop
     v_u := v_u || ('b0000000-0000-4000-8000-0000000000' || lpad(to_hex(224 + i), 2, '0'))::uuid;
-    insert into auth.users (id, aud, role, email, raw_user_meta_data)
-    values (v_u[i], 'authenticated', 'authenticated', 'carrier-' || i || '@example.invalid', '{"full_name":"Carrier Test"}'::jsonb);
+    insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+    values (v_u[i], 'authenticated', 'authenticated', 'carrier-' || i || '@example.invalid', now(), '{"full_name":"Carrier Test"}'::jsonb);
     insert into public.customer_details (user_id, full_name, phone, governorate, city, address, building_no, ship_same)
     values (v_u[i], 'احمد محمد علي حسن', '01012345678', 'القاهرة', 'القاهرة', 'شارع التحرير', '5', true);
   end loop;

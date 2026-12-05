@@ -1,6 +1,6 @@
 // The storefront's order page (order-page.js), steps 2 to 6 of docs/purchase-flow-final.ar.md. The real file runs in a VM with a small page
 // stub, a fake clock for its timers and a scripted server; no network, no real customer.
-// It checks: what the page shows (the order's own tracking number, the store, the lines numbered in the database's order, shipping decided by the
+// It checks: what the page shows (the platform, the store, the customer's number and no tracking number before «موافق», the lines numbered in the database's order, shipping decided by the
 // store, the account's details as fields the customer can edit with name and email locked), that «موافق» saves those details to «حسابي» first and
 // only then sends the order (the store, a draft-bound retry key, the total shown and the draft: nothing else), that a bad field or a failed save
 // stops everything, that "إلغاء" throws the edits away and saves nothing, what each answer of the store looks like (waiting, refused with its reason,
@@ -42,7 +42,9 @@ function makeForm(row, email) {
 }
 
 const STORE_ID = 'c0ffee00-0000-4000-8000-000000000001';
-const DRAFT = { ok: true, draftId: '11111111-2222-4333-8444-555555555555', trackingNumber: 'ELN-20261118-000321', expiresAt: '2099-01-01T00:00:00Z' };
+// the draft carries no tracking number (it is reserved when the customer approves); the page shows the customer's number
+const DRAFT = { ok: true, draftId: '11111111-2222-4333-8444-555555555555', customerNumber: 42, expiresAt: '2099-01-01T00:00:00Z' };
+const TRACKING = '7-20261205-ELAN-AFNAN-000321-0045';
 const SP_A = '0a000000-0000-4000-8000-00000000000a';
 const SP_B = '5b000000-0000-4000-8000-00000000000b';
 const SP_C = 'f0000000-0000-4000-8000-00000000000c';
@@ -125,7 +127,7 @@ function setup({ rows = cartRows(), routes = {}, auth = { access_token: 'tok', u
 }
 
 const draftOk = { '/api/order-draft': { body: DRAFT } };
-const state = (over) => ({ ok: true, id: 'order-1', trackingNumber: DRAFT.trackingNumber, status: 'awaiting_store_confirmation', paymentStatus: 'not_started', cancelReason: null, failureReason: null, delivery: { state: 'pending', attempts: 1, maxAttempts: 6 }, window: null, ...over });
+const state = (over) => ({ ok: true, id: 'order-1', trackingNumber: TRACKING, status: 'awaiting_store_confirmation', paymentStatus: 'not_started', cancelReason: null, failureReason: null, delivery: { state: 'pending', attempts: 1, maxAttempts: 6 }, window: null, ...over });
 
 async function opened(extra = {}) {
   const env = setup(extra);
@@ -143,7 +145,9 @@ test('opening the page reserves a draft for this store and shows the order exact
   assert.equal(env.sheetEl.hidden, false);
   assert.equal(env.sheetEl.dataset.kind, 'order');
   const html = env.html();
-  assert.ok(html.includes(DRAFT.trackingNumber), "the order's own number is on the page");
+  assert.doesNotMatch(html, /ELAN-|ELN-/, 'no tracking number before «موافق»: it is reserved when the customer approves');
+  assert.ok(html.includes('Élan Scents'), 'the platform is named');
+  assert.match(html, /<span>رقم العميل<\/span><b class="op-cno" dir="ltr">42<\/b>/, "the customer's number is on the page");
   assert.ok(html.includes('Afnan Egypt'), 'the store is shown by name, never by id');
   assert.doesNotMatch(html, new RegExp('>[^<]*' + STORE_ID), 'the store id is never shown as text');
   assert.match(html, /data-op-time/, 'the date and time are on the page and kept current');
@@ -162,10 +166,10 @@ test('opening the page reserves a draft for this store and shows the order exact
   assert.match(html, /data-op-cancel[^>]*>إلغاء</);
 });
 
-test('the lines carry the numbers the database gives them: the tracking number, then -01, -02 ..., in byte order of the store product id', async () => {
+test('the lines are listed in byte order of the store product id, numbered 1, 2, 3 (no tracking number is on the page yet)', async () => {
   const env = await opened({ routes: draftOk });
   const numbers = [...env.html().matchAll(/<span class="op-no"[^>]*>([^<]+)<\/span><div class="op-name"><b>([^<]+)<\/b>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(numbers, [[DRAFT.trackingNumber + '-01', 'First'], [DRAFT.trackingNumber + '-02', 'Second'], [DRAFT.trackingNumber + '-03', 'Third']]);
+  assert.deepEqual(numbers, [['1', 'First'], ['2', 'Second'], ['3', 'Third']]);
   // the totals: 2 x 150.5 + 80 + 300 = 681 (before shipping)
   assert.ok(env.html().includes('681 ج.م'), 'the total is the sum of the lines');
   assert.ok(env.html().includes('301 ج.م'), 'a line total is price times quantity');
@@ -215,7 +219,7 @@ test('without a sign-in nothing is requested and the customer is told so', async
 });
 
 test('«موافق» saves the details to «حسابي», then the cart, then sends only the store, a key bound to the draft, the total shown and the draft', async () => {
-  const placed = { ok: true, id: 'order-1', trackingNumber: DRAFT.trackingNumber, state: state() };
+  const placed = { ok: true, id: 'order-1', trackingNumber: TRACKING, state: state() };
   const env = await opened({ routes: { ...draftOk, '/api/place-store-order': { body: placed }, '/api/customer-order-review': { body: state() } } });
   env.click({ 'op-approve': '' });
   await env.flushAsync();
@@ -231,7 +235,7 @@ test('«موافق» saves the details to «حسابي», then the cart, then se
 });
 
 test('the customer can edit the details here; they are saved to «حسابي» only at «موافق», and the order is then built from them', async () => {
-  const placedBody = { ok: true, id: 'order-1', trackingNumber: DRAFT.trackingNumber, state: state() };
+  const placedBody = { ok: true, id: 'order-1', trackingNumber: TRACKING, state: state() };
   const env = await opened({ routes: { ...draftOk, '/api/place-store-order': { body: placedBody }, '/api/customer-order-review': { body: state() } } });
   env.form.elements.phone.value = '٠١٠٩٩٩٩٨٨٨٨';
   env.form.elements.recipient_name.value = 'منى سيد';
@@ -329,7 +333,7 @@ test('an account that is not complete (or cannot be read) does not open an empty
 test('a second tap while the order is being sent sends nothing more', async () => {
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
-  const env = await opened({ routes: { ...draftOk, '/api/place-store-order': async () => { await gate; return { body: { ok: true, id: 'order-1', trackingNumber: DRAFT.trackingNumber, state: state() } }; } } });
+  const env = await opened({ routes: { ...draftOk, '/api/place-store-order': async () => { await gate; return { body: { ok: true, id: 'order-1', trackingNumber: TRACKING, state: state() } }; } } });
   env.click({ 'op-approve': '' });
   env.click({ 'op-approve': '' });
   await env.flushAsync();
@@ -372,7 +376,7 @@ async function placed(answer, extra = {}) {
     popup: extra.popup !== false,
     routes: {
       ...draftOk,
-      '/api/place-store-order': { body: { ok: true, id: 'order-1', trackingNumber: DRAFT.trackingNumber, state: state() } },
+      '/api/place-store-order': { body: { ok: true, id: 'order-1', trackingNumber: TRACKING, state: state() } },
       '/api/customer-order-review': async () => ({ body: typeof answer === 'function' ? answer() : answer })
     }
   });
@@ -430,7 +434,7 @@ test('«موافق» RESERVES the window inside the tap (before anything is awai
   bad.form.elements.phone.value = '123';
   bad.click({ 'op-approve': '' });
   assert.equal(bad.reserved.length, 0, 'a wrong detail stops everything before a window is opened');
-  const env = await opened({ routes: { ...draftOk, '/api/place-store-order': { body: { ok: true, id: 'order-1', trackingNumber: DRAFT.trackingNumber, state: state() } }, '/api/customer-order-review': { body: state() } } });
+  const env = await opened({ routes: { ...draftOk, '/api/place-store-order': { body: { ok: true, id: 'order-1', trackingNumber: TRACKING, state: state() } }, '/api/customer-order-review': { body: state() } } });
   env.click({ 'op-approve': '' });
   assert.equal(env.reserved.length, 1, 'the window is reserved synchronously inside the click, before the first await');
   assert.ok(env.reserved[0].options.text.includes('جارٍ تجهيز نافذة الدفع'), 'it shows a short waiting text until the store answers');
@@ -489,7 +493,7 @@ test('a payment that failed in the provider\'s window brings the customer back t
 });
 
 test('a browser that refused the window: nothing opens by itself, the wait says a button will come, and the button opens it inside the tap', async () => {
-  const env = await opened({ popup: false, routes: { ...draftOk, '/api/place-store-order': { body: { ok: true, id: 'order-1', trackingNumber: DRAFT.trackingNumber, state: state() } }, '/api/customer-order-review': { body: state() } } });
+  const env = await opened({ popup: false, routes: { ...draftOk, '/api/place-store-order': { body: { ok: true, id: 'order-1', trackingNumber: TRACKING, state: state() } }, '/api/customer-order-review': { body: state() } } });
   env.click({ 'op-approve': '' });
   await env.flushAsync();
   assert.equal(env.reserved.length, 0);

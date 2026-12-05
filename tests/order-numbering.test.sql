@@ -1,5 +1,5 @@
 -- Real-database test for supabase/migrations/<version>_order_customer_numbering.sql.
---   ELAN-<STORE CODE>-<platform seq>-<store seq> tracking numbers reserved when the customer approves, product lines -1 -2 -3,
+--   <customer number>-<YYYYMMDD>-ELAN-<STORE CODE>-<platform seq>-<store seq> tracking numbers reserved when the customer approves, product lines -1 -2 -3,
 --   customer numbers given when the e-mail is confirmed (never reused, a reserved number kept for one e-mail), and the cart-trigger fix.
 -- Run AFTER the migration, as the project owner, inside one transaction; everything is rolled back. The users are synthetic (example.invalid);
 -- the catalog rows and the stores are only read, and the few that are changed (stock, price, a store code) are changed inside the transaction.
@@ -22,6 +22,7 @@ declare
   v_draft jsonb; v_res jsonb; v_res2 jsonb; v_res3 jsonb; v_resb jsonb; v_req public.store_order_requests;
   v_expected numeric; v_ok boolean; v_cnt integer;
   v_alloc record; v_alloc2 record; v_alloc3 record;
+  v_day constant text := to_char(now() at time zone 'Africa/Cairo', 'YYYYMMDD');
 begin
   -- 1. pad_number never truncates, and pads to the width
   assert private.pad_number(1, 6) = '000001' and private.pad_number(123, 6) = '000123', 'platform seq is padded to 6';
@@ -63,28 +64,6 @@ begin
   assert not has_function_privilege('authenticated', 'public.platform_customer_numbers()', 'execute'), 'the customer counters are for the server';
   begin perform public.platform_set_store_order_code(v_store_a, 'bad code!'); raise exception 'an invalid code must be refused';
   exception when raise_exception then assert sqlerrm = 'Invalid store code', sqlerrm; end;
-
-  -- 4. Allocation: both numbers, in order, per store; the store's own counter
-  v_sa0 := coalesce((select last_value from private.number_sequences where name = 'orders:' || v_store_a), 0);
-  v_sb0 := coalesce((select last_value from private.number_sequences where name = 'orders:' || v_store_b), 0);
-  begin
-    select * into v_alloc from private.allocate_order_number(v_store_a);
-    select * into v_alloc2 from private.allocate_order_number(v_store_b);
-    select * into v_alloc3 from private.allocate_order_number(v_store_a);
-    raise exception 'take the numbers back';
-  exception when raise_exception then
-    assert sqlerrm = 'take the numbers back', sqlerrm;
-  end;
-  assert v_alloc.platform_seq = v_o0 + 1 and v_alloc2.platform_seq = v_o0 + 2 and v_alloc3.platform_seq = v_o0 + 3, 'the platform number counts every store';
-  assert v_alloc.store_seq = v_sa0 + 1 and v_alloc3.store_seq = v_sa0 + 2 and v_alloc2.store_seq = v_sb0 + 1, 'each store counts its own orders';
-  assert v_alloc.tracking_number = 'ELAN-' || v_code_a || '-' || private.pad_number(v_o0 + 1, 6) || '-' || private.pad_number(v_sa0 + 1, 4), 'the format is ELAN-CODE-platform-store';
-  assert v_alloc.tracking_number ~ '^ELAN-[A-Z][A-Z0-9]{1,15}-[0-9]{6,}-[0-9]{4,}$' and char_length(v_alloc.tracking_number) <= 64, 'the format fits the tracking number column';
-  assert coalesce((select last_value from private.number_sequences where name = 'orders'), 0) = v_o0, 'the rolled-back allocations gave their numbers back';
-  begin
-    update public.stores set order_code = null where id = v_store_a;
-    perform private.allocate_order_number(v_store_a);
-    raise exception 'a store without a code must not be numbered';
-  exception when raise_exception then assert sqlerrm = 'Store has no order code', sqlerrm; end;
 
   -- 5. Customer numbers
   v_del0 := (select count(*) from private.deleted_customers);
@@ -129,6 +108,38 @@ begin
   assert (select count(*) from private.deleted_customers) = v_del0 + 2, 'a second deleted account is counted';
   assert (public.platform_customer_numbers()->>'numbered')::bigint = (select count(*) from public.profiles where customer_number is not null), 'the panel shows the numbered customers';
 
+  -- 4. Allocation: both numbers, in order, per store; the store's own counter; the customer and the day in front
+  v_sa0 := coalesce((select last_value from private.number_sequences where name = 'orders:' || v_store_a), 0);
+  v_sb0 := coalesce((select last_value from private.number_sequences where name = 'orders:' || v_store_b), 0);
+  begin
+    select * into v_alloc from private.allocate_order_number(v_store_a, v_u1);
+    select * into v_alloc2 from private.allocate_order_number(v_store_b, v_u2);
+    select * into v_alloc3 from private.allocate_order_number(v_store_a, v_u1);
+    raise exception 'take the numbers back';
+  exception when raise_exception then
+    assert sqlerrm = 'take the numbers back', sqlerrm;
+  end;
+  assert v_alloc.platform_seq = v_o0 + 1 and v_alloc2.platform_seq = v_o0 + 2 and v_alloc3.platform_seq = v_o0 + 3, 'the platform number counts every store';
+  assert v_alloc.store_seq = v_sa0 + 1 and v_alloc3.store_seq = v_sa0 + 2 and v_alloc2.store_seq = v_sb0 + 1, 'each store counts its own orders';
+  assert v_alloc.tracking_number = v_n1 || '-' || v_day || '-ELAN-' || v_code_a || '-' || private.pad_number(v_o0 + 1, 6) || '-' || private.pad_number(v_sa0 + 1, 4),
+    'the format is customer-date-ELAN-store-platform-store: ' || v_alloc.tracking_number;
+  assert v_alloc2.tracking_number = v_n2 || '-' || v_day || '-ELAN-' || v_code_b || '-' || private.pad_number(v_o0 + 2, 6) || '-' || private.pad_number(v_sb0 + 1, 4),
+    'another customer and another store: ' || v_alloc2.tracking_number;
+  assert v_alloc.tracking_number ~ '^[0-9]{1,9}-[0-9]{8}-ELAN-[A-Z][A-Z0-9]{1,15}-[0-9]{6,}-[0-9]{4,}$' and char_length(v_alloc.tracking_number) <= 60,
+    'the format fits the tracking number column with room for a -NN line suffix';
+  assert to_date(split_part(v_alloc.tracking_number, '-', 2), 'YYYYMMDD') = (now() at time zone 'Africa/Cairo')::date, 'the date is today in Cairo';
+  assert to_regprocedure('private.allocate_order_number(uuid)') is null, 'the one-argument allocator, which made the old format, is gone';
+  begin
+    perform private.allocate_order_number(v_store_a, v_adm);
+    raise exception 'an account without a customer number must not be numbered';
+  exception when raise_exception then assert sqlerrm = 'Account has no customer number', sqlerrm; end;
+  assert coalesce((select last_value from private.number_sequences where name = 'orders'), 0) = v_o0, 'the rolled-back allocations gave their numbers back';
+  begin
+    update public.stores set order_code = null where id = v_store_a;
+    perform private.allocate_order_number(v_store_a, v_u1);
+    raise exception 'a store without a code must not be numbered';
+  exception when raise_exception then assert sqlerrm = 'Store has no order code', sqlerrm; end;
+
   -- 6. The order: nothing is numbered until the customer approves
   insert into public.store_integrations (store_id, enabled, base_url, cart_url, api_base_url, catalog_endpoint, api_key, webhook_secret, notes, order_endpoint, payment_hosts)
   select s, true, 'https://merchant.example.invalid', 'https://merchant.example.invalid/cart', 'https://merchant.example.invalid/api', '/catalog',
@@ -172,7 +183,7 @@ begin
 
   v_res := public.place_store_order_server(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'numbering-key-0001', 'draftId', v_draft->>'draftId',
                                                               'expectedSubtotal', v_expected, 'trackingNumber', 'CLIENT-CHOSEN-1'), v_u1);
-  assert v_res->>'trackingNumber' = 'ELAN-' || v_code_a || '-' || private.pad_number(v_o0 + 1, 6) || '-' || private.pad_number(v_sa0 + 1, 4),
+  assert v_res->>'trackingNumber' = v_n1 || '-' || v_day || '-ELAN-' || v_code_a || '-' || private.pad_number(v_o0 + 1, 6) || '-' || private.pad_number(v_sa0 + 1, 4),
     'approving reserves the next platform and store numbers: ' || (v_res->>'trackingNumber');
   assert (v_res->>'platformOrderSeq')::bigint = v_o0 + 1 and (v_res->>'storeOrderSeq')::bigint = v_sa0 + 1, 'the answer carries both numbers';
   assert (v_res->>'customerNumber')::integer = v_n1, 'the answer carries the customer number';
@@ -183,7 +194,8 @@ begin
   assert private.merchant_order_payload(v_req.id)->>'trackingNumber' = v_req.tracking_number
      and (private.merchant_order_payload(v_req.id)->>'customerNumber')::integer = v_n1
      and (private.merchant_order_payload(v_req.id)->>'platformOrderSeq')::bigint = v_o0 + 1, 'the merchant receives the tracking number and the customer number';
-  assert (select array_agg(platform_order_number order by created_at, id) from public.store_order_request_items where request_id = v_req.id)
+  -- (the lines of one order share one created_at, so compare the set of numbers, not an order that depends on random ids)
+  assert (select array_agg(platform_order_number order by platform_order_number) from public.store_order_request_items where request_id = v_req.id)
        = array[v_req.tracking_number || '-1', v_req.tracking_number || '-2'], 'the product lines are the tracking number and -1, -2';
   assert (select used_at is not null and request_id = v_req.id from public.order_drafts where id = (v_draft->>'draftId')::uuid), 'the draft is closed against the order';
 
@@ -204,11 +216,11 @@ begin
   -- the second store: its own store number, the platform number carries on; the cancelled order keeps its numbers
   update public.store_order_requests set status = 'cancelled', cancel_reason = 'customer_requested_before_payment', cancelled_at = now() where id = v_req.id;
   v_resb := public.place_store_order_server(jsonb_build_object('storeId', v_store_b, 'idempotencyKey', 'numbering-key-0003', 'expectedSubtotal', round(b1.price * 2, 2)), v_u1);
-  assert v_resb->>'trackingNumber' = 'ELAN-' || v_code_b || '-' || private.pad_number(v_o0 + 2, 6) || '-' || private.pad_number(v_sb0 + 1, 4),
+  assert v_resb->>'trackingNumber' = v_n1 || '-' || v_day || '-ELAN-' || v_code_b || '-' || private.pad_number(v_o0 + 2, 6) || '-' || private.pad_number(v_sb0 + 1, 4),
     'store B counts its own orders, the platform counts both: ' || (v_resb->>'trackingNumber');
   update public.cart_items set quantity = 3 where user_id = v_u1 and store_product_id = a1.id;
   v_res3 := public.place_store_order_server(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'numbering-key-0004', 'expectedSubtotal', round(a1.price * 3, 2) + round(a2.price, 2)), v_u1);
-  assert v_res3->>'trackingNumber' = 'ELAN-' || v_code_a || '-' || private.pad_number(v_o0 + 3, 6) || '-' || private.pad_number(v_sa0 + 2, 4),
+  assert v_res3->>'trackingNumber' = v_n1 || '-' || v_day || '-ELAN-' || v_code_a || '-' || private.pad_number(v_o0 + 3, 6) || '-' || private.pad_number(v_sa0 + 2, 4),
     'a new order after a cancelled one takes the next numbers, the cancelled order keeps its own: ' || (v_res3->>'trackingNumber');
   assert (select tracking_number from public.store_order_requests where id = v_req.id) = v_res->>'trackingNumber', 'the cancelled order keeps its number';
 
@@ -220,16 +232,26 @@ begin
   -- an order whose tracking number carries another store's code is refused
   begin
     insert into public.store_order_requests (tracking_number, store_id, user_id, customer_name, customer_phone, customer_address, subtotal, currency)
-    values ('ELAN-' || v_code_b || '-009999-0001', v_store_a, v_u1, 'x', '1', 'x', 1, 'EGP');
+    values (v_n1 || '-' || v_day || '-ELAN-' || v_code_b || '-009999-0001', v_store_a, v_u1, 'x', '1', 'x', 1, 'EGP');
     raise exception 'a tracking number of another store must be refused';
   exception when raise_exception then assert sqlerrm = 'The tracking number does not belong to this store', sqlerrm; end;
+  -- ... or another customer's number (the order is v_u1's, the number says v_u2's)
+  begin
+    insert into public.store_order_requests (tracking_number, store_id, user_id, customer_name, customer_phone, customer_address, subtotal, currency)
+    values (v_n2 || '-' || v_day || '-ELAN-' || v_code_a || '-009998-0001', v_store_a, v_u1, 'x', '1', 'x', 1, 'EGP');
+    raise exception 'a tracking number of another customer must be refused';
+  exception when raise_exception then assert sqlerrm = 'The tracking number does not belong to this customer', sqlerrm; end;
+  -- the first draft's shape (no customer, no date) is no longer a number of ours: stored as it comes, without sequence numbers
+  insert into public.store_order_requests (tracking_number, store_id, user_id, customer_name, customer_phone, customer_address, subtotal, currency)
+  values ('ELAN-' || v_code_a || '-009997-0001', v_store_a, v_u1, 'x', '1', 'x', 1, 'EGP');
+  assert (select platform_order_seq is null from public.store_order_requests where tracking_number = 'ELAN-' || v_code_a || '-009997-0001'), 'the first draft shape is stored without sequence numbers';
   -- a legacy tracking number is still storable (no numbers stamped)
   insert into public.store_order_requests (tracking_number, store_id, customer_name, customer_phone, customer_address, subtotal, currency)
   values ('ELN-20261101-000001', v_store_a, 'x', '1', 'x', 1, 'EGP');
   assert (select platform_order_seq is null and store_order_seq is null from public.store_order_requests where tracking_number = 'ELN-20261101-000001'), 'a legacy number is stored without sequence numbers';
 
-  -- a carrier reference with the new prefix is ours (the old one still is)
-  assert pg_get_functiondef('public.record_carrier_event(uuid,jsonb)'::regprocedure) like '%^(ELAN|ELN)-%', 'a carrier notice carrying the new prefix is recognised';
+  -- a carrier reference with the new shape is ours (the old prefixes still are)
+  assert pg_get_functiondef('public.record_carrier_event(uuid,jsonb)'::regprocedure) like '%^((ELAN|ELN)-|[0-9]{1,9}-[0-9]{8}-ELAN-)%', 'a carrier notice carrying the new shape is recognised (the old ones still are)';
 
   -- the counters are not readable from a browser
   assert not has_table_privilege('authenticated', 'private.number_sequences', 'select') and not has_table_privilege('anon', 'private.deleted_customers', 'select')

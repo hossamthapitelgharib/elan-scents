@@ -41,8 +41,8 @@ begin
   select * into a1 from public.store_products where store_id = v_store order by id limit 1;
   update public.store_products set is_available = true, stock_quantity = 50, price = 120.00 where id = a1.id;
   for i in 1 .. array_length(v_u, 1) loop
-    insert into auth.users (id, aud, role, email, raw_user_meta_data)
-    values (v_u[i], 'authenticated', 'authenticated', 'idle-' || i || '@example.invalid', '{"full_name":"Idle Test"}'::jsonb);
+    insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+    values (v_u[i], 'authenticated', 'authenticated', 'idle-' || i || '@example.invalid', now(), '{"full_name":"Idle Test"}'::jsonb);
     insert into public.customer_details (user_id, full_name, phone, governorate, city, address, building_no, ship_same)
     values (v_u[i], 'احمد محمد علي حسن', '01012345678', 'القاهرة', 'القاهرة', 'شارع التحرير', '5', true);
   end loop;

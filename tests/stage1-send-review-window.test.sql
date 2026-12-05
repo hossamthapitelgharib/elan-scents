@@ -46,9 +46,9 @@ begin
   select * into a1 from public.store_products where store_id = v_store order by id limit 1;
   update public.store_products set is_available = true, stock_quantity = 50, price = 120.00 where id = a1.id;
 
-  insert into auth.users (id, aud, role, email, raw_user_meta_data)
-  values (v_u1, 'authenticated', 'authenticated', 'stage1-1@example.invalid', '{"full_name":"Stage One"}'::jsonb),
-         (v_u2, 'authenticated', 'authenticated', 'stage1-2@example.invalid', '{"full_name":"Stage Two"}'::jsonb);
+  insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  values (v_u1, 'authenticated', 'authenticated', 'stage1-1@example.invalid', now(), '{"full_name":"Stage One"}'::jsonb),
+         (v_u2, 'authenticated', 'authenticated', 'stage1-2@example.invalid', now(), '{"full_name":"Stage Two"}'::jsonb);
   insert into public.customer_details (user_id, full_name, phone, governorate, city, address, building_no, ship_same)
   values (v_u1, 'احمد محمد علي حسن', '01012345678', 'القاهرة', 'القاهرة', 'شارع التحرير', '5', true),
          (v_u2, 'منى سمير فتحي عبد', '01112345678', 'الجيزة', 'الجيزة', 'شارع الهرم', '10', true);
@@ -109,17 +109,17 @@ begin
   assert private.store_order_ready(v_store), 'enabled + https order address + secret + payment host: linked';
   assert (select ready from public.store_order_readiness() where store_id = v_store), 'the list says ready';
 
-  -- 4. The order page's number is the order's number; a used or foreign draft is refused.
+  -- 4. The order page carries no number (it is reserved when the customer approves); a used or foreign draft is refused.
   v_draft := public.reserve_order_draft(v_u1, v_store);
-  assert (public.reserve_order_draft(v_u1, v_store)->>'draftId') = v_draft->>'draftId', 'opening the page again keeps the same draft and number';
-  assert (public.reserve_order_draft(v_u2, v_store)->>'trackingNumber') <> v_draft->>'trackingNumber', 'another customer gets another number';
+  assert (public.reserve_order_draft(v_u1, v_store)->>'draftId') = v_draft->>'draftId', 'opening the page again keeps the same draft';
+  assert not (public.reserve_order_draft(v_u2, v_store) ? 'trackingNumber') and (public.reserve_order_draft(v_u2, v_store)->>'draftId') <> v_draft->>'draftId', 'another customer gets another draft, and no page carries a number';
   begin
     perform pg_temp.place(v_u2, v_store, a1.id, 1, 'stage1-key-foreign', (v_draft->>'draftId')::uuid);
     raise exception 'FAIL: used someone else''s draft';
   exception when raise_exception then assert sqlerrm = 'Order page expired', 'foreign draft refusal: ' || sqlerrm; end;
   v_res := pg_temp.place(v_u1, v_store, a1.id, 1, 'stage1-key-0001', (v_draft->>'draftId')::uuid);
   v_id := (v_res->>'id')::uuid;
-  assert v_res->>'trackingNumber' = v_draft->>'trackingNumber', 'the order took the number the page showed';
+  assert not (v_draft ? 'trackingNumber') and v_res->>'trackingNumber' ~ '^[0-9]{1,9}-[0-9]{8}-ELAN-[A-Z][A-Z0-9]{1,15}-[0-9]{6,}-[0-9]{4,}$', 'the number is reserved when the customer approves, the page showed none';
   assert v_res->>'status' = 'awaiting_store_confirmation' and (v_res->>'duplicate')::boolean = false, 'the order is with the merchant';
   assert (select used_at is not null and request_id = v_id from public.order_drafts where id = (v_draft->>'draftId')::uuid), 'the draft is closed against the order';
   begin
@@ -137,8 +137,8 @@ begin
   v_claim := public.claim_merchant_deliveries(v_id, 5);
   assert jsonb_array_length(v_claim) = 1, 'one delivery claimed';
   assert v_claim->0->>'endpoint' = 'https://merchant.example.invalid/elan/orders' and length(v_claim->0->>'secret') >= 16, 'the endpoint and the secret reach only the server';
-  assert v_claim->0->'payload'->>'trackingNumber' = v_draft->>'trackingNumber' and v_claim->0->'payload'->>'currency' = 'EGP', 'the payload carries the tracking number and EGP';
-  assert (v_claim->0->'payload'->'items'->0->>'platformOrderNumber') = (v_draft->>'trackingNumber') || '-01', 'the first line number derives from the tracking number';
+  assert v_claim->0->'payload'->>'trackingNumber' = v_res->>'trackingNumber' and v_claim->0->'payload'->>'currency' = 'EGP', 'the payload carries the tracking number and EGP';
+  assert (v_claim->0->'payload'->'items'->0->>'platformOrderNumber') = (v_res->>'trackingNumber') || '-1', 'the first line number derives from the tracking number';
   assert position(v_u1::text in (v_claim->0->'payload')::text) = 0, 'the message never carries the customer''s account id';
   assert (v_claim->0->>'attemptNo')::integer = 1, 'first attempt';
   assert jsonb_array_length(public.claim_merchant_deliveries(v_id, 5)) = 0, 'a delivery being sent is not claimed twice';

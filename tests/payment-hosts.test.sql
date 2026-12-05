@@ -39,8 +39,8 @@ begin
   assert v_store is not null, 'an active store with products exists to test with';
   select * into a1 from public.store_products where store_id = v_store order by id limit 1;
   update public.store_products set is_available = true, stock_quantity = 50, price = 120.00 where id = a1.id;
-  insert into auth.users (id, aud, role, email, raw_user_meta_data)
-  values (v_u1, 'authenticated', 'authenticated', 'hosts-1@example.invalid', '{"full_name":"Hosts One"}'::jsonb);
+  insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  values (v_u1, 'authenticated', 'authenticated', 'hosts-1@example.invalid', now(), '{"full_name":"Hosts One"}'::jsonb);
   insert into public.customer_details (user_id, full_name, phone, governorate, city, address, building_no, ship_same)
   values (v_u1, 'احمد محمد علي حسن', '01012345678', 'القاهرة', 'القاهرة', 'شارع التحرير', '5', true);
 

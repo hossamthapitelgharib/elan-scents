@@ -1,5 +1,5 @@
 -- Real-database test for supabase/migrations/20261118063850_order_lines_stable_order.sql.
--- The order page shows each line with the number it will get (tracking number, then -01, -02 ...). The numbers follow the order the database
+-- The order page shows each line with the number it will get (tracking number, then -1, -2 ...; since the 4 December 2026 numbering migration, no zero padding). The numbers follow the order the database
 -- reads the cart, and that order is now the byte order of the store product id, whatever order the rows were added in.
 -- Run AFTER the migration as the project owner. Everything is rolled back. Synthetic user only; the integration row (fake https address,
 -- fake secret) is added inside the transaction and rolled back with it.
@@ -32,7 +32,7 @@ begin
     where sp.store_id = v_store and sp.currency = 'EGP' order by sp.id limit 3) x;
   update public.store_products set is_available = true, stock_quantity = 50 where id = any (v_ids);
 
-  insert into auth.users (id, aud, role, email, raw_user_meta_data) values (v_u, 'authenticated', 'authenticated', 'lines-1@example.invalid', '{"full_name":"Lines One"}'::jsonb);
+  insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data) values (v_u, 'authenticated', 'authenticated', 'lines-1@example.invalid', now(), '{"full_name":"Lines One"}'::jsonb);
   insert into public.customer_details (user_id, full_name, phone, governorate, city, address, building_no, ship_same)
   values (v_u, 'احمد محمد علي حسن', '01012345678', 'القاهرة', 'القاهرة', 'شارع التحرير', '5', true);
   insert into public.store_integrations (store_id, enabled, base_url, cart_url, api_base_url, catalog_endpoint, api_key, webhook_secret, notes, order_endpoint, payment_hosts)
@@ -58,8 +58,8 @@ begin
   for i in 1..3 loop
     assert exists (
       select 1 from public.store_order_request_items ri
-      where ri.request_id = (v_res->>'id')::uuid and ri.platform_order_number = v_trk || '-' || lpad(i::text, 2, '0') and ri.store_product_id::text = v_want[i]),
-      'line ' || i || ' carries ' || v_trk || '-0' || i || ' and the ' || i || 'th product in byte order';
+      where ri.request_id = (v_res->>'id')::uuid and ri.platform_order_number = v_trk || '-' || i::text and ri.store_product_id::text = v_want[i]),
+      'line ' || i || ' carries ' || v_trk || '-' || i || ' and the ' || i || 'th product in byte order';
   end loop;
 
   raise exception 'ALL CHECKS PASSED';
