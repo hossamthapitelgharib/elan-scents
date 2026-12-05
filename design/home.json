@@ -618,7 +618,9 @@
         }
       },
       "card:12yc9u6": {
-        "noMedia": true
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/1145c9c97e93198c763d.png"
+        }
       },
       "card:yi1wy8": {
         "style": {
@@ -641,7 +643,9 @@
         }
       },
       "card:2h6tn1": {
-        "noMedia": true
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/e178285cd1fe7dd3cdc6.jpg"
+        }
       },
       "card:144wqxw": {
         "noMedia": true
