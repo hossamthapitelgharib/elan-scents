@@ -1,0 +1,38 @@
+name: Live owner review
+
+# Reads the PUBLISHED site from a GitHub runner (the Claude sandbox cannot reach it) and prints what a visitor really gets: the cards of notes / occasions / categories
+# and the perfumes each one opens, the ranking chips of Masterpieces, the buttons on a bundle card, the perfume page, and how the background of the store pictures is
+# made. It reads only public pages and public read-only data, sends nothing, and never fails the run. Run it by hand from the Actions tab, or it runs when its script changes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site address to review
+        default: https://elan-scents.hossamthapitelgharib.workers.dev
+  push:
+    paths:
+      - scripts/live-owner-review.js
+      - .github/workflows/live-owner-review.yml
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Review the published site
+        shell: bash
+        env:
+          SITE_URL: ${{ github.event.inputs.url || 'https://elan-scents.hossamthapitelgharib.workers.dev' }}
+        run: node scripts/live-owner-review.js "$SITE_URL" 2>&1 | tee live-owner-review.log
