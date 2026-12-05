@@ -1067,3 +1067,7 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
    does not see the section at all (no title, no empty strip); the editor shows it faded so the owner can still move and style it. */
 #main > section.elan-nodata { display: none; }
 html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
+
+/* The store's description on the perfume page is the store's own text, shown as it wrote it (owner, 5 Dec 2026): its lines and paragraphs stay as written
+   and a long word or link breaks instead of widening the page. Nothing of ours is added to it or taken out. */
+.pd .pdt { white-space: pre-line; overflow-wrap: anywhere; }

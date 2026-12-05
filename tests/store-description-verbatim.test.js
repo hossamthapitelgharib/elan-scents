@@ -1,0 +1,21 @@
+'use strict';
+/* The perfume page shows the store's description as the store wrote it (owner, 5 Dec 2026: "no addition or edit from us"):
+   the text goes through the escape function only (so a store's markup cannot run) and the paragraph keeps the store's own lines. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const core = fs.readFileSync(path.join(root, 'app-core.js'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+
+test('the description paragraph keeps the store\'s own lines', () => {
+  assert.match(css, /\.pd \.pdt\s*\{[^}]*white-space:\s*pre-line/);
+});
+
+test('the page prints the stored description as is: escaped once, not shortened, not wrapped in words of ours', () => {
+  assert.match(core, /desc:esc\(p\.official_description\)/, 'the description comes from the product\'s official_description through esc()');
+  assert.match(core, /\(p\.desc\?'<h4 class="pdh">'\+l\.desc\+'<\/h4><p class="pdt">'\+p\.desc\+'<\/p>':''\)/, 'the page puts p.desc in the paragraph untouched');
+  assert.doesNotMatch(core, /p\.desc\s*\.\s*(slice|substring|substr|replace|split)/, 'no code cuts or rewrites the description');
+});
