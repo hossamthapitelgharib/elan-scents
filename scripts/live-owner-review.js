@@ -14,7 +14,9 @@ const say = (...a) => console.log(a.join('|'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function newPage(browser, size) {
-  const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, locale: 'ar-EG' });
+  // Global Privacy Control = the visitor's own refusal (consent.js): this review is not a visitor and must not add views, searches or a device record
+  const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, locale: 'ar-EG', extraHTTPHeaders: { 'Sec-GPC': '1' } });
+  await ctx.addInitScript(() => { try { Object.defineProperty(navigator, 'globalPrivacyControl', { value: true, configurable: true }); } catch (_) { /* already set */ } });
   const page = await ctx.newPage();
   const state = { rest: {}, errors: [] };
   page.on('console', (m) => { if (m.type() === 'error') state.errors.push(m.text().slice(0, 220)); });
