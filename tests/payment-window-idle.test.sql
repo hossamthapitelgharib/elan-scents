@@ -49,6 +49,8 @@ begin
   insert into public.store_integrations (store_id, enabled, base_url, cart_url, api_base_url, catalog_endpoint, api_key, webhook_secret, notes, order_endpoint, payment_hosts)
   values (v_store, true, 'https://merchant.example.invalid', 'https://merchant.example.invalid/cart', 'https://merchant.example.invalid/api',
           '/catalog', 'fake-api-key-for-test', 'fake-webhook-secret-for-test-0000000000', '', 'https://merchant.example.invalid/elan/orders', array['pay.example.invalid']);
+  -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
+  perform public.platform_set_store_commercial_terms(v_store, 14, null);
 
   -- 1. Structure and who may call what.
   assert (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'payment_windows'

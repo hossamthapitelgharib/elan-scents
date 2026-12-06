@@ -70,6 +70,8 @@ begin
   insert into public.store_integrations (store_id, enabled, base_url, cart_url, api_base_url, catalog_endpoint, api_key, webhook_secret, notes, order_endpoint, payment_hosts)
   values (v_store, true, 'https://merchant.example.invalid', 'https://merchant.example.invalid/cart', 'https://merchant.example.invalid/api',
           '/catalog', 'fake-api-key-for-test', 'fake-webhook-secret-for-test-0000000000', '', 'https://merchant.example.invalid/elan/orders', array['pay.example.invalid']);
+  -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
+  perform public.platform_set_store_commercial_terms(v_store, 14, null);
 
   -- 0. Structure, grants and who may call what: everything here is server-only.
   assert (select count(*) from pg_class where oid in ('public.store_payment_channels'::regclass, 'public.payment_channel_log'::regclass, 'public.order_discrepancies'::regclass) and relrowsecurity) = 3, 'row level security is on for the three tables';

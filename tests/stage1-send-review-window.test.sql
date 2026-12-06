@@ -94,6 +94,8 @@ begin
   insert into public.store_integrations (store_id, enabled, base_url, cart_url, api_base_url, catalog_endpoint, api_key, webhook_secret, notes, order_endpoint)
   values (v_store, false, 'https://merchant.example.invalid', 'https://merchant.example.invalid/cart', 'https://merchant.example.invalid/api',
           '/catalog', 'fake-api-key-for-test', 'fake-webhook-secret-for-test-0000000000', '', 'https://merchant.example.invalid/elan/orders');
+  -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
+  perform public.platform_set_store_commercial_terms(v_store, 14, null);
   assert not private.store_order_ready(v_store), 'a disabled integration is not a link';
   update public.store_integrations set order_endpoint = null, enabled = true where store_id = v_store;
   assert not private.store_order_ready(v_store), 'no order address is not a link';

@@ -51,6 +51,9 @@ begin
          'fake-api-key-for-test', 'fake-webhook-secret-for-test-0000000000', '', 'https://merchant.example.invalid/elan/orders', array['merchant.example.invalid']
   from unnest(array[v_a, v_b]) s
   on conflict (store_id) do update set enabled = true, webhook_secret = excluded.webhook_secret, order_endpoint = excluded.order_endpoint, payment_hosts = excluded.payment_hosts;
+  -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
+  perform public.platform_set_store_commercial_terms(v_a, 14, null);
+  perform public.platform_set_store_commercial_terms(v_b, 14, null);
   select * into pa1 from public.store_products where store_id = v_a order by id limit 1;
   select * into pa2 from public.store_products where store_id = v_a and id <> pa1.id order by id limit 1;
   select * into pb1 from public.store_products where store_id = v_b order by id limit 1;

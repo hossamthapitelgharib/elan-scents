@@ -58,6 +58,8 @@ begin
   VALUES (v_sp.store_id, true, 'https://merchant.example.invalid', 'https://merchant.example.invalid/cart', 'https://merchant.example.invalid/api',
           '/catalog', 'fake-api-key-for-test', 'fake-webhook-secret-for-test-0000000000', '', 'https://merchant.example.invalid/elan/orders', ARRAY['merchant.example.invalid'])
   ON CONFLICT (store_id) DO UPDATE SET enabled = true, webhook_secret = EXCLUDED.webhook_secret, order_endpoint = EXCLUDED.order_endpoint, payment_hosts = EXCLUDED.payment_hosts;
+  -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
+  PERFORM public.platform_set_store_commercial_terms(v_sp.store_id, 14, null);
 
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_uid, 'role', 'authenticated')::text, true);
   PERFORM set_config('request.jwt.claim.sub', v_uid::text, true);

@@ -42,6 +42,9 @@ begin
          'fake-api-key-for-test', 'fake-webhook-secret-for-test-0000000000', '', 'https://merchant.example.invalid/elan/orders', array['merchant.example.invalid']
   from unnest(array[v_store_a, v_store_b]) s
   on conflict (store_id) do update set enabled = true, webhook_secret = excluded.webhook_secret, order_endpoint = excluded.order_endpoint, payment_hosts = excluded.payment_hosts;
+  -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
+  perform public.platform_set_store_commercial_terms(v_store_a, 14, null);
+  perform public.platform_set_store_commercial_terms(v_store_b, 14, null);
 
   select * into a1 from public.store_products where store_id = v_store_a order by id limit 1;
   select * into a2 from public.store_products where store_id = v_store_a and id <> a1.id order by id limit 1;
@@ -68,7 +71,7 @@ begin
   assert not has_function_privilege('anon', 'public.place_store_order(jsonb)', 'execute'), 'anon cannot place an order';
   assert not has_function_privilege('authenticated', 'public.place_store_order(jsonb)', 'execute'), 'a browser token cannot place an order directly';
   assert has_function_privilege('service_role', 'public.place_store_order_server(jsonb, uuid)', 'execute'), 'the server can place an order for a verified user';
-  assert not has_function_privilege('authenticated', 'private.allocate_order_number(uuid)', 'execute'), 'the number maker is not callable by clients';
+  assert not has_function_privilege('authenticated', 'private.allocate_order_number(uuid, uuid)', 'execute'), 'the number maker is not callable by clients';
   begin
     perform public.place_store_order(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'anon-key-0001'));
     raise exception 'an anonymous call must be refused';

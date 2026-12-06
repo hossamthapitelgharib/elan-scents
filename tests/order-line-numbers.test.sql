@@ -39,6 +39,8 @@ begin
   values (v_store, true, 'https://merchant.example.invalid', 'https://merchant.example.invalid/cart', 'https://merchant.example.invalid/api',
           '/catalog', 'fake-api-key-for-test', 'fake-webhook-secret-for-test-0000000000', '', 'https://merchant.example.invalid/elan/orders', array['merchant.example.invalid'])
   on conflict (store_id) do update set enabled = true, order_endpoint = 'https://merchant.example.invalid/elan/orders', webhook_secret = 'fake-webhook-secret-for-test-0000000000', payment_hosts = array['merchant.example.invalid'];
+  -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
+  perform public.platform_set_store_commercial_terms(v_store, 14, null);
 
   -- the cart rows are added in the REVERSE of byte order, with quantities that differ
   for i in reverse 3..1 loop

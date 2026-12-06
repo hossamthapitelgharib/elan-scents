@@ -55,6 +55,8 @@ begin
   insert into public.store_integrations (store_id, enabled, base_url, cart_url, api_base_url, catalog_endpoint, api_key, webhook_secret, notes, order_endpoint)
   values (v_store, true, 'https://merchant.example.invalid', 'https://merchant.example.invalid/cart', 'https://merchant.example.invalid/api',
           '/catalog', 'fake-api-key-for-test', 'fake-webhook-secret-for-test-0000000000', '', 'https://merchant.example.invalid/elan/orders');
+  -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
+  perform public.platform_set_store_commercial_terms(v_store, 14, null);
   assert (select payment_hosts from public.store_integrations where store_id = v_store) = '{}'::text[], 'a new integration has no payment host';
   assert not private.store_order_ready(v_store), 'enabled + https order address + secret but no payment host: not linked';
   assert (select ready from public.store_order_readiness() where store_id = v_store) = false, 'the readiness list says not ready';
