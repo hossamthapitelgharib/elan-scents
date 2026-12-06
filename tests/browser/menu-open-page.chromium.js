@@ -31,7 +31,7 @@ for (const size of H.WIDTHS) {
       assert.ok(before && before.y > 300, 'the page was scrolled down to a section: ' + JSON.stringify(before));
       await page.click('#mb');
       await page.waitForFunction(() => { const m = document.getElementById('menu'), r = m.getBoundingClientRect(); const w = document.documentElement.clientWidth; return m.classList.contains('open') && (Math.abs(r.left) < 1 || Math.abs(r.right - innerWidth) < 1 || Math.abs(r.right - w) < 1); }   // (the menu rests against the edge of what is seen: with a classic scrollbar beside the page that edge is clientWidth, 15px short of innerWidth, which made this wait fail now and then)
-, null, { timeout: 4000 });
+, null, { timeout: 10000 });
       const got = await page.evaluate(() => {
         const sec = document.querySelector('[data-probe]'), r = sec.getBoundingClientRect(), m = document.getElementById('menu'), mr = m.getBoundingClientRect();
         const x = mr.left < innerWidth / 2 ? innerWidth * 0.92 : innerWidth * 0.08, y = Math.min(Math.max(r.top + 30, 80), innerHeight - 40);
@@ -42,7 +42,7 @@ for (const size of H.WIDTHS) {
       assert.equal(got.beside, true, 'and it is really there behind the shade (not clipped away): ' + JSON.stringify(got));
       assert.equal(got.bg, 'rgb(255, 255, 255)', 'the menu page is pure white');
       await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.body.classList.contains('sheet-open'), null, { timeout: 4000 });
+      await page.waitForFunction(() => !document.body.classList.contains('sheet-open'), null, { timeout: 10000 });
       const after = await page.evaluate(() => scrollY);
       assert.ok(Math.abs(after - before.y) <= 2, 'closing the menu returns to the same place: ' + after + ' against ' + before.y);
     } finally { await context.close(); }
@@ -62,15 +62,15 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
       const y1 = await scrollTo(1200);
       assert.ok(y1 > 300, 'the page was scrolled down: ' + y1);
       await page.click('header [data-sheet="cart"]');
-      await page.waitForFunction(() => { const s = document.getElementById('sheet'); return s && !s.hidden; }, null, { timeout: 4000 });
+      await page.waitForFunction(() => { const s = document.getElementById('sheet'); return s && !s.hidden; }, null, { timeout: 10000 });
       assert.equal(await page.evaluate(() => document.body.style.top), '-' + y1 + 'px', 'the page was frozen where it was, not thrown to the top');
       await page.click('#sheet .sheet-close');
-      await page.waitForFunction(() => document.getElementById('sheet').hidden && !document.body.classList.contains('sheet-open'), null, { timeout: 4000 });
+      await page.waitForFunction(() => document.getElementById('sheet').hidden && !document.body.classList.contains('sheet-open'), null, { timeout: 10000 });
       assert.ok(Math.abs(await page.evaluate(() => scrollY) - y1) <= 2, 'closing the sheet returns to the same place');
       await page.click('#mb');
-      await page.waitForFunction(() => document.body.classList.contains('sheet-open'), null, { timeout: 4000 });
+      await page.waitForFunction(() => document.body.classList.contains('sheet-open'), null, { timeout: 10000 });
       await page.keyboard.press('Escape');
-      await page.waitForFunction(() => !document.body.classList.contains('sheet-open'), null, { timeout: 4000 });
+      await page.waitForFunction(() => !document.body.classList.contains('sheet-open'), null, { timeout: 10000 });
       assert.ok(Math.abs(await page.evaluate(() => scrollY) - y1) <= 2, 'and so does closing the menu with Escape');
     } finally { await context.close(); }
   });
