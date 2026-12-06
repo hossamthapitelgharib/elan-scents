@@ -21,7 +21,7 @@ test('the catalog constitution keeps the owner\'s vocabulary: «باقات وع�
   assert.match(doc, /قسم «باقات وعروض»/);
   assert.match(doc, /\*\*كلمة «خصم» ملغاة من قاموس المنصة\.\*\*/);
   assert.match(doc, /\*\*العرض\*\* = الكلمة الشاملة/);
-  assert.match(doc, /\*\*المخزون رقم\*\*/);
+  assert.match(doc, /\*\*«متاح» يكفي، والمتجر لا يُلزَم برقم مخزون/);
   const readme = fs.readFileSync(path.join(root, 'tools', 'catalog-trial', 'README.md'), 'utf8');
   assert.match(readme, /docs\/catalog-ingestion\.ar\.md/);
   assert.ok(fs.readdirSync(path.join(root, 'tools', 'catalog-trial', 'fixtures')).length >= 2, 'the pitfall fixtures are kept');
@@ -54,7 +54,8 @@ test('gen_bundles.py: the second group of bundles is dry-run only until approved
   assert.match(code, /B2 = \[/, 'the second group is a separate list');
   assert.match(code, /if os\.environ\.get\('CATALOG_BUNDLES'\) == 'all':\s*\n\s*B = B \+ B2/, 'it joins the load only when asked for explicitly');
   assert.match(code, /'available': avail/, 'availability is read from the store page');
-  assert.match(code, /case when \(b->>'available'\)::boolean then 10 else 0 end, \(b->>'available'\)::boolean/, 'a sold-out bundle is stored sold out (hidden by eligibility), never as available');
+  assert.match(code, /'EGP', null, \(b->>'available'\)::boolean/, 'a sold-out bundle is stored sold out (hidden by eligibility), never as available; no stock number of ours is invented (owner, 6 Dec 2026)');
+  assert.doesNotMatch(code, /then 10 else 0/, 'no placeholder stock');
   assert.match(code, /assert not \(DESC_CAP and mode == 'commit'\)/, 'a shortened text is never written for real');
 });
 

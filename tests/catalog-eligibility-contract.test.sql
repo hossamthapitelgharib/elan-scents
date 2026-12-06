@@ -2,7 +2,8 @@
 -- the owner's rules of 2026-11-12). Run on the live database as the project owner inside this one transaction; every fixture row is
 -- synthetic and the final ROLLBACK discards all of it.
 --
---   * a sale offer needs stock_quantity > 0: NULL (unconfirmed) and 0 are not eligible, whatever their price;
+--   * a sale offer needs `available` and, IF the store reported a count, a count > 0: 0 is not eligible; NULL (no count: the store said only
+--     "available", owner 6 Dec 2026) IS eligible when the item is available (section 4 below checks it; the NULL-count store of the 50 ml fixture is marked unavailable, so it is not);
 --   * the platform offer is the cheapest ELIGIBLE offer, one per size, each size on its own (50 ml and 100 ml never mix);
 --   * a cheaper store that sells out hands the size to the next-cheapest eligible store; a cheaper store that merely has LESS
 --     stock than a customer wants stays the offer (the move to a dearer store never happens because of the requested quantity);
@@ -27,7 +28,7 @@ declare
   v_both uuid := gen_random_uuid();
   v_a uuid := gen_random_uuid();      -- Store A
   v_b uuid := gen_random_uuid();      -- Store B
-  v_null uuid := gen_random_uuid();   -- reports no stock (NULL)
+  v_null uuid := gen_random_uuid();   -- reports no count AND says the item is not available
   v_stale uuid := gen_random_uuid();
   v_off uuid := gen_random_uuid();    -- inactive store
   v_c uuid := gen_random_uuid();      -- announces
@@ -48,21 +49,21 @@ begin
   insert into public.product_sizes (id, product_id, size_ml, size_label) values
     (v_s50, v_product, 50, '50 ml'), (v_s100, v_product, 100, '100 ml'), (v_soon, v_product, 75, '75 ml'), (v_both, v_product, 30, '30 ml');
 
-  -- 50 ml : A 100 / stock 0 (out), B 120 / stock 5, NULL-stock store 50 (cheapest of all, but unconfirmed),
+  -- 50 ml : A 100 / stock 0 (out), B 120 / stock 5, NULL-stock store 50 (cheapest of all, but marked unavailable),
   --         stale 40, inactive-store 30 -> only B is eligible
   -- 100 ml: A 180 / stock 3, B 200 / stock 8 -> A is the platform offer, B is eligible but not shown
   insert into public.store_products (store_id, product_size_id, price, currency, stock_quantity, is_available, sync_status) values
     (v_a, v_s50, 100, 'EGP', 0, true, 'synced'),
     (v_b, v_s50, 120, 'EGP', 5, true, 'synced'),
-    (v_null, v_s50, 50, 'EGP', null, true, 'synced'),
+    (v_null, v_s50, 50, 'EGP', null, false, 'synced'),
     (v_stale, v_s50, 40, 'EGP', 5, true, 'stale'),
     (v_off, v_s50, 30, 'EGP', 5, true, 'synced'),
     (v_a, v_s100, 180, 'EGP', 3, true, 'synced'),
     (v_b, v_s100, 200, 'EGP', 8, true, 'synced');
 
-  -- 1. NULL and zero stock are not sale offers, whatever their price ----------------------------------------------------------
+  -- 1. a zero count, or no count with the item marked unavailable, is not a sale offer, whatever the price ----------------------------------------------------------
   perform pg_temp.must(not exists (select 1 from public.catalog_eligible_offers where product_size_id = v_s50 and store_id = v_null),
-    'a NULL stock offer (unconfirmed) must not be eligible');
+    'an offer with no count that the store marks unavailable must not be eligible');
   perform pg_temp.must(not exists (select 1 from public.catalog_eligible_offers where product_size_id = v_s50 and store_id = v_a),
     'a zero stock offer must not be eligible');
   perform pg_temp.must(not exists (select 1 from public.catalog_eligible_offers where product_size_id = v_s50 and store_id in (v_stale, v_off)),
@@ -70,7 +71,7 @@ begin
   perform pg_temp.must((select count(*) from public.catalog_eligible_offers where product_size_id = v_s50) = 1, '50 ml: B is the only eligible offer');
   select * into v_row from public.catalog_platform_offers where product_size_id = v_s50;
   perform pg_temp.must(v_row.store_id = v_b and v_row.price = 120 and v_row.stock_quantity = 5,
-    '50 ml: the platform offer is B at 120 with stock 5, not the cheaper NULL/zero-stock rows');
+    '50 ml: the platform offer is B at 120 with stock 5, not the cheaper unavailable/zero-stock rows');
 
   -- 2. cheapest per size, each size on its own ---------------------------------------------------------------------------------
   select * into v_row from public.catalog_platform_offers where product_size_id = v_s100;
@@ -94,10 +95,15 @@ begin
   perform pg_temp.must(v_row.store_id = v_b and v_row.price = 200 and v_row.stock_quantity = 8, '100 ml: A sold out -> B at 200');
   perform pg_temp.must((select store_id from public.catalog_platform_offers where product_size_id = v_s50) = v_b,
     '50 ml is independent: still B');
-  -- unconfirmed stock behaves like sold out for selling purposes (not like available)
+  -- no count reported = the store said only "available" (owner, 6 Dec 2026): for sale like a counted one, nothing invented by the platform
   update public.store_products set stock_quantity = null where store_id = v_a and product_size_id = v_s100;
+  perform pg_temp.must((select store_id from public.catalog_platform_offers where product_size_id = v_s100) = v_a,
+    'A with NULL stock and available is eligible (and cheapest) again');
+  perform pg_temp.must((select stock_quantity is null from public.catalog_platform_offers where product_size_id = v_s100), 'its offer carries no count');
+  update public.store_products set is_available = false where store_id = v_a and product_size_id = v_s100;
   perform pg_temp.must((select store_id from public.catalog_platform_offers where product_size_id = v_s100) = v_b,
-    'A with NULL stock is not eligible either');
+    'A with NULL stock but marked unavailable is not for sale');
+  update public.store_products set is_available = true, stock_quantity = 0 where store_id = v_a and product_size_id = v_s100;
   -- everyone out: the size has no sale offer at all
   update public.store_products set stock_quantity = 0 where store_id = v_b and product_size_id = v_s100;
   perform pg_temp.must(not exists (select 1 from public.catalog_platform_offers where product_size_id = v_s100)

@@ -21,13 +21,14 @@ test('the real-database test runs in one transaction and leaves no row behind', 
 
 test('every owner rule has its assertion', () => {
   const rules = [
-    [/NULL stock offer \(unconfirmed\) must not be eligible/, 'NULL stock is not a sale offer'],
+    [/no count that the store marks unavailable must not be eligible/, 'no count plus unavailable is not a sale offer'],
     [/zero stock offer must not be eligible/, 'zero stock is not a sale offer'],
-    [/not the cheaper NULL\/zero-stock rows/, 'the cheapest eligible offer wins, not the cheapest row'],
+    [/not the cheaper unavailable\/zero-stock rows/, 'the cheapest eligible offer wins, not the cheapest row'],
     [/each size on its own|50 ml is independent/, 'each size is compared separately'],
     [/it stays the offer, with the maximum quantity 2/, 'less stock than wanted does not move the customer to the dearer store'],
     [/A sold out -> B at 200/, 'a sold-out cheapest hands the size to the next-cheapest store'],
-    [/A with NULL stock is not eligible either/, 'a NULL-stock store never takes over'],
+    [/A with NULL stock and available is eligible \(and cheapest\) again/, 'no count + available is for sale (owner, 6 Dec 2026)'],
+    [/A with NULL stock but marked unavailable is not for sale/, 'no count + unavailable is not for sale'],
     [/no eligible offer left/, 'a size can have no sale offer at all'],
     [/never a sale offer, even with price and stock/, 'a coming-soon row is never a sale offer'],
     [/sale row without a price was accepted/, 'a sale row needs a price'],

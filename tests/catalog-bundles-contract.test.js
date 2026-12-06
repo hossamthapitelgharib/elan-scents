@@ -42,7 +42,7 @@ test('every owner rule has its assertion', () => {
     [/a package with an extra piece never gets a key, even with the same pieces/, 'an extra piece means it can never be proven identical'],
     [/raising has_extra_items drops the key/, 'the key follows the flag'],
     [/the same piece twice in one bundle is refused/, 'no duplicated piece'],
-    [/a bundle offer without a stock NUMBER is refused/, 'the store must send the stock as a number'],
+    [/a bundle offer without a stock number is accepted: the store said only available/, 'a store need not send a stock count: available is enough (owner, 6 Dec 2026)'],
     [/a negative stock is refused/, 'no negative stock'],
     [/a bundle priced 0 is refused/, 'no free bundle'],
     [/only EGP is accepted/, 'single currency'],

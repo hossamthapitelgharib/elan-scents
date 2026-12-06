@@ -140,14 +140,14 @@ test('platformEligibleOffer is the same eligible row for price, store, and cart/
   assert.doesNotMatch(loader, /store_id\s*\+\s*['"]\|['"]\s*\+\s*product_size_id/);
 });
 
-test('NULL or zero stock is not a sale offer (the loader never builds one), and the database keeps deterministic stable tie breakers', () => {
+test('a REPORTED zero count or a coming-soon flag is not a sale offer, no count (the store said only available) is for sale (the loader never builds an unavailable one), and the database keeps deterministic stable tie breakers', () => {
   assert.match(migration, /currency = 'EGP'/);
   assert.match(migration, /offer\.store_id ASC,\s*offer\.store_product_id ASC/);
   assert.match(migration, /store_products_currency_egp_check/);
   assert.match(migration, /store_product_id uuid/);
-  assert.match(core, /\|\|!\(\+r\.stock_quantity>0\)\|\|r\.is_coming_soon===true\)return;/, 'a row with NULL/zero stock or a coming-soon flag is skipped');
+  assert.match(core, /\|\|\(r\.stock_quantity!=null&&!\(\+r\.stock_quantity>0\)\)\|\|r\.is_coming_soon===true\)return;/, 'a row with a reported zero count or a coming-soon flag is skipped; no count is for sale (owner, 6 Dec 2026)');
   assert.match(core, /stock:r\.stock_quantity,tax:/);
-  assert.doesNotMatch(core, /stockUnknown:r\.stock_quantity==null/, 'a sale offer never has unknown stock any more');
+  assert.doesNotMatch(core, /stockUnknown:r\.stock_quantity==null/, 'the offer carries the store\'s count or none; nothing is invented');
 });
 
 test('editor taxonomy filters are one service-only EXISTS RPC and compatibility selectors delegate to the platform view', () => {

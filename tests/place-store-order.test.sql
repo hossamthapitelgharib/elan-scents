@@ -11,6 +11,7 @@ declare
   v_u1 constant uuid := 'b0000000-0000-4000-8000-0000000000c1';
   v_u2 constant uuid := 'b0000000-0000-4000-8000-0000000000c2';
   v_u3 constant uuid := 'b0000000-0000-4000-8000-0000000000c3';
+  v_u4 constant uuid := 'b0000000-0000-4000-8000-0000000000c4';
   v_store_a uuid;
   v_store_b uuid;
   a1 public.store_products;
@@ -367,6 +368,35 @@ begin
   exception when insufficient_privilege then null;
   end;
   reset role;
+
+  -- 16. A store that reports no count (owner, 6 Dec 2026, stock_available_is_enough): "available" is enough, the platform invents nothing.
+  --     No count never refuses an order of any quantity; a REPORTED count still caps it; an unavailable item is refused.
+  insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+  values (v_u4, 'authenticated', 'authenticated', 'phase1-4@example.invalid', now(), '{"full_name":"Order Four"}'::jsonb);
+  insert into public.customer_details (user_id, full_name, phone, governorate, city, address, building_no, floor_no, apartment_no, ship_same)
+  values (v_u4, 'احمد محمد علي حسن', '01012345679', 'القاهرة', 'القاهرة', 'شارع التحرير', '5', '3', '12', true);
+  update public.store_products set is_available = true, stock_quantity = null where id = a1.id;
+  insert into public.cart_items (user_id, store_product_id, quantity) values (v_u4, a1.id, 7);
+  v_res := public.place_store_order_server(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'phase1-key-u4-1'), v_u4);
+  assert (v_res->>'duplicate')::boolean is false and (v_res->>'subtotal')::numeric = round(a1.price * 7, 2),
+    'an item whose store reports no count is orderable in any quantity (7 here), priced from the catalog';
+  update public.store_products set stock_quantity = 5 where id = a1.id;
+  update public.cart_items set quantity = 8 where user_id = v_u4 and store_product_id = a1.id;   -- other lines than the open order, so it is a new attempt
+  begin
+    perform public.place_store_order_server(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'phase1-key-u4-2'), v_u4);
+    raise exception 'a quantity above a REPORTED count must be refused';
+  exception when raise_exception then
+    if sqlerrm = 'a quantity above a REPORTED count must be refused' then raise; end if;
+    assert sqlerrm like '%insufficient stock%' or sqlerrm like '%not offered%', 'the reported count still caps the order: ' || sqlerrm;
+  end;
+  update public.store_products set stock_quantity = null, is_available = false where id = a1.id;
+  begin
+    perform public.place_store_order_server(jsonb_build_object('storeId', v_store_a, 'idempotencyKey', 'phase1-key-u4-3'), v_u4);
+    raise exception 'an unavailable item must be refused even without a count';
+  exception when raise_exception then
+    if sqlerrm = 'an unavailable item must be refused even without a count' then raise; end if;
+    assert sqlerrm like '%unavailable%' or sqlerrm like '%not offered%', 'unavailable is refused: ' || sqlerrm;
+  end;
 
   raise notice 'ALL CHECKS PASSED';
 end $$;

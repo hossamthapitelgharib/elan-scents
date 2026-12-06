@@ -28,13 +28,13 @@ def nk(s):
     return re.sub(r'[^a-z0-9]+', '', re.sub(r"\((?:new|old)\s*batch\)", '', s))
 
 
-items = {s: [] for s in STORES}                    # [brand, name, size_ml, price, stock, gender, handle]
+items = {s: [] for s in STORES}                    # [brand, name, size_ml, price, available (1/0), gender, handle]  (no stock number: the store says only available, owner 6 Dec 2026)
 for p in json.load(open('plan.json', encoding='utf-8'))['products']:
     if only and p['brand'] not in only:
         continue
     for k, ls in p['sizes'].items():
         for l in ls:
-            items[l['store']].append([p['brand'], p['name'], int(float(k)), l['price'], 10 if l['available'] else 0, p['gender'] or '', l['handle']])
+            items[l['store']].append([p['brand'], p['name'], int(float(k)), l['price'], 1 if l['available'] else 0, p['gender'] or '', l['handle']])
 
 waiting_dupes = []
 if with_waiting:
@@ -47,7 +47,7 @@ if with_waiting:
             continue
         name = r['clean'].replace('’', "'").replace('‘', "'")
         store = 'Afnan Egypt' if st == 'afnan' else 'Emarati Scents'
-        items[store].append([r['waiting_brand'], name, int(r['size_ml']), r['price'], 10 if r['available'] else 0, r['gender'] or '', r['handle']])
+        items[store].append([r['waiting_brand'], name, int(r['size_ml']), r['price'], 1 if r['available'] else 0, r['gender'] or '', r['handle']])
 
 blobs = []
 for i, store in enumerate(ORDER, 1):
@@ -75,7 +75,7 @@ begin
     v_off := 0;
     while v_off < v_n loop
       select jsonb_agg(jsonb_build_object('brand', e ->> 0, 'name', e ->> 1, 'size_ml', (e ->> 2)::integer, 'price', (e ->> 3)::numeric,
-                                          'stock_quantity', (e ->> 4)::integer, 'gender', nullif(e ->> 5, ''), 'product_url', r.base || (e ->> 6)) order by o)
+                                          'available', (e ->> 4)::integer = 1, 'gender', nullif(e ->> 5, ''), 'product_url', r.base || (e ->> 6)) order by o)
         into v_items
         from jsonb_array_elements(r.compact) with ordinality as x(e, o) where o > v_off and o <= v_off + 500;
       v_res := public.catalog_receive_items(v_store, v_items, 'trial_catalog');

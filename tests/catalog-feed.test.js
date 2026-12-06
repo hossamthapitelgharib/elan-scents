@@ -54,7 +54,7 @@ test('bundleItem: a sure bundle carries the merchant\'s title, FULL text, conten
   assert.doesNotMatch(item.description, /<|&amp;/);
   assert.equal(item.price, 3500);
   assert.equal(item.available, true);
-  assert.equal(item.stock_quantity, 10);
+  assert.equal('stock_quantity' in item, false, 'no stock count is invented: the store said only available');
   assert.equal(item.bundle, 'yes');
   assert.deepEqual(item.offers, ['Black Friday']);
   assert.deepEqual(item.pieces, ['Pure Oudi Eau de Parfum 100 ML', 'Deodorant 150 ML']);
@@ -79,10 +79,10 @@ test('bundleItem: the price is the lowest of the variants that can be bought; so
   const out = bundleItem({ product: { ...base, variants: [variant(900, false), variant(1200, false)] }, classification: sure });
   assert.equal(out.price, 900);
   assert.equal(out.available, false);
-  assert.equal(out.stock_quantity, 0);
+  assert.equal('stock_quantity' in out, false, 'sold out is said by available:false, not by a number of ours');
 });
 
-test('bundleItem: a linked store passes its real stock number; the trial placeholder is only the default', () => {
+test('bundleItem: a store that reports a real stock number passes it; otherwise none is sent (owner, 6 Dec 2026)', () => {
   const product = { handle: 'h', title: 'T Set', body_html: '', variants: [variant(10)] };
   const item = bundleItem({ product, classification: { bundle: 'yes' }, stock: (p, v) => 7 });
   assert.equal(item.stock_quantity, 7);

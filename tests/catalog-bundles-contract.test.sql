@@ -144,8 +144,9 @@ begin
   begin insert into public.bundle_items (bundle_id, item_brand, item_name, size_ml, quantity) values (v_b3, 'Lattafa Test', '   ', 50, 1); exception when check_violation then v_blank_name := true; end;
   begin insert into public.bundle_items (bundle_id, item_brand, item_name, size_ml, quantity) values (v_b3, 'Lattafa Test', 'Zero size', 0, 1); exception when check_violation then v_size0 := true; end;
   perform pg_temp.must(v_blank_name and v_size0, 'a piece needs a name and, when a size is given, a size above zero');
-  begin insert into public.store_bundles (store_id, bundle_id, title, price, stock_quantity, is_available, sync_status) values (v_a, v_b1, 'Title', 300, null, true, 'synced'); exception when not_null_violation then v_null_stock := true; end;
-  perform pg_temp.must(v_null_stock, 'a bundle offer without a stock NUMBER is refused (the store must send it)');
+  -- a store need not report a count: "available" is enough (owner, 6 Dec 2026, migration stock_available_is_enough); the row is undone by the raise so later inserts of the same key still work
+  begin insert into public.store_bundles (store_id, bundle_id, title, price, stock_quantity, is_available, sync_status) values (v_a, v_b1, 'Title', 300, null, true, 'synced'); raise exception 'null_stock_accepted'; exception when others then if sqlerrm = 'null_stock_accepted' then v_null_stock := true; end if; end;
+  perform pg_temp.must(v_null_stock, 'a bundle offer without a stock number is accepted: the store said only available');
   begin insert into public.store_bundles (store_id, bundle_id, title, price, stock_quantity, is_available, sync_status) values (v_a, v_b1, 'Title', 300, -1, true, 'synced'); exception when check_violation then v_neg := true; end;
   perform pg_temp.must(v_neg, 'a negative stock is refused');
   begin insert into public.store_bundles (store_id, bundle_id, title, price, stock_quantity, is_available, sync_status) values (v_a, v_b1, 'Title', 0, 5, true, 'synced'); exception when check_violation then v_zero_price := true; end;

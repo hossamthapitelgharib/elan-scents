@@ -129,7 +129,7 @@ begin
     end loop;
     -- the store's own title and full description travel with its offer
     insert into public.store_bundles(store_id,bundle_id,title,description,price,currency,stock_quantity,is_available,data_source,sync_status,last_synced_at,product_url)
-      values (v_emarati, v_bundle, b->>'title', nullif(b->>'description',''), (b->>'price')::numeric, 'EGP', case when (b->>'available')::boolean then 10 else 0 end, (b->>'available')::boolean, 'trial_catalog', 'synced', now(), 'https://emaratiscents.com/products/'||(b->>'handle'))
+      values (v_emarati, v_bundle, b->>'title', nullif(b->>'description',''), (b->>'price')::numeric, 'EGP', null, (b->>'available')::boolean, 'trial_catalog', 'synced', now(), 'https://emaratiscents.com/products/'||(b->>'handle'))
       on conflict (store_id,bundle_id) do update set title=excluded.title, description=excluded.description, price=excluded.price, stock_quantity=excluded.stock_quantity, is_available=excluded.is_available, last_synced_at=now(), product_url=excluded.product_url
         where store_bundles.data_source='trial_catalog';
     nsb := nsb+1;
