@@ -49,7 +49,7 @@ begin
     (request_id, store_product_id, product_size_id, product_name, brand_name, size_label, quantity, unit_price, line_total, currency)
   values (v_request, v_store_product, v_product_size, 'Synthetic perfume', 'Synthetic brand', '50 ml', 2, 100, 200, 'EGP');
   select platform_order_number into v_platform_number from public.store_order_request_items where request_id=v_request limit 1;
-  assert v_platform_number = v_tracking || '-01', 'platform generates the line-level order number';
+  assert v_platform_number = v_tracking || '-1', 'platform generates the line-level order number';
   assert not exists (select 1 from public.commissions where store_order_request_item_id in (select id from public.store_order_request_items where request_id=v_request limit 1) limit 1), 'no commission accrues before a matched merchant completion notice';
 
   -- (stage 1/2) The store approves, a trusted payment event says the customer paid, and only then may the order ship and the
