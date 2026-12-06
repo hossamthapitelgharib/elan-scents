@@ -72,11 +72,12 @@ begin
   assert to_regprocedure('public.request_store_order_cancellation(uuid, text)') is null, 'the cancel request (customer button) is gone';
   assert to_regprocedure('public.request_store_order_cancellation_server(uuid, text, uuid)') is null, 'its server wrapper is gone';
 
-  -- 2. The two trial orders the owner cancelled are "cancelled by the customer" at the recorded request time.
+  -- 2. The two trial orders the owner cancelled were turned into "cancelled by the customer" at the recorded request time by the migration. The owner then deleted
+  --    every trial order (4 December 2026), so this only checks the ones that still exist (none on the live database today; a restored copy may still hold them).
   v_old_a := 'ad3bd6ca-a627-41c5-adb7-fd41f8878683'; v_old_b := 'ab426df5-734d-4958-b016-26fa61ea532d';
-  assert (select count(*) from public.store_order_requests r join public.store_order_cancellation_requests c on c.request_id = r.id
-            where r.id in (v_old_a, v_old_b) and r.status = 'cancelled' and r.cancel_reason = 'customer_requested_before_payment' and r.cancelled_at = c.created_at) = 2,
-         'both trial orders are cancelled by the customer at the time the request was recorded';
+  assert not exists (select 1 from public.store_order_requests r join public.store_order_cancellation_requests c on c.request_id = r.id
+            where r.id in (v_old_a, v_old_b) and not (r.status = 'cancelled' and r.cancel_reason = 'customer_requested_before_payment' and r.cancelled_at = c.created_at)),
+         'a trial order that still exists is cancelled by the customer at the time the request was recorded';
 
   -- 3. A store without a technical link takes no order and gives no order number.
   assert not private.store_order_ready(v_store), 'no integration: not ready';
