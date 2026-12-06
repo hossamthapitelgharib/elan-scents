@@ -22,7 +22,7 @@
 
 /* ---------- Header logo + tagline (large final sizes) ---------- */
 header .logo b { font-size: 48px !important; }
-header .logo span { font-size: 22px !important; }
+header .logo span { font-size: 27px !important; }
 header .logo small {
   font-size: 11px !important;
   letter-spacing: 1px !important;
@@ -412,7 +412,7 @@ body.sheet-open {
   header .logo { min-width: 0 !important; overflow: hidden !important; }
   header .logo > div { white-space: nowrap !important; }
   header .logo b { font-size: 48px !important; }
-  header .logo span { font-size: 22px !important; }
+  header .logo span { font-size: 26px !important; }
   header .logo small {
     font-size: 11px !important;
     letter-spacing: 1px !important;
@@ -488,7 +488,7 @@ body.sheet-open {
     padding: 5px 0 !important;
   }
   header .logo b { font-size: 40px !important; }
-  header .logo span { font-size: 18px !important; }
+  header .logo span { font-size: 22px !important; }
   header .logo small {
     font-size: clamp(9px, 2.65vw, 10.5px) !important;
     letter-spacing: .5px !important;
@@ -611,7 +611,7 @@ body.sheet-open {
 
 @media (max-width: 360px) {
   header .logo b { font-size: 34px !important; }
-  header .logo span { font-size: 16px !important; }
+  header .logo span { font-size: 19px !important; }
   header .logo small {
     font-size: 9px !important;
     letter-spacing: .4px !important;
@@ -629,6 +629,7 @@ body.sheet-open {
     font-size: 7.5px !important;
     letter-spacing: .2px !important;
   }
+  header .logo span { font-size: 17.5px !important; }   /* «Scents» is bigger since 4 Dec 2026; here the column is ~130px and the word must still fit it beside «Élan» */
 }
 
 @media (min-width: 961px) {
@@ -790,10 +791,11 @@ html.hero-pending #hero .hero-overlay {
 }
 
 /* ---------- Under the hero: the title, its arrow and the counters ----------
-   They used to sit over the picture in white. Now the picture is shown on its own and these sit on the white page between it and the
-   brands: the title in the deep espresso of the section titles, the numbers in the same rich gold as the logo, the words in a soft
+   They used to sit over the picture in white. Now the picture is shown on its own and these sit on the white page under it. Since 5 Dec 2026 (owner) the counters (#stats) come first, right
+   under the hero, then the brands section, then the title with its arrow (#intro): the title in the deep espresso of the section titles, the numbers in the same rich gold as the logo, the words in a soft
    brown that stays readable on white. No float animation (nothing on the page should drift), no lines around it. */
-#intro {
+#intro,
+#stats {
   padding: 30px 16px 6px;
   text-align: center;
   background: #fff;
@@ -809,12 +811,12 @@ html.hero-pending #hero .hero-overlay {
   text-shadow: none;
   margin: 0;
 }
-#intro .counters {
+#stats .counters {
   max-width: 420px;
-  margin: 18px auto 0;
+  margin: 0 auto;
   gap: 8px;
 }
-#intro .counters b {
+#stats .counters b {
   background: linear-gradient(135deg, #d4a940 0%, #b8892a 50%, #8a6a1f 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -822,7 +824,7 @@ html.hero-pending #hero .hero-overlay {
   -webkit-text-fill-color: transparent;
   text-shadow: none;
 }
-#intro .counters span {
+#stats .counters span {
   color: #6b5a3e;
   text-shadow: none;
 }
@@ -1059,10 +1061,36 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 /* a card with no picture and no video yet is an empty banner: a visitor does not see a blank box, the editor shows a plain frame to put the picture in. The frame is the card's own ring and a cream
    fill, not a dashed line inside it (owner, 2026-12-02: a new card is selected, so the editor's full frame already surrounds it and the dashed one made a frame inside a frame). */
 .elan-block.elan-smart.elan-smartcard.elan-empty { display: none; }
-.elan-block.elan-smart.elan-smartcard.elan-empty-edit { background-color: rgba(200, 150, 42, .12); }
+.elan-block.elan-smart.elan-smartcard.elan-empty-edit { background-color: #fff; }   /* no tint: the frame is white until a picture is put in (owner, 2026-12-04: the beige at creation) */
+/* A card with no picture or video that does hold something (a section with perfumes, a perfume on sale) is a plain white card with its name, so a visitor sees it and can open it (owner, 2026-12-04).
+   A picture or a video on it hides the words again. */
+.elan-block.elan-smart.elan-smartcard.elan-plain { justify-content: center; gap: 8px; padding: 14px; }
+.elan-block.elan-smart.elan-smartcard.elan-plain > h4,
+.elan-block.elan-smart.elan-smartcard.elan-plain > small,
+.elan-block.elan-smart.elan-smartcard.elan-plain > .st {
+  position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal;
+}
+.elan-block.elan-smart.elan-smartcard.elan-plain > h4 { font: 700 19px/1.5 'IBM Plex Sans Arabic', sans-serif; color: #3a2a10; }
+.elan-block.elan-smart.elan-smartcard.elan-plain > small { font: 500 13px/1.4 'IBM Plex Sans Arabic', sans-serif; color: #8a6a1c; }
+.elan-block.elan-smart.elan-smartcard.elan-plain > .st { font: 600 13px/1 'IBM Plex Sans Arabic', sans-serif; color: #8a5e0c; border: 1px solid #c8962a; border-radius: 999px; padding: 7px 18px; }
 /* nothing to open (a section with no perfume, a perfume that is not on sale): a visitor does not see a dead end, the editor shows the card faded */
 .elan-block.elan-smart.elan-smartcard.elan-unavail { display: none; }
 .elan-block.elan-smart.elan-smartcard.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
+
+/* «إنشاء كارت عطر» (owner, 2026-12-05): the perfumes the owner picked, as the platform's own perfume cards, in one row, in rows with a number of cards in each, or in a strip with a number of cards showing
+   (design-layer.js, fillSmartPerfumes: --cols is how many cards one line holds). The block is at most that many cards wide, at the platform's card width, and centred: on a wide screen the cards keep their size,
+   on a phone they share the width. A strip shows exactly --cols cards at once and the rest are a swipe away. */
+.elan-block.elan-pcards { width: 100%; max-width: none; padding-inline: var(--cp, 16px); box-sizing: border-box; }
+.elan-pcards .grid.section-perfume-grid {
+  width: 100%; max-width: calc(var(--cols, 2) * var(--cw) + (var(--cols, 2) - 1) * var(--cg)); margin-inline: auto; padding: 8px 0; gap: var(--cg);
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); justify-content: stretch;
+}
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid { display: flex; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid::-webkit-scrollbar { display: none; }
+.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf { flex: 0 0 calc((100% - (var(--cols, 2) - 1) * var(--cg)) / var(--cols, 2)) !important; width: auto; min-width: 0; scroll-snap-align: start; }
+.elan-block.elan-pcards.elan-unavail { display: none; }
+.elan-block.elan-pcards.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
 /* «قريبًا» / «إصدارات مرتقب وصولها» (owner, 30 Nov 2026): the section exists only while at least one store announces a NEW perfume (one no store sells now and the platform never showed before). With none, a visitor
    does not see the section at all (no title, no empty strip); the editor shows it faded so the owner can still move and style it. */
 #main > section.elan-nodata { display: none; }

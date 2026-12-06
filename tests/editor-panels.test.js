@@ -25,24 +25,25 @@ test('the panels file only talks to the admin data endpoint and to the platform 
   const urls = source.match(/fetch\('[^']+'/g) || [];
   assert.deepEqual(urls, ["fetch('/api/editor-data'"]);
   assert.match(source, /credentials: 'same-origin'/, 'the owner session is what authorises the catalogue calls');
-  assert.match(source, /live\.request\('element\.create', \{ kind: 'smart'/, 'the block is created inside the platform page by edit mode itself, so undo, save and publish stay unchanged');
+  assert.match(source, /live\.request\('element\.create', Object\.assign\(\{ kind: 'smart'/, 'the block is created inside the platform page by edit mode itself, so undo, save and publish stay unchanged');
   assert.match(source, /elanLiveEditorBridge/);
   assert.match(source, /root\.elanLiveCreate = /);
 });
 
 test('only the menu click of the six creation tools is routed to the editor window; the menu order and every other tool stay as they are', () => {
   const mode = read('edit-mode.js');
-  assert.match(mode, /\['create_section', 'إنشاء سيكشن'\], \['create_brand', 'إنشاء كارت براند'\], \['create_store', 'إنشاء كارت متجر'\], \['create_perfume', 'إنشاء كارت عطر'\], \['create_occasion', 'إنشاء مناسبة'\], \['create_note', 'إنشاء نوتة عطر'\]/);
+  assert.match(mode, /\['create_section', 'إنشاء سيكشن'\], \['create_brand', 'إنشاء كارت براند'\], \['create_store', 'إنشاء كارت متجر'\], \['create_perfume', 'إنشاء إعلان عطر'\], \['create_occasion', 'إنشاء مناسبة'\], \['create_note', 'إنشاء نوتة عطر'\]/);
   assert.match(mode, /registerTool\(\{ id: x\[0\], label: x\[1\], ui: 'create'/);
   const host = read('editor/elan-editor.html');
   assert.match(host, /t\.ui==='create'&&window\.elanLiveCreate/);
-  assert.match(read('editor/editor-live-create.js'), /\^create_\(section\|brand\|store\|perfume\|occasion\|note\)\$/);
+  assert.match(read('editor/editor-live-create.js'), /\^create_\(section\|brand\|store\|perfumes\|perfume\|occasion\|note\)\$/);
+  assert.match(mode, /registerTool\(\{ id: 'create_perfumes', label: 'إنشاء كارت عطر', ui: 'create'/, 'the new perfume-cards tool opens the same kind of panel (owner, 5 Dec)');
 });
 
 test('panel copy matches the approved designs', () => {
   const source = read('editor/editor-live-create.js');
   for (const text of [
-    'إنشاء سيكشن', 'إنشاء كارت عطر', 'إنشاء كارت براند', 'إنشاء كارت متجر', 'إنشاء كارت مناسبة', 'إنشاء كارت نوتة عطرية',
+    'إنشاء سيكشن', 'إنشاء كارت عطر', 'إنشاء إعلان عطر', 'حفظ إعلان العطر', 'طريقة عرض العطور', 'عدد العطور المختارة', 'عدد العطور الظاهرة في الشريط', 'شريط أفقي قابل للتمرير', 'إنشاء كارت براند', 'إنشاء كارت متجر', 'إنشاء كارت مناسبة', 'إنشاء كارت نوتة عطرية',
     'اسم السيكشن', 'الغرض من السيكشن', 'اختيار العطور', 'توقيت السيكشن', 'اختيار عطور محددة', 'تلقائي حسب الفلاتر',
     'العطور الناتجة عن الفلترة', 'إضافة العناصر', 'حفظ السيكشن', 'حفظ كارت العطر', 'تشغيل التوقيت',
     'بداية ونهاية محددتان', 'مدة من أول حفظ للسيكشن', 'البداية، توقيت مصر', 'النهاية، توقيت مصر', '✓ تمت الإضافة'

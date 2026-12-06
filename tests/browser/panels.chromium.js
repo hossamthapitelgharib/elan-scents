@@ -29,7 +29,7 @@ async function openEditor(size, cloud) {
     calls.push(action);
     const json = (o) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
     if (action === 'options') return json({ ok: true, options: F.OPTIONS });
-    if (action === 'perfumes') return json({ ok: true, rows: F.PERFUMES });
+    if (action === 'perfumes') return json({ ok: true, rows: lib.perfumes || F.PERFUMES });
     if (action === 'library' && lib.fail) return json({ ok: false, error: 'سابابيس لا يردّ' });
     if (action === 'library') return json({ ok: true, library: { media: lib.media, archive: lib.archive, savedElements: lib.savedElements, revision: REVISION } });
     if (lib.bodies) lib.bodies.push({ action, body });
@@ -154,13 +154,13 @@ test('text format panel (font, colour, size): the same as the original', async (
   } finally { await context.close(); }
 });
 
-/* «إنشاء كارت عطر» (owner, 2026-11-28): the owner picks ONE perfume by name from the filtered list and it becomes a card; the panel is no longer the original's (no «how to choose» menu, no several perfumes). */
+/* «إنشاء إعلان عطر» (once «إنشاء كارت عطر», owner 2026-11-28; renamed 2026-12-05): the owner picks ONE perfume by name from the filtered list and it becomes a card; the panel is no longer the original's (no «how to choose» menu, no several perfumes). */
 test('perfume card panel: one perfume picked by name becomes one card (the block is a card of kind perfume, with that perfume alone, and no saved filters)', async () => {
   const { context, page, frame, errors } = await openEditor(null, { media: [], archive: [], savedElements: [], createOk: true });
   try {
     const sent = [];
     page.on('request', (r) => { if (r.url().includes('/api/editor-data')) { try { sent.push(JSON.parse(r.postData() || '{}')); } catch (_) { /* not json */ } } });
-    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await chooseTool(page, frame, /إنشاء إعلان عطر/);
     await page.waitForTimeout(600);
     const dlg = page.locator('dialog.sectionPanelClean[open]');
     assert.equal(await dlg.locator('fieldset select').first().isVisible(), false, 'no menu of how to choose: a perfume card is one perfume picked by hand');
@@ -172,9 +172,9 @@ test('perfume card panel: one perfume picked by name becomes one card (the block
     await rows.nth(1).locator('button').click();
     assert.equal(await dlg.locator('.chosenPerfume').count(), 1, 'choosing a second perfume replaces the first: one perfume only');
     assert.match(await dlg.locator('.chosenPerfume').first().textContent(), /عطر ثان/);
-    assert.equal(await dlg.locator('button.primary', { hasText: 'حفظ كارت العطر' }).count(), 1, 'the button says what it makes');
+    assert.equal(await dlg.locator('button.primary', { hasText: 'حفظ إعلان العطر' }).count(), 1, 'the button says what it makes');
     const before = await frame.evaluate(() => window.ElanEditMode.state().design.blocks.length);
-    await dlg.locator('button.primary', { hasText: 'حفظ كارت العطر' }).click();
+    await dlg.locator('button.primary', { hasText: 'حفظ إعلان العطر' }).click();
     await page.waitForTimeout(1200);
     const made = sent.filter((x) => x.action === 'section.create')[0];
     assert.ok(made, 'the perfume was sent to be created');
@@ -191,10 +191,10 @@ test('perfume card panel: one perfume picked by name becomes one card (the block
 test('perfume card panel: saving with no perfume chosen asks for one', async () => {
   const { context, page, frame, errors } = await openEditor(null, { media: [], archive: [], savedElements: [], createOk: true });
   try {
-    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await chooseTool(page, frame, /إنشاء إعلان عطر/);
     await page.waitForTimeout(500);
     const dlg = page.locator('dialog.sectionPanelClean[open]');
-    await dlg.locator('button.primary', { hasText: 'حفظ كارت العطر' }).click();
+    await dlg.locator('button.primary', { hasText: 'حفظ إعلان العطر' }).click();
     assert.match(await dlg.locator('[data-error]').textContent(), /اختر اسم عطر واحدًا/);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
@@ -260,7 +260,7 @@ test('on a phone the creation panels fit the window: nothing is cut sideways and
       const after = buttons.map((b) => { const q = b.getBoundingClientRect(); return q.top >= 0 && q.bottom <= innerHeight && q.left >= 0 && q.right <= innerWidth; });
       return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), w: innerWidth, h: innerHeight, sideways: d.scrollWidth > d.clientWidth + 1, reachable: after.length > 0 && after.every(Boolean) };
     }, selector);
-    for (const [tool, selector] of [[/إنشاء سيكشن/, 'dialog.sectionPanelClean[open]'], [/إنشاء كارت براند/, 'dialog[open]'], [/إنشاء كارت عطر/, 'dialog.sectionPanelClean[open]']]) {
+    for (const [tool, selector] of [[/إنشاء سيكشن/, 'dialog.sectionPanelClean[open]'], [/إنشاء كارت براند/, 'dialog[open]'], [/إنشاء إعلان عطر/, 'dialog.sectionPanelClean[open]']]) {
       await chooseTool(page, frame, tool);
       const r = await fits(selector);
       assert.ok(r, 'the panel opened: ' + tool);
@@ -609,7 +609,7 @@ test('with automatic left as it is, the section is created as before: no fixed s
   } finally { await context.close(); }
 });
 
-test('the store and perfume card panels have their own dimensions field: «أبعاد كارت المتجر», «أبعاد كارت العطر»; the brand card panel has none, a brand card is made in the strip with the frame of the strip', async () => {
+test('the store and perfume ad panels have their own dimensions field: «أبعاد كارت المتجر», «أبعاد إعلان العطر»; the brand card panel has none, a brand card is made in the strip with the frame of the strip', async () => {
   const { context, page, frame, errors } = await openEditor();
   try {
     /* a brand card is the picture alone, in the strip's own frame (2026-11-19): no shape to choose when it is created */
@@ -617,7 +617,7 @@ test('the store and perfume card panels have their own dimensions field: «أب�
     await page.waitForSelector('dialog[open]');
     assert.equal(await page.locator('dialog[open] .ratioField').count(), 0, 'the brand panel has no dimensions field');
     await closeDialogs(page);
-    for (const [tool, selector, head] of [[/إنشاء كارت متجر/, 'dialog[open]', 'أبعاد كارت المتجر'], [/إنشاء كارت عطر/, 'dialog.sectionPanelClean[open]', 'أبعاد كارت العطر']]) {
+    for (const [tool, selector, head] of [[/إنشاء كارت متجر/, 'dialog[open]', 'أبعاد كارت المتجر'], [/إنشاء إعلان عطر/, 'dialog.sectionPanelClean[open]', 'أبعاد إعلان العطر']]) {
       await chooseTool(page, frame, tool);
       const field = page.locator(selector + ' .ratioField');
       assert.equal((await field.locator('.ratioHead').textContent()).trim(), head);
@@ -742,7 +742,7 @@ test('a strip is one row: the rows field goes away and the group is saved as a s
   const { context, page, frame, errors } = await openEditor(null, lib);
   try {
     const known = await idsNow(frame);
-    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await chooseTool(page, frame, /إنشاء إعلان عطر/);
     await setNumber(page, COUNT, 2);
     assert.equal(await page.locator(ROWS).isVisible(), true);
     await page.locator(SHOW).selectOption('strip');
@@ -794,6 +794,149 @@ test('«تعديل المحتوى» opens the same panel filled with what the ca
     assert.deepEqual(sent.section.filters, { brand: 'براند أ', min: 100 }); assert.deepEqual(sent.section.timer, { mode: 'duration', duration_hours: 48 });
     assert.deepEqual(await frame.evaluate(() => window.__forgot), ['x-old1'], 'the page forgot what it remembered of the section and draws it again from the catalog');
     assert.equal(await page.locator('dialog.sectionPanelClean').count(), 0, 'the panel closed');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+/* «إنشاء كارت عطر» (owner, 2026-12-05): a NEW panel that picks perfumes from the filters (as many as wanted) and says how they are laid out: rows with N cards each, one row, or a strip with N cards showing.
+   The platform draws them as its own perfume cards (perfume-cards.chromium.js measures that); here the panel and what it sends are checked. */
+const MANY = Array.from({ length: 8 }, (_, i) => ({ product_id: 'pid' + (i + 1), product_size_id: 'ps' + (i + 1), name: 'عطر ' + (i + 1), size_label: '50 مل' }));
+const PDLG = 'dialog.sectionPanelClean[open]', PSHOW = PDLG + ' select[aria-label="طريقة العرض"]', PPER = PDLG + ' input[aria-label="عدد العطور"]';
+const addPerfume = (page, n) => page.locator(PDLG + ' [data-per-perfume]').nth(n).locator('button').click();
+const perfumeBlocks = (frame) => frame.evaluate(() => window.ElanEditMode.state().design.blocks.filter((b) => b.kind === 'perfumes').map((b) => ({ ref: b.ref, layout: b.layout, per: b.per, group: b.group || null })));
+
+test('perfume cards panel: the display box says how, the number follows the way, the picks are counted, and it has no size, name, timer or card count', async () => {
+  const { context, page, frame, errors } = await openEditor(null, { media: [], archive: [], savedElements: [], createOk: true, perfumes: MANY });
+  try {
+    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await page.waitForSelector(PDLG + ' [data-per-perfume]');
+    const dlg = page.locator(PDLG);
+    assert.equal((await dlg.locator('h3').textContent()).trim(), 'إنشاء كارت عطر');
+    assert.equal(await dlg.locator('.perfumesBox').isVisible(), true);
+    assert.equal(await dlg.locator('.sectionGrid').first().isVisible(), false, 'no name or purpose: the perfumes are the content');
+    assert.equal(await dlg.locator('.ratioField').count(), 0, 'no size field: the cards keep the platform\'s perfume card size');
+    assert.equal(await dlg.locator('fieldset', { hasText: 'توقيت السيكشن' }).isVisible(), false, 'no timer');
+    assert.equal(await dlg.locator(COUNT).count(), 0, 'no number of cards: this is one block');
+    assert.equal(await dlg.locator('.cardStepper').count(), 0);
+    assert.deepEqual(await dlg.locator('.perfumesBox select option').allTextContents(), ['صفوف', 'صف واحد', 'شريط أفقي قابل للتمرير']);
+    assert.equal(await page.locator(PSHOW).inputValue(), 'rows', 'rows are the default way');
+    assert.match(await dlg.locator('.perfumesBox label').nth(1).textContent(), /عدد العطور في كل صف/);
+    await page.locator(PSHOW).selectOption('strip');
+    assert.match(await dlg.locator('.perfumesBox label').nth(1).textContent(), /عدد العطور الظاهرة في الشريط/);
+    await page.locator(PSHOW).selectOption('row');
+    assert.equal(await page.locator(PPER).isVisible(), false, 'one row holds every perfume: no number to choose');
+    await page.locator(PSHOW).selectOption('rows');
+    assert.equal((await dlg.locator('[data-picked-count]').textContent()).trim(), 'عدد العطور المختارة: 0');
+    for (const n of [0, 1, 2]) await addPerfume(page, n);
+    assert.equal((await dlg.locator('[data-picked-count]').textContent()).trim(), 'عدد العطور المختارة: 3');
+    assert.equal(await dlg.locator('.chosenPerfume').count(), 3, 'several perfumes, not one: choosing another does not replace');
+    assert.equal(await dlg.locator('[data-per-perfume]').nth(0).locator('button').textContent(), '✓ تمت الإضافة');
+    await dlg.locator('.chosenPerfume').nth(1).locator('button').click();
+    assert.equal((await dlg.locator('[data-picked-count]').textContent()).trim(), 'عدد العطور المختارة: 2');
+    assert.equal(await dlg.locator('.actions .primary').textContent(), 'حفظ كارت العطر');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('perfume cards panel: rows with 3 cards each are saved as one record of those perfumes and one block of kind perfumes with that layout', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [], perfumes: MANY };
+  const { context, page, frame, errors, calls } = await openEditor(null, lib);
+  try {
+    const before = await perfumeBlocks(frame);
+    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await page.waitForSelector(PDLG + ' [data-per-perfume]');
+    for (const n of [0, 1, 2, 3]) await addPerfume(page, n);
+    await page.locator(PPER).fill('3'); await page.locator(PPER).press('Tab');
+    await page.locator(PDLG + ' .actions .primary').click();
+    await page.waitForTimeout(1500);
+    assert.deepEqual(calls.filter((c) => c === 'section.create'), ['section.create'], 'one record, not one per perfume');
+    const sent = lib.bodies.filter((x) => x.action === 'section.create')[0].body.section;
+    assert.equal(sent.purpose, 'perfumes'); assert.equal(sent.selection_mode, 'manual'); assert.equal(sent.name, 'عطر 1 و3 كمان');
+    assert.deepEqual(sent.product_size_ids, ['ps1', 'ps2', 'ps3', 'ps4']); assert.deepEqual(sent.filters, {}); assert.deepEqual(sent.timer, { mode: 'none' });
+    const after = await perfumeBlocks(frame);
+    assert.equal(after.length, before.length + 1);
+    assert.deepEqual(after[after.length - 1], { ref: sent.element_id, layout: 'rows', per: 3, group: null });
+    assert.equal(await page.locator('dialog.sectionPanelClean').count(), 0, 'the panel closed');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('perfume cards panel: a strip with 4 cards showing is saved as a strip of 4, and a single row as a row', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [], perfumes: MANY };
+  const { context, page, frame, errors } = await openEditor(null, lib);
+  try {
+    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await page.waitForSelector(PDLG + ' [data-per-perfume]');
+    for (const n of [0, 1, 2, 3, 4]) await addPerfume(page, n);
+    await page.locator(PSHOW).selectOption('strip');
+    await page.locator(PPER).fill('4'); await page.locator(PPER).press('Tab');
+    await page.locator(PDLG + ' .actions .primary').click();
+    await page.waitForTimeout(1500);
+    let blocks = await perfumeBlocks(frame);
+    assert.deepEqual(blocks.map((b) => [b.layout, b.per]), [['strip', 4]]);
+    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await page.waitForSelector(PDLG + ' [data-per-perfume]');
+    for (const n of [0, 1]) await addPerfume(page, n);
+    await page.locator(PSHOW).selectOption('row');
+    await page.locator(PDLG + ' .actions .primary').click();
+    await page.waitForTimeout(1500);
+    blocks = await perfumeBlocks(frame);
+    assert.deepEqual(blocks.map((b) => b.layout), ['strip', 'row']);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('perfume cards panel: nothing picked asks for a perfume; a single row holds six at most and says so, rows and strips hold more', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [], perfumes: MANY };
+  const { context, page, frame, errors, calls } = await openEditor(null, lib);
+  try {
+    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await page.waitForSelector(PDLG + ' [data-per-perfume]');
+    const dlg = page.locator(PDLG);
+    await dlg.locator('.actions .primary').click();
+    assert.match(await dlg.locator('[data-error]').textContent(), /اختر عطرًا واحدًا على الأقل/);
+    await page.locator(PSHOW).selectOption('row');
+    for (const n of [0, 1, 2, 3, 4, 5]) await addPerfume(page, n);
+    await addPerfume(page, 6);
+    assert.match(await dlg.locator('[data-error]').textContent(), /الصف الواحد يتسع لـ 6 عطور فقط/);
+    assert.equal(await dlg.locator('.chosenPerfume').count(), 6, 'the seventh was not added');
+    await page.locator(PSHOW).selectOption('rows');
+    await addPerfume(page, 6); await addPerfume(page, 7);
+    assert.equal(await dlg.locator('.chosenPerfume').count(), 8, 'rows take more');
+    await page.locator(PSHOW).selectOption('row');
+    assert.match(await dlg.locator('[data-picked-count]').textContent(), /الصف الواحد يتسع لـ 6 عطور فقط/);
+    await dlg.locator('.actions .primary').click();
+    assert.match(await dlg.locator('[data-error]').textContent(), /الصف الواحد يتسع لـ 6 عطور فقط/, 'saving 8 perfumes in a single row is refused before anything is made');
+    assert.ok(!calls.includes('section.create'));
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('«تعديل محتوى» of a perfume cards block opens the same panel filled with its perfumes and layout, and saves into the same record and the same block', async () => {
+  const saved = { ref: 'x-pc9', name: 'عطر 1 و1 كمان', purpose: 'perfumes', selection_mode: 'manual', filters: {}, timer: { mode: 'none' },
+    items: [{ product_id: 'pid1', product_size_id: 'ps1', name: 'عطر 1', size_label: '50 مل' }, { product_id: 'pid2', product_size_id: 'ps2', name: 'عطر 2', size_label: '50 مل' }] };
+  const lib = { media: [], archive: [], savedElements: [], sectionGet: saved, updateOk: true, bodies: [], perfumes: MANY };
+  const { context, page, frame, errors, calls } = await openEditor(null, lib);
+  try {
+    const id = await frame.evaluate(async () => (await window.ElanEditMode.execute('element.create', { kind: 'smart', ref: 'x-pc9', semanticKind: 'perfumes', layout: 'strip', per: 4 })).elementId);
+    await page.evaluate((i) => window.elanLiveEditContent({ id: 'x', sectionCard: { ref: 'x-pc9', kind: 'perfumes', id: i, layout: 'strip', per: 4 } }), id);
+    await page.waitForSelector(PDLG + ' .chosenPerfume');
+    const dlg = page.locator(PDLG);
+    assert.equal((await dlg.locator('h3').textContent()).trim(), 'تعديل محتوى كارت العطر');
+    assert.equal(await dlg.locator('.chosenPerfume').count(), 2);
+    assert.equal(await page.locator(PSHOW).inputValue(), 'strip', 'the layout it has now');
+    assert.equal(await page.locator(PPER).inputValue(), '4');
+    assert.equal(await dlg.locator('.actions .primary').textContent(), 'حفظ التعديل');
+    await page.locator(PSHOW).selectOption('rows');
+    await page.locator(PPER).fill('2'); await page.locator(PPER).press('Tab');
+    await addPerfume(page, 2);
+    await dlg.locator('.actions .primary').click();
+    await page.waitForTimeout(1500);
+    assert.ok(calls.includes('section.update') && !calls.includes('section.create'), 'the same record: ' + calls.join(','));
+    const sent = lib.bodies.filter((x) => x.action === 'section.update')[0].body;
+    assert.equal(sent.ref, 'x-pc9'); assert.deepEqual(sent.section.product_size_ids, ['ps1', 'ps2', 'ps3']); assert.equal(sent.section.purpose, 'perfumes');
+    assert.deepEqual((await perfumeBlocks(frame)).map((b) => [b.ref, b.layout, b.per]), [['x-pc9', 'rows', 2]], 'the same block now lays them out as rows of two');
+    assert.equal(await page.locator('dialog.sectionPanelClean').count(), 0);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

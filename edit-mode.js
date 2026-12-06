@@ -282,7 +282,7 @@
     if (blk && blk.type === 'image' && ED.isVideoUrl && ED.isVideoUrl(blk.src)) type = 'video';
     var shown = mediaOf(e), media = shown.url, rf = rowFacts(e);
     return {
-      id: e.id, name: e.name, kind: e.kind, type: type, text: String(node.textContent || '').trim().slice(0, 120), media: media, hasMedia: shown.has, canText: !!layer.textTarget(e), textId: textProxy(e), copyKind: blk ? null : copyKindOf(e), isBlock: !!blk, sectionCard: blk && isMediaCard(blk) ? { ref: blk.ref, kind: blk.kind } : null, dynamic: !!dynamicTarget(e), canRow: rf.can, rowPrev: rf.prev, rowWithPrev: rf.with, inRow: rf.inRow,
+      id: e.id, name: e.name, kind: e.kind, type: type, text: String(node.textContent || '').trim().slice(0, 120), media: media, hasMedia: shown.has, canText: !!layer.textTarget(e), textId: textProxy(e), copyKind: blk ? null : copyKindOf(e), isBlock: !!blk, sectionCard: blk && (isMediaCard(blk) || isPerfumesCard(blk)) ? { ref: blk.ref, kind: blk.kind, id: blk.id, layout: blk.layout, per: blk.per } : null, dynamic: !!dynamicTarget(e), canRow: rf.can, rowPrev: rf.prev, rowWithPrev: rf.with, inRow: rf.inRow,
       style: {
         fontFamily: st.fontFamily || (cs.fontFamily || '').split(',')[0].replace(/["']/g, '').trim(),
         fontSize: st.fontSize || Math.round(parseFloat(cs.fontSize) || 16),
@@ -1017,7 +1017,10 @@
     if (kind === 'banner') { b = { id: id, type: 'banner', style: { align: 'center', size: 'md' } }; if (opts.title) b.title = { ar: opts.title }; if (opts.subtitle) b.subtitle = { ar: opts.subtitle }; }
     else if (kind === 'text_block' || kind === 'text') { b = { id: id, type: 'text', text: { ar: opts.text || 'نص جديد' }, style: { align: opts.float ? 'start' : 'center', size: 'md' } }; if (opts.float) b.float = true; }
     else if (kind === 'image') b = { id: id, type: 'image', src: opts.src, alt: {}, style: { align: 'center', size: 'md' } };
-    else if (kind === 'smart') b = { id: id, type: 'smart', ref: opts.ref, style: { align: 'center', size: 'md' }, kind: opts.semanticKind || 'section' };
+    else if (kind === 'smart') {
+      b = { id: id, type: 'smart', ref: opts.ref, style: { align: 'center', size: 'md' }, kind: opts.semanticKind || 'section' };
+      if (b.kind === 'perfumes') { b.layout = opts.layout || 'rows'; b.per = opts.per == null ? 2 : opts.per; }   // how the picked perfumes are laid out: rows of `per` cards, one row, or a strip; validBlock refuses a value the design does not know
+    }
     else throw new Error('نوع غير مدعوم هنا');
     if (opts.image) { if (ED.isVideoUrl && ED.isVideoUrl(opts.image)) b.video = opts.image; else b.image = opts.image; }   // a banner shows a picture or a video
     if (!validBlock(b)) throw new Error('بيانات البلوك غير صالحة (راجعي رابط الصورة).');
@@ -1186,6 +1189,8 @@
   }
   /* the card made by «إنشاء سيكشن» or «إنشاء كارت عطر» holds a picture or a video of its own, like a banner (owner, 2026-11-28) */
   function isMediaCard(b) { return !!b && b.type === 'smart' && (b.kind === 'section' || b.kind === 'perfume'); }
+  /* «إنشاء كارت عطر» (kind perfumes): the platform's own perfume cards, no picture of its own (each card has its perfume's), so it is not a media card; it still has content to edit (the perfumes and how they are laid out) */
+  function isPerfumesCard(b) { return !!b && b.type === 'smart' && b.kind === 'perfumes'; }
   function deleteMedia(c) {
     var block = work.blocks.filter(function (b) { return b.id === c.id; })[0], here = entryById(c.id);
     var had = here ? mediaOf(here) : { has: !!(block && (block.src || block.image || block.video)) };
@@ -1228,7 +1233,7 @@
      first place is the same remedy, and what the owner reaches for most. Four tools are not in the menu any more (owner, 2026-11-30): «نسخ العنصر» (copy), «تنزيل العنصر للمكتبة كملف»
      (library_download), «ضعه في صف واحد جنب العنصر اللي فوقه» (row_join) and «رجّعه في صف لوحده» (row_split). They stay registered with show:false, like go_back / go_home,
      so tool.run, the original editor's order and the code that lays rows out keep working. */
-  var MENU_ORDER = ['size_preset', 'open', 'edit_content', 'edit_text', 'format', 'create_text_block', 'create_text', 'media', 'media_delete', 'create_image', 'create_banner', 'create_section', 'create_perfume', 'create_brand', 'create_store'];
+  var MENU_ORDER = ['size_preset', 'open', 'edit_content', 'edit_text', 'format', 'create_text_block', 'create_text', 'media', 'media_delete', 'create_image', 'create_banner', 'create_section', 'create_perfume', 'create_perfumes', 'create_brand', 'create_store'];
   function menuRank(t, at) { var k = MENU_ORDER.indexOf(t.id); return (k === -1 ? MENU_ORDER.length : k) * 1000 + at; }
   function toolList(i) {
     return TOOLS.filter(function (t) { return !t.show || t.show(i); }).map(function (t, at) { return { t: t, rank: menuRank(t, at) }; })
@@ -1255,7 +1260,7 @@
   function has(i) { return !!i; }
   function hasText(i) { return !!(i && i.canText); }
   registerTool({ id: 'format', label: 'تنسيق النص: الخط • اللون • الحجم • 3D', ui: 'format', when: has });
-  [['create_section', 'إنشاء سيكشن'], ['create_brand', 'إنشاء كارت براند'], ['create_store', 'إنشاء كارت متجر'], ['create_perfume', 'إنشاء كارت عطر'], ['create_occasion', 'إنشاء مناسبة'], ['create_note', 'إنشاء نوتة عطر']].forEach(function (x) { registerTool({ id: x[0], label: x[1], ui: 'create', sizes: true, sizeUi: 'panel', run: function (c) { return createSmart(x[0].replace('create_', ''), c); } }); });
+  [['create_section', 'إنشاء سيكشن'], ['create_brand', 'إنشاء كارت براند'], ['create_store', 'إنشاء كارت متجر'], ['create_perfume', 'إنشاء إعلان عطر'], ['create_occasion', 'إنشاء مناسبة'], ['create_note', 'إنشاء نوتة عطر']].forEach(function (x) { registerTool({ id: x[0], label: x[1], ui: 'create', sizes: true, sizeUi: 'panel', run: function (c) { return createSmart(x[0].replace('create_', ''), c); } }); });
   registerTool({ id: 'create_text_block', label: 'إنشاء كتلة نصية', sizes: true, run: function (c) { return createBlock('text_block', { at: c.at, size: c.size }); } });
   registerTool({ id: 'create_banner', label: 'إنشاء بانر صورة أو فيديو', ui: 'media_new', sizes: true, sizeUi: 'panel', run: function (c) { return createBlock('banner', { at: c.at, image: c.src, size: c.size }); } });
   registerTool({ id: 'create_text', label: 'إنشاء نص', sizes: true, run: function (c) { return createBlock('text', { at: c.at, float: true, text: 'اكتب نصك هنا', size: c.size }); } });
@@ -1269,10 +1274,11 @@
   registerTool({ id: 'library_save', label: 'حفظ العنصر في المكتبة', when: notBar, run: saveToLibrary });
   registerTool({ id: 'library_download', label: 'تنزيل العنصر للمكتبة كملف', show: function () { return false; }, when: notBar, run: downloadFromLibrary });
   registerTool({ id: 'create_image', label: 'إنشاء صورة أو فيديو', ui: 'media_new', sizes: true, sizeUi: 'panel', run: function (c) { if (!c.src) throw new Error('اختاري صورة أو فيديو الأول.'); return createBlock('image', { at: c.at, src: c.src, size: c.size }); } });
+  registerTool({ id: 'create_perfumes', label: 'إنشاء كارت عطر', ui: 'create', run: function () { throw new Error('إنشاء كارت العطر من اللوحة في المحرر.'); } });
   /* A standard size for the selected element (the free drag handle stays as it is): the host shows the saved groups, this applies the choice on the current screen size only. */
   /* «تعديل المحتوى»: a section or perfume card made in the editor opens the panel it was made in, filled with what it holds (the host shows it: ui 'edit_content'). Owner, 2026-11-30. */
   registerTool({ id: 'edit_content', label: 'تعديل المحتوى', ui: 'edit_content', show: function (i) { return !!(i && i.sectionCard); }, when: function (i) { return !!(i && i.sectionCard); } });
-  registerTool({ id: 'size_preset', label: 'أبعاد العنصر', ui: 'size', sizes: true, show: function (i) { return !!i; }, when: function (i) { return !!i && i.kind !== 'top-bar'; }, run: function (c) { return c.size ? applySize(c.id, c.size) : clearSize(c.id); } });
+  registerTool({ id: 'size_preset', label: 'أبعاد العنصر', ui: 'size', sizes: true, show: function (i) { return !!i && !(i.sectionCard && i.sectionCard.kind === 'perfumes'); }, when: function (i) { return !!i && i.kind !== 'top-bar' && !(i.sectionCard && i.sectionCard.kind === 'perfumes'); }, run: function (c) { return c.size ? applySize(c.id, c.size) : clearSize(c.id); } });
   /* Rows: two sections, banners or pictures side by side with the platform's fixed gaps (the row and its gaps are laid out by design-layer.js, nothing is dragged into place). */
   registerTool({ id: 'row_join', label: 'ضعه في صف واحد جنب العنصر اللي فوقه', show: function () { return false; }, when: function (i) { return !!(i && i.canRow && i.rowPrev && !i.rowWithPrev); }, run: function (c) { return joinRow(c.id); } });
   registerTool({ id: 'row_split', label: 'رجّعه في صف لوحده', show: function () { return false; }, when: function (i) { return !!(i && i.inRow); }, run: function (c) { return leaveRow(c.id); } });
@@ -1333,6 +1339,14 @@
       case 'element.setMedia': { var e5 = need(p.elementId || selectedId); setMedia(e5.id, p.src || await mediaPrompt(e5.id)); return null; }
       case 'element.create': return createBlock(p.kind, p);
       case 'group.create': return createGroup(p);
+      case 'perfumes.layout': {   // «تعديل المحتوى» of a perfume card: how its perfumes are laid out (one undo step, like any change of the design)
+        var pb = work.blocks.filter(function (b) { return b.id === p.id; })[0];
+        if (!isPerfumesCard(pb)) throw new Error('الكارت ده مش كارت عطر.');
+        var pr = clone(pb); pr.layout = p.layout; pr.per = p.per;
+        if (!validBlock(pr)) throw new Error('طريقة العرض غير صالحة.');
+        mutate(function (d) { var t = d.blocks.filter(function (b) { return b.id === pb.id; })[0]; t.layout = pr.layout; t.per = pr.per; });
+        return null;
+      }
       case 'section.refresh': { if (!p.ref) throw new Error('معرّف السيكشن مطلوب.'); if (layer.forgetSection) layer.forgetSection(String(p.ref)); repaint(); return null; }
       case 'catalog.show': return showCatalogCard(p);
       case 'element.duplicate': {

@@ -9,11 +9,11 @@ const { designBrowser, plain, read } = require('./browser-fixture');
    (tests/fixtures/elan-original-tools-golden.json): same tools, same order, same enablement. */
 const golden = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'elan-original-tools-golden.json'), 'utf8'));
 const GOLDEN_IDS = ['format', 'create_section', 'create_brand', 'create_store', 'create_perfume', 'create_occasion', 'create_note', 'create_text_block', 'create_banner', 'create_text', 'media', 'media_delete', 'edit_text', 'copy', 'archive', 'library_save', 'library_download'];
-const EXTRA_IDS = ['create_image', 'edit_content', 'size_preset', 'row_join', 'row_split', 'fix_spacing', 'open', 'go_back', 'go_home'];   // edit_content: «تعديل المحتوى», only on a section or perfume card made in the editor (owner, 2026-11-30); size_preset: standard sizes, shown only when an element is chosen; row_join / row_split: only on a section or block of the page; fix_spacing: «ظبّط مسافات الصفحة كلها», on every right-click (owner, 14 Nov 2026)
+const EXTRA_IDS = ['create_image', 'create_perfumes', 'edit_content', 'size_preset', 'row_join', 'row_split', 'fix_spacing', 'open', 'go_back', 'go_home'];   // edit_content: «تعديل المحتوى», only on a section or perfume card made in the editor (owner, 2026-11-30); size_preset: standard sizes, shown only when an element is chosen; row_join / row_split: only on a section or block of the page; fix_spacing: «ظبّط مسافات الصفحة كلها», on every right-click (owner, 14 Nov 2026)
 const SCOPE_IDS = ['scope_toggle', 'scope_reset'];   // default pages: they show only on a product, brand or store page
 const flags = (rows) => rows.map((r) => r.startsWith('[ok]'));
-/* The right-click menu order the owner asked for (2026-11-11): text first, then pictures and videos, the banner, the section, the perfume card, the brand, the store, then the rest. */
-const OWNER_ORDER = ['edit_text', 'format', 'create_text_block', 'create_text', 'media', 'media_delete', 'create_image', 'create_banner', 'create_section', 'create_perfume', 'create_brand', 'create_store'];
+/* The right-click menu order the owner asked for (2026-11-11): text first, then pictures and videos, the banner, the section, the perfume ad («إنشاء إعلان عطر», once «إنشاء كارت عطر»), the perfume cards (the new «إنشاء كارت عطر», 2026-12-05), the brand, the store, then the rest. */
+const OWNER_ORDER = ['edit_text', 'format', 'create_text_block', 'create_text', 'media', 'media_delete', 'create_image', 'create_banner', 'create_section', 'create_perfume', 'create_perfumes', 'create_brand', 'create_store'];
 
 async function liveEditor() {
   const b = designBrowser(), events = [];
@@ -80,7 +80,7 @@ test('the menu shows text items first, then picture and video, banner, section, 
   const labels = plain(b.tools.menu(null).map((t) => t.label)).slice(1);
   assert.match(labels[0], /تعديل النص/); assert.match(labels[1], /تنسيق النص/);
   assert.match(labels[4], /رفع صورة/); assert.match(labels[6], /إنشاء صورة/); assert.match(labels[7], /بانر/);
-  assert.match(labels[8], /سيكشن/); assert.match(labels[9], /كارت عطر/); assert.match(labels[10], /براند/); assert.match(labels[11], /متجر/);
+  assert.match(labels[8], /سيكشن/); assert.match(labels[9], /^إنشاء إعلان عطر$/); assert.match(labels[10], /^إنشاء كارت عطر$/); assert.match(labels[11], /براند/); assert.match(labels[12], /متجر/);
   const onCard = plain(b.tools.menu(b.mode.state().selected).map((t) => t.label));
   assert.equal(onCard[0], 'أبعاد العنصر'); assert.equal(onCard[1], 'فتح الصفحة');
   assert.equal(plain(b.tools.list().map((t) => t.id)).slice(0, 17).join(), GOLDEN_IDS.join(), 'the registered (original) order is untouched');

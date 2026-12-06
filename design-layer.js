@@ -213,14 +213,52 @@
     }
     if (b.image) { root.style.backgroundImage = 'url("' + b.image + '")'; root.setAttribute('data-elan-media', 'image'); warm(b.image); }
     if (b.video) { var bv = videoNode(b.video); bv.className = 'elan-bgvideo'; root.appendChild(bv); root.setAttribute('data-elan-media', 'video'); }
-    /* a card is its picture or video and nothing is written on its face (owner, 2026-12-02: «من غير كتابة على وجهه مثل البانر»); with neither yet it is like an empty banner:
-       a visitor does not see a blank box, the editor shows a plain frame to put the picture in, and a picture or video ends the emptiness */
-    if (!b.image && !b.video) root.classList.add(window.ELAN_EDITOR_PREVIEW ? 'elan-empty-edit' : 'elan-empty');
+    /* a card is its picture or video and nothing is written on its face (owner, 2026-12-02: «من غير كتابة على وجهه مثل البانر»). A card with neither a picture nor a video is blank until it is known
+       what it holds (a blank box is never drawn for a visitor while that is being read); once it holds something it is shown plain, with its name (owner, 2026-12-04: «ليه السيكشن بدون كارت
+       لا يظهر بالمنصة على الرغم أن فيه محتوى»: the four section cards without a picture were hidden from visitors although each had perfumes), and a picture or video ends the plainness. */
+    var bare = !b.image && !b.video;
+    if (bare) root.classList.add(window.ELAN_EDITOR_PREVIEW ? 'elan-empty-edit' : 'elan-empty');
     say('', '', '', undefined);
     loadSection(b.ref, function (hit) {
       if (!hit) { dropCard(root); return; }
-      var list = hit.list(), first = perfume ? (list[0] ? list[0].p : perfumeBy(hit.ids[0])) : null, count = ready() ? list.length : undefined;
-      say(hit.def.name, perfume ? (first && first.brand ? String(first.brand) : '') : (count ? String(count) : ''), perfume ? (first && list.length ? 'prod|' + first.id : '') : 'sx|' + b.ref, count);
+      var token = root.__elanFill = {};
+      /* the catalogue may still be loading: ask again until it is there, so a plain card appears (and one with nothing to open goes) as soon as it is known */
+      (function show(tries) {
+        if (root.__elanFill !== token || (tries > 0 && !document.contains(root))) return;   // a newer filling of this card, or the card left the page
+        var list = hit.list(), first = perfume ? (list[0] ? list[0].p : perfumeBy(hit.ids[0])) : null, count = ready() ? list.length : undefined;
+        say(hit.def.name, perfume ? (first && first.brand ? String(first.brand) : '') : (count ? String(count) : ''), perfume ? (first && list.length ? 'prod|' + first.id : '') : 'sx|' + b.ref, count);
+        if (bare && count > 0) { root.classList.remove('elan-empty', 'elan-empty-edit'); root.classList.add('elan-plain'); }
+        if (count === undefined && tries < 120) setTimeout(function () { show(tries + 1); }, 250);
+      })(0);
+    });
+  }
+  /* «إنشاء كارت عطر» (owner, 2026-12-05): the perfumes the owner picked, as the platform's own perfume cards (picture, price, favourites, cart; a click opens the perfume's page), laid out the way the owner chose:
+     one row (every card in it), rows with `per` cards in each, or a horizontal strip with `per` cards showing and the rest a swipe away. The words and the data are the card's own (pc()), nothing is written on
+     them by the editor. `--cols` is how many cards one line holds (the single row: all of them), and what it holds decides the widest the block gets: that many cards at the platform's card width, so on a wide
+     screen the cards keep their size and the block is centred, and on a phone they share the width. A block with nothing to show leaves a visitor's page (the editor shows it faded). */
+  function fillSmartPerfumes(root, b) {
+    var layout = b.layout === 'row' || b.layout === 'strip' ? b.layout : 'rows', per = Math.max(1, Math.min(6, Math.round(+b.per) || 2)), shown = -1;
+    root.classList.add('elan-pcards'); root.setAttribute('data-elan-kind', 'perfumes'); root.setAttribute('data-elan-layout', layout);
+    function ready() { try { return typeof DATA_READY !== 'undefined' && !!DATA_READY; } catch (e) { return false; } }
+    loadSection(b.ref, function (hit) {
+      if (!hit) { dropCard(root); return; }
+      var token = root.__elanFill = {};
+      (function show(tries) {
+        if (root.__elanFill !== token || (tries > 0 && !document.contains(root))) return;   // a newer filling of this block, or the block left the page
+        var list = hit.list(), known = ready(), n = list.length;
+        if (n !== shown) {   // painted again only when what it holds changed: a swipe in the strip is not undone every quarter of a second
+          shown = n;
+          var g = el('div', 'grid section-perfume-grid');
+          g.innerHTML = list.map(function (x) { return pc(x); }).join('');   // pc() output is built from the storefront's own escaped data
+          root.textContent = ''; root.appendChild(g);
+        }
+        root.style.setProperty('--cols', String(layout === 'row' ? Math.max(1, n) : per));
+        if (known) root.setAttribute('data-elan-count', String(n)); else root.removeAttribute('data-elan-count');
+        var gone = known && n === 0;
+        root.classList.toggle('elan-unavail', gone && !window.ELAN_EDITOR_PREVIEW);
+        root.classList.toggle('elan-unavail-edit', gone && !!window.ELAN_EDITOR_PREVIEW);
+        if (!known && tries < 120) setTimeout(function () { show(tries + 1); }, 250);
+      })(0);
     });
   }
   /* The editor changed what a section holds (its name, its perfumes): the answer kept for it (a minute) is dropped, so the next painting asks again. */
@@ -262,6 +300,7 @@
       root.setAttribute('data-elan-ref', b.ref || '');
       if (b.group && isCardKind(b.kind)) root.setAttribute('data-elan-group', b.group);
       if (isCardKind(b.kind)) { root.classList.add('elan-smartcard'); root.setAttribute('data-elan-kind', b.kind); fillSmartCard(root, b); }
+      else if (b.kind === 'perfumes') fillSmartPerfumes(root, b);
       else fillSmart(root, b.ref);
     } else if (b.type === 'text') {
       var p = el('p');
@@ -304,8 +343,9 @@
   function blockName(b) {
     var kind = b.getAttribute && b.getAttribute('data-elan-kind'), isSmart = b.classList && b.classList.contains('elan-smart');
     if (isSmart) {
+      if (kind === 'perfumes') { var pn = b.querySelector('.card.pf h4'), cnt = b.querySelectorAll('.card.pf').length; return 'كارت عطر' + (pn ? ' ' + pn.textContent.trim().slice(0, 24) : '') + (cnt > 1 ? ' و' + (cnt - 1) + ' كمان' : ''); }
       var node = b.querySelector(kind ? 'h4' : 'h3'), t = node ? node.textContent.trim().slice(0, 24) : '';
-      return (kind === 'perfume' ? 'كارت عطر' : kind === 'section' ? 'كارت سيكشن' : 'سيكشن') + (t ? ' ' + t : '');
+      return (kind === 'perfume' ? 'إعلان عطر' : kind === 'section' ? 'كارت سيكشن' : 'سيكشن') + (t ? ' ' + t : '');
     }
     return 'بلوك إضافي';
   }
@@ -326,9 +366,9 @@
     if (hero) {
       add('hero', hero, 'hero', 'الواجهة الرئيسية');
     }
-    /* The title, its arrow and the counters sit just under the hero (#intro), but keep the ids they had inside it so saved edits still match. */
+    /* The counters sit just under the hero (#stats) and the title with its arrow (#intro) after the brands, but both keep the ids they had when they were one block under the hero so saved edits still match. */
     add('hero:magic', document.querySelector('#intro .magic'), 'hero-text', 'نص الواجهة');
-    add('hero:counters', document.querySelector('#intro .counters'), 'hero-counters', 'العدّادات');
+    add('hero:counters', document.querySelector('#stats .counters'), 'hero-counters', 'العدّادات');
     var V = document.getElementById('view');
     if (V && document.body.classList.contains('inner')) {
       /* `did` is the same element's id on a default page (all products, all brands, all stores): it does not depend on which page it is,
@@ -612,7 +652,7 @@
 
   /* Replace the picture or video of an element: the hero video, a card picture, or a section background. Reversible. */
   function paintMedia(entry, m) {
-    if (entry.el && entry.el.classList) entry.el.classList.remove('elan-empty', 'elan-empty-edit');   // a banner that gets a picture or video is no longer empty
+    if (entry.el && entry.el.classList) entry.el.classList.remove('elan-empty', 'elan-empty-edit', 'elan-plain');   // a banner or a card that gets a picture or video is no longer empty or plain
     if (typeof m === 'string') m = { src: m, kind: ED.isVideoUrl && ED.isVideoUrl(m) ? 'video' : 'image' };
     var el = entry.el, undo = el.__elanMedia = el.__elanMedia || [];
     var video = entry.kind === 'hero' ? el.querySelector('#heroVideo, video') : null;
@@ -939,11 +979,17 @@
     try { buildRows(beside, managed); } catch (e) { /* rows are optional: the page stays as the edits left it */ }
   }
 
+  /* «سحر الخليج بين يديك» (#intro) sits right after the brands section (owner, 2026-12-05); it is not one of the built-in sections, so putting the sections in the design's order leaves it where
+     it was and, because each section is moved to the end in turn, in front of all of them: it is put back after the brands every time the order has been written. */
+  function placeIntro() {
+    var intro = window.ELAN_INTRO || document.getElementById('intro'), brands = document.getElementById('brands');
+    if (intro && brands && brands.parentNode && brands.nextSibling !== intro) brands.parentNode.insertBefore(intro, brands.nextSibling);
+  }
   function apply() {
     var main = document.getElementById('main');
     if (!main || !design) return;
     unrows();
-    if (ED.isEmpty(design)) { applyEdits(); return; }
+    if (ED.isEmpty(design)) { placeIntro(); applyEdits(); return; }
 
     // Idempotent: drop what we added before, then re-apply on the freshly rendered page.
     Array.prototype.slice.call(main.querySelectorAll('[data-elan-custom]')).forEach(function (n) { n.remove(); });
@@ -968,6 +1014,7 @@
 
     // Only touch the order when the design asks for it or adds blocks.
     plan.order.forEach(function (id) { if (nodes[id]) main.appendChild(nodes[id]); });
+    placeIntro();
     applyCardOrder(); // the cards the owner dropped between others, in the order he dropped them
     applyEdits(); // free-form edits from the visual editor, for the current screen size
   }

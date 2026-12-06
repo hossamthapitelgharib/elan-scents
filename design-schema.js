@@ -11,6 +11,7 @@
   var BUILTIN = ['brands', 'offers', 'new', 'cats', 'master', 'occ', 'notes', 'soon', 'stores'];
   var TEXT_KEYS = ['magic', 'view', 'explore', 'contactT', 'send'];
   var TYPES = ['text', 'banner', 'image', 'smart'];
+  var PERFUMES_LAYOUTS = ['row', 'rows', 'strip'], PERFUMES_PER_MAX = 6;
   var SIZES = ['sm', 'md', 'lg', 'xl'];
   var ALIGNS = ['start', 'center', 'end'];
   var LIMITS = { bytes: 200000, blocks: 60, order: 100, text: 600, title: 160, url: 500 };
@@ -151,6 +152,15 @@
         if (raw.group !== undefined) {
           if (typeof raw.group === 'string' && GROUP_ID_RE.test(raw.group)) b.group = raw.group; else errors.push(where + ': invalid group');
         }
+      } else if (raw.kind === 'perfumes') {
+        /* «إنشاء كارت عطر» (owner, 2026-12-05): the perfumes the owner picked, drawn as the platform's own perfume cards (picture, price, cart, favourites; a click opens the perfume's page), in one row, in rows
+           with a number of cards in each, or in a horizontal strip with a number of cards showing; `per` is that number (cards per row, or cards showing in the strip), unused by the single row. */
+        b.kind = 'perfumes';
+        b.layout = PERFUMES_LAYOUTS.indexOf(raw.layout) !== -1 ? raw.layout : 'rows';
+        if (raw.layout !== undefined && PERFUMES_LAYOUTS.indexOf(raw.layout) === -1) errors.push(where + ': invalid layout');
+        var per = raw.per === undefined ? 2 : intIn(raw.per, 1, PERFUMES_PER_MAX);
+        if (per === null) errors.push(where + ': invalid cards per row'); else b.per = per;
+        if (raw.group !== undefined) errors.push(where + ': a perfumes card cannot be in a group');
       } else if (raw.group !== undefined) errors.push(where + ': only a section or perfume card can be in a group');
     } else {
       var src = anyMediaUrl(raw.src);   // an image block shows a picture or a video
@@ -480,7 +490,7 @@
 
   return {
     VERSION: VERSION, BUILTIN: BUILTIN, TEXT_KEYS: TEXT_KEYS, LIMITS: LIMITS, isVideoUrl: isVideoUrl,
-    GROUP_ID_RE: GROUP_ID_RE, GROUP_LIMITS: GROUP_LIMITS,
+    GROUP_ID_RE: GROUP_ID_RE, GROUP_LIMITS: GROUP_LIMITS, PERFUMES_LAYOUTS: PERFUMES_LAYOUTS, PERFUMES_PER_MAX: PERFUMES_PER_MAX,
     DEVICES: DEVICES, FONTS: FONTS, DEVICE_FONTS: DEVICE_FONTS, LOCAL_FONTS: LOCAL_FONTS, WEB_FONTS: WEB_FONTS, EFFECTS: EFFECTS, BREAKPOINTS: BREAKPOINTS, EDIT_ID_RE: EDIT_ID_RE,
     normalize: normalize, isEmpty: isEmpty, serialize: serialize, plan: plan, applyTexts: applyTexts,
     deviceOf: deviceOf, editFor: editFor,

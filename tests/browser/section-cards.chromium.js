@@ -3,7 +3,7 @@
    - the card of a section holds its perfumes: pressing it opens the page of that section (الرئيسية › the section's name) with its perfumes;
    - the card of a perfume is ONE perfume: pressing it is pressing the perfume's card, it opens that perfume's page;
    - the owner chooses the card's size and puts a picture or a video on it (a banner's own fields, `image` / `video` on the block); the picture or video fills the frame whole (the 21 Nov decision),
-     and the card is only that picture: nothing is written on its face for a visitor or in the editor (owner, 2026-12-02), its words stay for a screen reader; with neither yet it is an empty card like an empty banner.
+     and the card is only that picture: nothing is written on its face for a visitor or in the editor (owner, 2026-12-02), its words stay for a screen reader; with neither yet it is a plain white card with its name when it holds something (owner, 2026-12-04), and blank until that is known.
    Built here as a design of our own, so nothing depends on what the owner saved or on the sizes he picked. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -151,25 +151,31 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
     } finally { await context.close(); }
   });
 
-  test('at ' + size.width + 'px a card with no picture and no video yet is an empty card: nothing is written on it, a visitor does not see a blank box, the editor shows a plain frame, and a picture ends the emptiness', async () => {
-    const d = blocks(); d.blocks[0].image = undefined; delete d.blocks[0].image;   // x-card1 has none; x-card2 and x-card3 keep theirs
-    const seen = async (page) => page.evaluate(() => { const c = document.querySelector('[data-elan-id="x-card1"]'), cs = getComputedStyle(c), h = c.querySelector('h4').getBoundingClientRect(); return { cls: c.className, display: cs.display, outline: cs.outlineStyle, bg: cs.backgroundColor, w: Math.round(c.getBoundingClientRect().width), hw: h.width, hh: h.height }; });
+  test('at ' + size.width + 'px a card with no picture and no video that holds perfumes is a plain white card with its name (a visitor sees it, no beige), one with nothing in it stays away, and a picture takes the words off again', async () => {
+    const d = blocks(); delete d.blocks[0].image; delete d.blocks[1].image;   // x-card1 (a section with 2 perfumes) and x-card2 (one perfume on sale) have none; x-card3 (a perfume that is not on sale) keeps its own
+    d.blocks[2].image = undefined; delete d.blocks[2].image;
+    const seen = async (page, id) => page.evaluate((i) => { const c = document.querySelector('[data-elan-id="' + i + '"]'), cs = getComputedStyle(c), h = c.querySelector('h4'), hb = h.getBoundingClientRect(), st = c.querySelector('.st').getBoundingClientRect(); return { cls: c.className, display: cs.display, outline: cs.outlineStyle, bg: cs.backgroundColor, w: Math.round(c.getBoundingClientRect().width), name: h.textContent, hw: hb.width, hh: hb.height, stw: st.width, go: c.dataset.go || '' }; }, id);
     const visitor = await openHome(size, d);
     try {
-      const a = await seen(visitor.page);
-      assert.match(a.cls, /\belan-empty\b/); assert.equal(a.display, 'none', 'a visitor sees nothing for it: ' + JSON.stringify(a));
-      assert.equal(await visitor.page.evaluate(() => getComputedStyle(document.querySelector('[data-elan-id="x-card2"]')).display !== 'none'), true, 'the cards that have a picture are there');
+      await visitor.page.waitForFunction(() => document.querySelector('[data-elan-id="x-card1"].elan-plain'), null, { timeout: 8000 });
+      const a = await seen(visitor.page, 'x-card1');
+      assert.notEqual(a.display, 'none', 'a visitor sees a section that holds perfumes even with no picture: ' + JSON.stringify(a));
+      assert.equal(a.bg, 'rgb(255, 255, 255)', 'white, not beige'); assert.equal(a.name, 'عروض الأسبوع'); assert.ok(a.hw > 40 && a.hh > 10 && a.stw > 20, 'its name and its button are written on it: ' + JSON.stringify(a)); assert.equal(a.go, 'sx|x-sec01', 'and it opens the section');
+      const p = await seen(visitor.page, 'x-card2'); assert.match(p.cls, /\belan-plain\b/); assert.notEqual(p.display, 'none', 'a perfume on sale is there too: ' + JSON.stringify(p)); assert.equal(p.go, 'prod|' + SZ.A);
+      const g = await seen(visitor.page, 'x-card3'); assert.equal(g.display, 'none', 'a card with nothing to open is not a dead end: ' + JSON.stringify(g)); assert.doesNotMatch(g.cls, /\belan-plain\b/);
       assert.deepEqual(visitor.errors, []);
     } finally { await visitor.context.close(); }
     const owner = await openHome(size, d);
     try {
       await owner.page.evaluate(() => { window.ELAN_EDITOR_PREVIEW = true; document.documentElement.classList.add('elan-editing'); ElanDesignLayer.set(ElanDesignLayer.current()); });
-      await owner.page.waitForFunction(() => document.querySelector('[data-elan-id="x-card1"].elan-empty-edit'), null, { timeout: 8000 });
-      const b = await seen(owner.page);
-      assert.notEqual(b.display, 'none', 'the editor shows the frame'); assert.equal(b.outline, 'none', 'no dashed line inside the frame the editor draws'); assert.equal(b.bg, 'rgba(200, 150, 42, 0.12)', 'a plain pale-gold frame to put the picture in'); assert.ok(b.w > 100, 'with a size of its own: ' + JSON.stringify(b));
-      assert.ok(b.hw <= 1 && b.hh <= 1, 'and writes nothing on it, not the name and not «استكشف المجموعة»: ' + JSON.stringify(b));
+      await owner.page.waitForFunction(() => document.querySelector('[data-elan-id="x-card1"].elan-plain'), null, { timeout: 8000 });
+      const b = await seen(owner.page, 'x-card1');
+      assert.notEqual(b.display, 'none'); assert.equal(b.outline, 'none', 'no dashed line inside the frame the editor draws'); assert.equal(b.bg, 'rgb(255, 255, 255)', 'white in the editor too: no beige'); assert.ok(b.w > 100, 'with a size of its own: ' + JSON.stringify(b));
+      assert.ok(b.hw > 40, 'with its name on it: ' + JSON.stringify(b));
       await owner.page.evaluate(() => { const L = ElanDesignLayer, d = JSON.parse(JSON.stringify(L.current())); d.blocks[0].image = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/cccccccccccccccccccc.png'; L.set(d); });
-      await owner.page.waitForFunction(() => { const c = document.querySelector('[data-elan-id="x-card1"]'); return c && !/elan-empty/.test(c.className) && c.dataset.elanMedia === 'image'; }, null, { timeout: 8000 });
+      await owner.page.waitForFunction(() => { const c = document.querySelector('[data-elan-id="x-card1"]'); return c && !/elan-empty|elan-plain/.test(c.className) && c.dataset.elanMedia === 'image'; }, null, { timeout: 8000 });
+      const c = await seen(owner.page, 'x-card1');
+      assert.ok(c.hw <= 1 && c.hh <= 1, 'with the picture on it nothing is written: not the name and not «استكشف المجموعة»: ' + JSON.stringify(c));
       assert.deepEqual(owner.errors, []);
     } finally { await owner.context.close(); }
   });
@@ -252,10 +258,10 @@ test('in the editor a picture uploaded from the device lands on a card of a grou
     assert.deepEqual(master, ['كارت Masterpieces'], 'the Masterpieces card is called by its name, not «كارت ١»');
     const perfume = (await fr.evaluate(async () => (await window.ElanEditMode.execute('element.create', { kind: 'smart', ref: 'x-per01', semanticKind: 'perfume' })).elementId));
     await fr.waitForFunction((i) => { const c = document.querySelector('[data-elan-id="' + i + '"] h4'); return c && c.textContent === 'عطر ألف'; }, perfume, { timeout: 10000 });
-    assert.equal((await names())[perfume], 'كارت عطر عطر ألف', 'a perfume card is called by its perfume');
+    assert.equal((await names())[perfume], 'إعلان عطر عطر ألف', 'a perfume ad is called by its perfume (the old «كارت عطر», renamed 2 Dec / 5 Dec)');
 
     const first = made.elementIds[0];
-    const card = () => fr.evaluate((i) => { const b = window.ElanEditMode._debug().blocks.filter((x) => x.id === i)[0], el = document.querySelector('[data-elan-id="' + i + '"]'); return { image: b.image || null, group: b.group || null, media: el && el.dataset.elanMedia || null, empty: el && el.classList.contains('elan-empty-edit') }; }, first);
+    const card = () => fr.evaluate((i) => { const b = window.ElanEditMode._debug().blocks.filter((x) => x.id === i)[0], el = document.querySelector('[data-elan-id="' + i + '"]'); return { image: b.image || null, group: b.group || null, media: el && el.dataset.elanMedia || null, empty: !!el && /elan-empty-edit|elan-plain/.test(el.className) }; }, first);
     assert.deepEqual(await card(), { image: null, group: made.group, media: null, empty: true });
     const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
     const pickFromDevice = async () => {

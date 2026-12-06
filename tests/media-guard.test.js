@@ -169,7 +169,7 @@ test('«إنشاء سيكشن» and «إنشاء كارت عطر» make a CARD w
   assert.match(css, /\.elan-smartcard > \.elan-bgvideo \{[^}]*object-fit: fill !important;/, 'a video on it fills the frame too');
   assert.match(css, /\.elan-smartcard > h4,\s*\.elan-smartcard > small,\s*\.elan-smartcard > \.st \{/, 'the card is only its picture: its words are never drawn, for a visitor or in the editor, and stay in the page (owner, 2 Dec 2026 widened 28 Nov)');
   assert.match(css, /\.elan-block\.elan-smart\.elan-smartcard\.elan-unavail \{ display: none; \}/, 'a card with nothing to open is not a dead end for a visitor');
-  assert.match(layer, /if \(isCardKind\(b\.kind\)\) \{ root\.classList\.add\('elan-smartcard'\);[^\n]*fillSmartCard\(root, b\); \}\n\s+else fillSmart\(root, b\.ref\);/, 'only a block of kind section or perfume is a card; the store, occasion and note blocks stay the strip');
+  assert.match(layer, /if \(isCardKind\(b\.kind\)\) \{ root\.classList\.add\('elan-smartcard'\);[^\n]*fillSmartCard\(root, b\); \}\n\s+else if \(b\.kind === 'perfumes'\) fillSmartPerfumes\(root, b\);\n\s+else fillSmart\(root, b\.ref\);/, 'only a block of kind section or perfume is a card, the perfume cards (kind perfumes, 5 Dec) are the platform\'s own cards; the store, occasion and note blocks stay the strip');
   assert.match(layer, /'sx\|' \+ b\.ref/, 'the card of a section opens its own page');
   assert.match(layer, /'prod\|' \+ first\.id/, 'and the card of a perfume opens the perfume\'s page, as a perfume card does');
   assert.match(core, /p=='sx'\?\[H,\{k:'sx',ref:a\[1\],n:''\}\]/, 'the page stack of a section card is الرئيسية › its name');
@@ -215,14 +215,14 @@ test('cards made together are ONE group: --cg inside, 80px around, every card it
   assert.match(mode, /case 'group\.create': return createGroup\(p\);/);
   assert.match(mode, /mutate\(function \(d\) \{ made\.forEach\(function \(b\) \{ d\.blocks\.push\(b\); \}\); d\.order = order; d\.groups = d\.groups \|\| \{\}; d\.groups\[gid\] = def; \}\);/, 'all the blocks and the group in ONE mutation (one undo step)');
   assert.match(panel, /var GROUP_MAX = 12;/);
-  for (const text of ['عدد الكروت', 'طريقة العرض', 'عدد الصفوف', 'شبكة (صفوف)', 'شريط واحد قابل للتمرير', "'كارت ' + (idx + 1) + ' من ' + n", 'تعديل محتوى السيكشن', 'تعديل محتوى كارت العطر', 'حفظ التعديل', 'فورًا']) assert.ok(panel.includes(text), text);
+  for (const text of ['عدد الكروت', 'طريقة العرض', 'عدد الصفوف', 'شبكة (صفوف)', 'شريط واحد قابل للتمرير', "'كارت ' + (idx + 1) + ' من ' + n", 'تعديل محتوى السيكشن', 'تعديل محتوى إعلان العطر', 'تعديل محتوى كارت العطر', 'حفظ التعديل', 'فورًا']) assert.ok(panel.includes(text), text);
   assert.match(panel, /live\.request\('group\.create'/, 'several cards: one group.create after the sections are made');
-  assert.match(panel, /live\.request\('element\.create', \{ kind: 'smart'/, 'one card: as before');
+  assert.match(panel, /live\.request\('element\.create', Object\.assign\(\{ kind: 'smart'/, 'one card: as before');
   assert.match(panel, /showInPage\('section\.refresh'/, 'after an edit the page draws the section again from the catalog');
   assert.match(data, /action === 'section\.update' && req\.method === 'POST'/);
   assert.match(data, /action === 'section\.get'/);
   assert.match(data, /'\?id=eq\.' \+ encodeURIComponent\(row\.id\), 'PATCH', patch/, 'the same record is patched, no second one is made');
-  assert.match(read('elan-host-bridge.js'), /'element\.create','group\.create','section\.refresh'/, 'the page accepts the two new actions from the editor');
+  assert.match(read('elan-host-bridge.js'), /'element\.create','group\.create','perfumes\.layout','section\.refresh'/, 'the page accepts the new actions from the editor (the layout one is the perfume cards\', 5 Dec)');
   for (const f of ['section-groups.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f + ' is there');
 });
 
@@ -235,28 +235,46 @@ test('the design the owner saves from the editor keeps passing the schema (a sav
 test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes up as its own bytes, the banner has no dark veil, and nothing is written on the face of a section or perfume card', () => {
   /* the picture is uploaded untouched: a redraw into WebP .85 made the hero 280 KB from 2.5 MB and changed single pixels by up to 100 of 255 */
   assert.doesNotMatch(media, /toBlob|createImageBitmap|createElement\('canvas'\)|\bslim\b/, 'no step re-encodes an uploaded picture');
-  assert.match(media, /async function uploadPicture\(file, folder, onProgress\) \{\s*var headers = \{ 'Content-Type': file\.type/, 'the chosen file is what is sent');
+  assert.match(media, /async function uploadPicture\(file, folder, onProgress\) \{\s*if \(file\.size > VIA_SERVER\) return uploadDirect\(file, onProgress \|\| function \(\) \{\}, folder\);\s*var headers = \{ 'Content-Type': file\.type/, 'the chosen file is what is sent, through the server up to 10 MB and straight to storage above it');
+  /* a picture of full quality is never refused for its size short of the bucket's own 50 MB (owner, 2026-12-04: «لايقبل جودة عالية»; a 10 MB wall refused every big export) */
+  assert.match(media, /var isVideo = \/\^video\\\/\/\.test\(file\.type\), limit = 50 \* 1024 \* 1024;/, 'the picker refuses a picture only above 50 MB');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'railway', 'editor-media.js'), 'utf8'), /MAX_IMAGE_DIRECT_BYTES = 50 \* 1024 \* 1024/, 'and so does the server');
   /* the banner shows its picture as it is: no veil over it, its words carry their own shadow */
   assert.doesNotMatch(layer, /\.elan-banner:before/, 'no dark layer over a banner picture');
   assert.match(layer, /\.elan-banner h3,\.elan-banner p\{[^}]*text-shadow:/, 'the words on a banner stay readable by their own shadow');
-  /* a card of a section or a perfume: its words are never drawn (visitor or editor), no editor gradient, and with no picture or video it is an empty card like an empty banner */
+  /* a card of a section or a perfume: with a picture or video its words are never drawn (visitor or editor), no editor gradient; with neither it is a plain white card with its name once it holds something (owner, 4 Dec 2026), blank until then */
   assert.match(css, /\.elan-smartcard > h4,\s*\.elan-smartcard > small,\s*\.elan-smartcard > \.st \{[^}]*clip: rect\(0 0 0 0\)/, 'the words are always visually hidden, in the page for a screen reader');
   assert.doesNotMatch(css, /html\.elan-editing \.elan-smartcard\[data-elan-media\]/, 'the editor does not bring the words or a gradient back');
   assert.match(css, /\.elan-block\.elan-smart\.elan-smartcard\.elan-empty \{ display: none; \}/, 'a visitor sees nothing for an empty card');
-  assert.match(css, /\.elan-smartcard\.elan-empty-edit \{ background-color: rgba\(200, 150, 42, \.12\); \}/, 'the editor shows a plain pale-gold frame, and no dashed line inside the editor\'s own frame (owner, 2 Dec 2026)');
+  assert.match(css, /\.elan-smartcard\.elan-empty-edit \{ background-color: #fff; \}/, 'the editor shows a white frame, no beige (owner, 4 Dec 2026), and no dashed line inside the editor\'s own frame (owner, 2 Dec 2026)');
+  assert.doesNotMatch(css, /\.elan-smartcard\.elan-empty-edit \{[^}]*rgba\(200, 150, 42/, 'no beige tint on a new card');
+  assert.match(css, /\.elan-smartcard\.elan-plain > h4,[^{]*\{\s*position: static;/, 'a plain card (no picture, but it holds something) shows its name and its button');
+  assert.match(layer, /if \(bare && count > 0\) \{ root\.classList\.remove\('elan-empty', 'elan-empty-edit'\); root\.classList\.add\('elan-plain'\); \}/, 'a card with no picture that holds perfumes is shown, not hidden (owner, 4 Dec 2026)');
   assert.doesNotMatch(css, /\.elan-smartcard\.elan-empty-edit \{[^}]*(dashed|outline)/, 'a dashed outline inside the frame the editor already draws is a frame inside a frame');
-  assert.match(layer, /if \(!b\.image && !b\.video\) root\.classList\.add\(window\.ELAN_EDITOR_PREVIEW \? 'elan-empty-edit' : 'elan-empty'\)/, 'a card with neither picture nor video is marked empty');
+  assert.match(layer, /if \(bare\) root\.classList\.add\(window\.ELAN_EDITOR_PREVIEW \? 'elan-empty-edit' : 'elan-empty'\)/, 'a card with neither picture nor video starts blank until it is known what it holds');
 });
 
 test('الهيدر فوق صور الكروت، و«Élan» الأكبر في القائمة وفي «عن إيلان»، وذهبي «اكتشف عطرك»، وأسماء إطارات الكروت في المحرر (owner, 2–4 Dec 2026)', () => {
   const s3 = read('style-3.css');
-  /* the header stays a glass (20% white and a blur); what makes the gold and the black words readable over the picture of a card is a pale capsule behind each of its three groups and a pale band behind the strip: no solid header, no shadow, no halo */
-  assert.match(s3, /header\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.2\)\)!important;-webkit-backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\);backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\)!important/, 'the glass of the header is untouched: the owner said «do not cancel its transparency»');
-  assert.match(s3, /header \.ic:before,header \.logo:before\{content:"";position:absolute;z-index:-1;inset:-3px -5px;border-radius:999px;background:rgba\(255,255,255,calc\(var\(--p\)\*\.86\)\);pointer-events:none/, 'a pale capsule behind each group of the header, growing with the glass');
-  assert.doesNotMatch(s3.match(/header \.ic:before,header \.logo:before\{[^}]*\}/)[0], /shadow|border:|blur|filter/, 'no shadow, no edge and no blur on the capsule: that was the halo');
-  assert.match(s3, /header \.logo:before\{inset:0;border-radius:16px\}/, 'the logo\'s capsule is the logo box (the logo cuts what overflows it below 960px)');
-  assert.match(s3, /html\.hero-img:not\(\.hero-pending\) body\.hd-over:not\(\.inner\) header \.logo:before\{opacity:0\}/, 'over the hero, where the words are white, there is no capsule');
-  assert.match(s3, /body:not\(\.bar-over\) #bar\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.86\)\)\}/, 'the strip above the header has its pale band once it is past the hero');
+  /* the header after the hero is FROSTED GLASS with white elements (owner, 2026-12-05, with a picture of the header over the hero: «from after the hero the header keeps the look in the picture, its background and the colour of its elements, on the whole platform and the inner pages»; then «it is not slate-blue grey, it is frosted glass»;
+     on 4 Dec he had refused the capsules and the smoked-brown glass with gold): a dark veil that stays translucent (60%) under a strong blur (22px), so what is under the header shows through as soft colour, and every element white. Over the hero the clear glass is untouched. No capsules, no solid grey-blue bar. */
+  assert.doesNotMatch(s3, /header \.ic:before|header \.logo:before|\.86\)/, 'the capsules are gone for good (the owner called them awful)');
+  assert.match(s3, /\nhtml body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(24,32,44,\.6\)!important;-webkit-backdrop-filter:blur\(22px\) saturate\(1\.5\);backdrop-filter:blur\(22px\) saturate\(1\.5\)!important/, 'past the hero and on the inner pages the glass is a translucent veil under a strong blur (frosted), not a solid bar');
+  assert.doesNotMatch(s3, /rgba\(32,47,63,\.85\)|rgba\(32,19,4/, 'not the flat grey-blue bar, not the smoked brown');
+  assert.match(s3, /\nheader\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.2\)\)!important;-webkit-backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\);backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\)!important/, 'over the hero the clear glass (20% white, a blur growing with the scroll) is the base rule, and the frosted glass is gated by :not(.hd-over) and .inner so it never touches it');
+  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar\{background:rgba\(24,32,44,\.6\);/, 'the strip above the header has the same frosted glass once it is past the hero');
+  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar \.gold\{background:none;color:#fff;-webkit-text-fill-color:#fff\}/, 'its words are white');
+  assert.match(s3, /html body:has\(#gh\):is\(:not\(\.hd-over\),\.inner\) header \.ic svg\{stroke:#fff\}/, 'the icons are white');
+  assert.match(s3, /header #lg\{background:none;color:#fff;-webkit-text-fill-color:#fff\}/, 'EN is white');
+  assert.match(s3, /header \.logo b\.gold,\s*html body:is\(:not\(\.hd-over\),\.inner\) header \.logo span\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none\}/, 'Élan and Scents are white');
+  assert.match(s3, /header \.logo small\{color:#fff!important;-webkit-text-fill-color:#fff!important;/, 'and the tagline');
+  assert.match(s3, /header button\[data-n\]:not\(\[data-n="0"\]\):after\{color:#fff\}/, 'and the counters');
+  /* the header gold is what is left for the hero that has no picture yet (the pending state), not the new look */
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), /<linearGradient id="gh"[^>]*><stop offset="0" stop-color="#e6c35c"\/>/, 'the icons\' gold gradient is the original one');
+  /* «Masterpieces» is the gold of Élan (the logo's gold for a white page) */
+  assert.match(s3, /#master h3\{background:linear-gradient\(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%\);-webkit-background-clip:text;background-clip:text;color:transparent;/, 'the title of the Masterpieces section is the logo\'s gold');
+  /* «Scents» is bigger in the header (owner, 2026-12-04), and still fits the logo column beside «Élan» on the narrowest phone */
+  assert.match(css, /header \.logo span \{ font-size: 27px !important; \}/); assert.match(css, /header \.logo span \{ font-size: 22px !important; \}/); assert.match(css, /header \.logo span \{ font-size: 17\.5px !important; \}/);
   /* «Élan» a bit bigger: the menu panel is no longer a 135px strip above 480px, the word grows with its room, the About words are 40px and 19px */
   assert.match(css, /#menu \{\s*padding-top: 64px !important;\s*width: 32% !important;\s*max-width: 190px !important;/, 'the menu panel is 190px at most, as on a phone, so the larger word has room');
   assert.match(s3, /#menu a\.mlogo\{container-type:inline-size\}\s*#menu a\.mlogo \.logo>div b\{font-size:min\(40px,26\.5cqw\)!important\}/, 'the word in the menu grows with the room the logo has');
@@ -268,7 +286,7 @@ test('الهيدر فوق صور الكروت، و«Élan» الأكبر في ا
   assert.match(layer, /function cardName\(card, i\) \{[\s\S]*'Masterpieces'/, 'the Masterpieces card is called Masterpieces, not «كارت ١»');
   assert.match(css, /\.card\.opair h4,\s*\.card\.opair small,\s*\.card\.opair \.st \{[^}]*clip: rect\(0 0 0 0\)/, 'the cards of «باقات وعروض» draw no writing, it stays in the page');
   assert.match(css, /\.card\.opair::after \{ display: none !important; \}/, 'and no dark fade that only helped read it');
-  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'header-over-cards.chromium.js')), 'the browser guard for the capsules, the sizes and the gold is there');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'header-over-cards.chromium.js')), 'the browser guard for the frosted glass, the sizes and the gold is there');
 });
 
 test('«وصل حديثًا» و«قريبًا» (owner, 30 Nov – 1 Dec 2026): a section with nothing to show is hidden with its menu entry, and no waiting sentence fills an empty strip', () => {
@@ -282,4 +300,24 @@ test('«وصل حديثًا» و«قريبًا» (owner, 30 Nov – 1 Dec 2026):
   /* an empty strip adds no padding, so the gap between any two sections stays equal when one of them is empty or absent */
   assert.match(css, /#main > section \.strip:empty \{ padding-top: 0; \}/, 'an empty strip takes no room');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'new-arrivals-section.chromium.js')), 'the browser guard for appearing and disappearing is there');
+});
+test('«إنشاء إعلان عطر» (the old single-perfume tool, renamed) and the NEW «إنشاء كارت عطر»: perfumes picked from the filters, laid out as rows, one row or a strip, drawn as the platform\'s own perfume cards (owner, 5 Dec 2026; perfume-cards, panels and the home order are run by their browser files)', () => {
+  const panel = read('editor/editor-live-create.js'), mode = read('edit-mode.js'), schema = read('design-schema.js');
+  assert.match(mode, /\['create_perfume', 'إنشاء إعلان عطر'\]/, 'the old tool keeps its id and function under the new name');
+  assert.match(mode, /registerTool\(\{ id: 'create_perfumes', label: 'إنشاء كارت عطر', ui: 'create'/, 'and the new tool is «إنشاء كارت عطر» with a panel');
+  assert.match(mode, /'create_section', 'create_perfume', 'create_perfumes', 'create_brand'/, 'right after the old one in the menu');
+  assert.match(layer, /else if \(b\.kind === 'perfumes'\) fillSmartPerfumes\(root, b\);/);
+  assert.match(layer, /g\.innerHTML = list\.map\(function \(x\) \{ return pc\(x\); \}\)\.join\(''\);/, 'its cards are the platform\'s own perfume cards (price, cart, favourites, picture, a click opens the perfume), not a copy of them');
+  assert.match(schema, /PERFUMES_LAYOUTS = \['row', 'rows', 'strip'\], PERFUMES_PER_MAX = 6/, 'a single row, rows with N cards each, or a strip with N showing');
+  assert.match(panel, /'عدد العطور في كل صف'/); assert.match(panel, /'عدد العطور الظاهرة في الشريط'/); assert.match(panel, /'عدد العطور المختارة: '/);
+  assert.match(panel, /showInPage\('perfumes\.layout'/, '«تعديل المحتوى» changes the layout of the same block');
+  assert.match(css, /\.elan-pcards \.grid\.section-perfume-grid \{[^}]*max-width: calc\(var\(--cols, 2\) \* var\(--cw\)/, 'the block is as wide as its cards need and is centred: the cards keep the platform\'s size');
+  for (const f of ['perfume-cards.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
+});
+test('the header after the hero is FROSTED GLASS, the counters have their own container under the hero, and the brands come before «سحر الخليج بين يديك» (owner, 5 Dec 2026; header-over-cards, header-logo-hero and storefront browser files run it)', () => {
+  const html = read('index.html'), s3 = read('style-3.css');
+  assert.ok(html.indexOf('<div id="hero">') < html.indexOf('<div id="stats">') && html.indexOf('<div id="stats">') < html.indexOf('<div id="intro">'), 'hero, counters, then the title block (the page moves the title after the brands)');
+  assert.match(layer, /function placeIntro\(\)/, 'the design layer keeps the title block after the brands whatever order a design saves');
+  assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(24,32,44,\.6\)!important;/, 'frosted: a veil over a strong blur, not a flat colour (owner: «زجاج مسنفر»)');
+  assert.match(s3, /backdrop-filter:blur\(22px\) saturate\(1\.5\)/);
 });
