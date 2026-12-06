@@ -53,7 +53,7 @@ async function mockPage(page) {
   });
   await page.route('**/api/customer-cart', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: '{"ok":true,"items":[],"revision":0}' }));
   // The order page (phase 1 stage 1): the tracking number reserved for the draft, and which stores can take an order.
-  await page.route('**/api/order-draft', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, draftId: '5b1c2d3e-4f50-4a61-8b72-9c83d4e5f607', trackingNumber: 'ELN-TEST-0001', expiresAt: '2099-01-01T00:00:00Z' }) }));
+  await page.route('**/api/order-draft', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, draftId: '5b1c2d3e-4f50-4a61-8b72-9c83d4e5f607', customerNumber: 7, expiresAt: '2099-01-01T00:00:00Z' }) }));
   await page.route('**/api/store-order-readiness', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stores: {} }) }));
   await page.route('**/sbgdtuqfrnfeggkwqtrw.supabase.co/**', async route => {
     const request = route.request(), url = new URL(request.url());
@@ -412,6 +412,9 @@ test('15. «حسابي»: under sign out in the menu, written once, saved on the
     assert.equal(await page.locator('#sheet .acct-wrap').count(), 0, 'a complete account goes straight to the order page, not to the editing form');
     /* the review page shows the platform, the store and the customer's number, not a tracking number (the numbering change of 823bd77: the tracking number is made when the order is placed) */
     assert.match(await page.locator('.op .op-meta').innerText(), /Élan Scents[\s\S]*Test Store/, 'the page names the platform and the store');
+    // The tracking number is reserved when the customer presses «موافق», so the page shows none before it; it shows the customer's own number (from the server).
+    assert.equal(await page.locator('.op .op-trk, .op .op-trkline').count(), 0, 'no tracking number on the order page before «موافق»');
+    assert.equal(await page.locator('.op .op-cno').innerText(), '7', 'the customer number comes from the server');
     assert.equal(await page.locator('.op [data-op-form] [data-acct-form]').count() + await page.locator('.op [data-acct-form]').count(), 0, 'the order page form is not the «حسابي» sheet form');
     assert.equal(await page.locator('.op #acct-full_name').inputValue(), 'أحمد محمد علي حسن');
     assert.equal(await page.locator('.op #acct-full_name').getAttribute('readonly'), '', 'the name is locked');
