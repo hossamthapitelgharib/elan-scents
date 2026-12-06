@@ -410,7 +410,8 @@ test('15. «حسابي»: under sign out in the menu, written once, saved on the
     });
     await page.waitForSelector('.op [data-op-approve]');
     assert.equal(await page.locator('#sheet .acct-wrap').count(), 0, 'a complete account goes straight to the order page, not to the editing form');
-    assert.equal(await page.locator('.op .op-trk').innerText(), 'ELN-TEST-0001', 'the tracking number comes from the server');
+    /* the review page shows the platform, the store and the customer's number, not a tracking number (the numbering change of 823bd77: the tracking number is made when the order is placed) */
+    assert.match(await page.locator('.op .op-meta').innerText(), /Élan Scents[\s\S]*Test Store/, 'the page names the platform and the store');
     assert.equal(await page.locator('.op [data-op-form] [data-acct-form]').count() + await page.locator('.op [data-acct-form]').count(), 0, 'the order page form is not the «حسابي» sheet form');
     assert.equal(await page.locator('.op #acct-full_name').inputValue(), 'أحمد محمد علي حسن');
     assert.equal(await page.locator('.op #acct-full_name').getAttribute('readonly'), '', 'the name is locked');
