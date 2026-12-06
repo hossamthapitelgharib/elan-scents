@@ -3,6 +3,7 @@
   "sections": {},
   "order": [
     "brands",
+    "x-hjmcq",
     "x-rtcze",
     "x-f52nr",
     "x-70idw",
@@ -10,6 +11,7 @@
     "offers",
     "new",
     "cats",
+    "x-a7kua",
     "x-2zp51",
     "x-3bi3t",
     "x-7krjr",
@@ -27,6 +29,7 @@
     "occ",
     "x-52jbo",
     "soon",
+    "x-whnxk",
     "x-z200i",
     "stores",
     "x-q63tg",
@@ -264,6 +267,42 @@
       "kind": "section",
       "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/e88661fba4d37b9cc595.png",
       "group": "g-rlt8h"
+    },
+    {
+      "id": "x-hjmcq",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-3v53c",
+      "kind": "perfumes",
+      "layout": "strip",
+      "per": 6
+    },
+    {
+      "id": "x-a7kua",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-i4elx",
+      "kind": "perfumes",
+      "layout": "strip",
+      "per": 6
+    },
+    {
+      "id": "x-whnxk",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-dcv7t",
+      "kind": "perfumes",
+      "layout": "strip",
+      "per": 6
     }
   ],
   "texts": {},
