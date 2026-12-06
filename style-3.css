@@ -55,7 +55,7 @@ footer a{color:var(--gold1);margin:0 8px;font-size:13px;text-decoration:none}
 [dir=rtl] #menu{transform:translateX(110%)}[dir=ltr] #menu{transform:translateX(-110%)}
 #menu.open{transform:none!important}
 #menu a{background:none;-webkit-text-fill-color:#a37e2c;display:block;padding:10px 0;color:#a37e2c;text-decoration:none;font-weight:600}
-body.inner #hero,body.inner #intro,body.inner #main,body.inner .about,body.inner #contact{display:none}
+body.inner #hero,body.inner #stats,body.inner #intro,body.inner #main,body.inner .about,body.inner #contact{display:none}
 #view{display:none;padding:120px 16px 10px;min-height:70vh}body.inner #view{display:block}
 .bc{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;color:var(--gray);margin-bottom:10px;align-items:center}
 .bc a{color:var(--gold3);cursor:pointer;font-weight:600}.bc i{font-style:normal;opacity:.6}.bc b{color:var(--ink)}
@@ -439,18 +439,20 @@ html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo small{col
 .logo b.gold{background:linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 0 rgba(90,55,0,.35))}
 html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo b.gold,
 html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo b.gold{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba(0,0,0,.4)}
-/* The header over the pictures of cards and banners (owner, 2026-12-02: «the gold of the logo and the rest of the header elements is very bad when the header stands over the pictures of the cards, section, perfume or banner», and «I did not say cancel the header's transparency: find a nice, acceptable treatment»).
-   The glass of the header is untouched (20% white and a blur, growing with --p). What is added is a pale capsule behind each of its three groups (menu, notifications and search; the logo; favourites, cart and EN), 86% white, drawn by the group's own :before and growing with --p like the glass, and the same pale band behind the strip text above the header.
-   On the white page a white capsule cannot be seen, so nothing changes there; over a picture it is a small frosted lozenge that the gold, the black words and the counters read on, and the picture shows between the three of them. Over the hero (the white state above: white words) there is no capsule, it would hide them; it fades in as the white state ends.
-   No shadow and no dark edge, that was the halo he refused. */
-header .ic,header .logo{position:relative;isolation:isolate}
-header .ic:before,header .logo:before{content:"";position:absolute;z-index:-1;inset:-3px -5px;border-radius:999px;background:rgba(255,255,255,calc(var(--p)*.86));pointer-events:none;transition:opacity .2s}
-header .logo:before{inset:0;border-radius:16px}
-html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .ic:before,
-html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo:before,
-html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .ic:before,
-html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo:before{opacity:0}
-body:not(.bar-over) #bar{background:rgba(255,255,255,calc(var(--p)*.86))}
+/* The header past the hero keeps the look of the header over it (owner, 2026-12-05, with a picture of the header over the hero: «from after the hero the header keeps the look in the picture, its background colour and the colour of its elements, along the whole platform from under the hero, and on the inner pages too»; then «it is not slate-blue grey, it is frosted glass» (زجاج مسنفر); on 4 Dec he had refused the white capsules and the smoked-brown glass with gold).
+   What his picture shows is frosted glass: what is behind the header, blurred, under a light veil, with white words and icons. Past the hero the page is white, where the clear glass of the hero (a 20% white veil) is white and white words would vanish, so there the veil is a dark one, 60% (a flat grey-blue at 85% is what he did not mean), and the blur is strong (22px, saturated) so a card, a picture or a title under the header shows through as soft colour, not as a flat bar; every element is the same white: Élan, Scents, the tagline, the icons, EN, the counters, and the words of the bar above the header (the bar takes the same glass, so the two read as one strip). On the plain white page the glass is a mid grey (white on it is about 4.9:1), over pictures darker.
+   S below = past the hero (body:not(.hd-over)) or on an inner page (body.inner). Over the hero nothing here changes: with a picture or video, clear glass and white words (the white state above); while the picture is still on its way, or over a hero with none, clear glass and the gold elements it always had. No shadow on the icons or EN (the flat-EN test). */
+html body:is(:not(.hd-over),.inner) header{background:rgba(24,32,44,.6)!important;-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)!important;transition:padding .3s,background-color .25s}
+html body:is(:not(.bar-over),.inner) #bar{background:rgba(24,32,44,.6);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
+html body:is(:not(.bar-over),.inner) #bar .gold{background:none;color:#fff;-webkit-text-fill-color:#fff}
+html body:has(#gh):is(:not(.hd-over),.inner) header .ic svg{stroke:#fff}
+html body:is(:not(.hd-over),.inner) header #lg{background:none;color:#fff;-webkit-text-fill-color:#fff}
+html body:is(:not(.hd-over),.inner) header .logo b.gold,
+html body:is(:not(.hd-over),.inner) header .logo span{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none}
+html body:is(:not(.hd-over),.inner) header .logo small{color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke-color:#fff;text-shadow:none!important}
+html body:is(:not(.hd-over),.inner) header button[data-n]:not([data-n="0"]):after{color:#fff}
+/* «Masterpieces» (the title of its section) is the gold of «Élan» (owner, 2026-12-04: «ماستر بيسز خلى لونه ذهبى زى ايلان»): the logo's gold for a white page, the same stops and the same one-pixel edge, not another gradient. */
+#master h3{background:linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 0 rgba(90,55,0,.35))}
 /* «Élan» a little larger in the menu page and in the About section (owner, 2026-12-02: «make the size of Élan a bit bigger in the menu page and in عن إيلان سينتس»). The menu panel was a 135px strip above 480px wide, with 107px for the logo and the word already filling it,
    so the panel is 190px like on a phone (style.css) and the word grows with the room the logo has (container units, 36px / 17px where they are not supported, up to 40px / 18.5px, and never wider than the room: the phone at 320px has 131px). The tagline keeps its size.
    The About logo keeps its 1.25 scale and its tagline; only the two words grow (34px to 40px, 16px to 19px). */

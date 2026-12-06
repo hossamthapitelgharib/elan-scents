@@ -51,6 +51,29 @@ for (const size of H.WIDTHS) {
   });
 }
 
+test('the order under the hero (owner, 5 Dec): the counters, then the brands section (its oval arrow and cards), then «سحر الخليج بين يديك» with its arrow, then the rest, at every width and again after the page is redrawn', async () => {
+  for (const size of H.WIDTHS) {
+    const { context, page } = await visit(size);
+    try {
+      const order = () => page.evaluate(() => {
+        const q = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top + scrollY), bottom: Math.round(b.bottom + scrollY) }; };
+        const kids = Array.from(document.getElementById('main').children).map((e) => e.id).filter(Boolean);
+        return { hero: q('#hero'), stats: q('#stats'), brands: q('#brands'), intro: q('#intro'), cats: q('#cats'), kids, counters: !!document.querySelector('#stats .counters #cbn'), magic: !!document.querySelector('#intro .magic h2'), introInStats: !!document.querySelector('#stats .magic'), pill: !!document.querySelector('#brands .sub') };
+      });
+      for (const when of ['at load', 'after a redraw']) {
+        if (when !== 'at load') { await page.evaluate(() => { BR = ['AMOUAGE', 'ARMAF', 'AFNAN']; render(); }); await page.waitForTimeout(300); }
+        const o = await order(), at = (id) => o.kids.indexOf(id);
+        assert.ok(o.counters && !o.introInStats, when + ': the counters are in their own block, apart from the title: ' + JSON.stringify(o));
+        assert.ok(o.hero.bottom <= o.stats.top + 1 && o.stats.bottom <= o.brands.top + 1, when + ': the counters sit right under the hero and the brands right under the counters: ' + JSON.stringify(o));
+        assert.ok(o.pill, when + ': the brands section keeps its oval arrow');
+        assert.ok(at('brands') !== -1 && at('intro') === at('brands') + 1 && at('cats') > at('intro'), when + ': the title and its arrow come right after the brands, before the other sections: ' + JSON.stringify(o.kids));
+        assert.ok(o.brands.bottom <= o.intro.top + 1 && o.intro.bottom <= o.cats.top + 1, when + ': and so on the page: ' + JSON.stringify(o));
+        assert.ok(o.magic, when + ': «سحر الخليج بين يديك» has its title');
+      }
+    } finally { await context.close(); }
+  }
+});
+
 test('the brands strip has no title and no gold line and sits right under the counters; the brands pages and the all-perfumes page have no title, the breadcrumb says «البراندات» / «كل العطور»', async () => {
   const { context, page, errors } = await visit(H.WIDTHS[0]);
   try {
@@ -58,7 +81,7 @@ test('the brands strip has no title and no gold line and sits right under the co
     await page.evaluate(() => { BR = ['AMOUAGE', 'ARMAF', 'AFNAN']; render(); });
     await page.waitForTimeout(300);
     const home = await page.evaluate(() => {
-      const sec = document.getElementById('brands'), counters = document.querySelector('#intro .counters').getBoundingClientRect();
+      const sec = document.getElementById('brands'), counters = document.querySelector('#stats .counters').getBoundingClientRect();
       const pill = sec.querySelector('.sub'), pillBox = pill.getBoundingClientRect();
       const others = Array.from(document.querySelectorAll('#main > section[id]')).filter((s) => s.id !== 'brands');
       return {

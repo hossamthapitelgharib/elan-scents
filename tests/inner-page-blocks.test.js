@@ -42,6 +42,6 @@ test('every block of the home page is hidden on an inner page, except the ones e
 });
 
 test('the title and the counters are hidden on an inner page, and shown on the home page', () => {
-  assert.match(base, /body\.inner #intro[,{]/);
+  assert.match(base, /body\.inner #intro[,{]/); assert.match(base, /body\.inner #stats[,{]/);
   assert.doesNotMatch(base + read('style.css'), /body\.inner #intro[^{]*\{[^}]*display:\s*(?:block|flex|grid)/, 'nothing shows it again');
 });

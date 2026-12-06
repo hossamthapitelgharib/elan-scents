@@ -118,23 +118,24 @@ for (const size of H.WIDTHS) {
     } finally { await context.close(); }
   });
 
-  test('at ' + size.width + 'px the word is the deeper metallic gold past the hero, on an inner page and over a hero without a picture, never the pale gold or the old one, and readable on white (owner, 2 Dec)', async () => {
+  test('at ' + size.width + 'px the word is white on the frosted glass past the hero and on an inner page, and stays the deeper metallic gold over a hero without a picture (owner, 5 Dec supersedes 2 Dec for the header after the hero)', async () => {
     const { context, page } = await openHome(size);
     try {
       const isGold = (s, where) => {
         assert.ok(s.bg.includes(GOLD_TOP) && s.bg.includes(GOLD_FOOT), where + ': the metallic gold: ' + s.bg);
         for (const old of NOT_GOLDS) assert.ok(!s.bg.includes(old), where + ': not the pale gold or the old one (' + old + '): ' + s.bg);
       };
+      const isWhite = (s, where) => { assert.equal(s.bg, 'none', where + ': no gold gradient behind the word: ' + s.bg); assert.equal(s.fill, 'rgb(255, 255, 255)', where + ': white: ' + s.fill); };
       await setHero(page, true);
-      // scrolled past the hero: the header is over the white page
+      // scrolled past the hero: the header is frosted glass over the white page, the word white
       await page.evaluate(SCROLL_PAST);
       await page.waitForFunction(() => !document.body.classList.contains('hd-over'), null, { timeout: 5000 });
       await H.quiet(page);
       let s = await state(page);
-      isGold(s, 'past the hero');
-      const c = await wordContrast(page, true);
+      isWhite(s, 'past the hero');
+      const c = await wordContrast(page, false);
       assert.ok(c.n > 300, 'the word was found in the screenshot: ' + JSON.stringify(c));
-      assert.ok(c.median >= 2.4, 'on white the word has a contrast of 2.4:1 or more (median of its pixels: about 2.7–3.2 depending on the machine\'s text rendering; the pale gold had 1.8:1): ' + JSON.stringify(c));
+      assert.ok(c.median >= 3.5, 'on the frosted glass over the white page the white word has a contrast of 3.5:1 or more (median of its pixels): ' + JSON.stringify(c));
       // back at the top, then an inner page
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForFunction(() => document.body.classList.contains('hd-over'), null, { timeout: 5000 });
@@ -142,10 +143,10 @@ for (const size of H.WIDTHS) {
       await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 5000 });
       await H.quiet(page);
       s = await state(page);
-      isGold(s, 'an inner page');
+      isWhite(s, 'an inner page');
       await page.evaluate(() => { document.querySelector('#view .bc a[data-bc="0"]').click(); });
       await page.waitForFunction(() => !document.body.classList.contains('inner'), null, { timeout: 5000 });
-      // a hero with no picture is a white slot: the word is gold there too
+      // a hero with no picture is a white slot: the header is still over it, clear glass, and there the word keeps its gold
       await setHero(page, false);
       s = await state(page);
       isGold(s, 'a hero without a picture');

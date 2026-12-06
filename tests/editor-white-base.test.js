@@ -21,7 +21,7 @@ test('the page ships a white hero slot: no video file, no poster, no dark base, 
   assert.match(css, /#hero #heroVideo:not\(\[src\]\)[^{]*\{\s*display:\s*none\s*!important/, 'a video element with no file is not drawn');
   assert.match(css, /#hero:not\(\[data-media\]\) \.hero-overlay/, 'the dark overlay belongs to a hero with media only');
   assert.match(css, /#intro \.magic h2 \{[^}]*color:\s*#1a1208/, 'the title under the hero is dark on the white page');
-  assert.doesNotMatch(hero.slice(0, hero.indexOf('<div id="intro"')), /class="magic"|class="counters"/, 'nothing but the picture or video and its veil is inside the hero');
+  assert.doesNotMatch(hero.slice(0, hero.indexOf('<div id="stats"')), /class="magic"|class="counters"/, 'nothing but the picture or video and its veil is inside the hero');
 });
 
 test('the storefront shows the hero white until a picture or a video is on it, and deleting returns the white', () => {

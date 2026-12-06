@@ -460,6 +460,10 @@ else inner=s[0]=='offers'?offerPairCards():strip(s[0]);
 h+='<section id="'+s[0]+'"'+((s[0]=='soon'||s[0]=='new')&&sectionEmpty(s[0])?' class="elan-nodata"':'')+'>'+(s[0]=='brands'?'':'<h3'+(s[0]=='master'?' class="gold en"':'')+'>'+s[1]+'</h3>')+'<span class="sub" data-go="sec|'+s[0]+'"'+(s[0]=='cats'||s[0]=='notes'||s[0]=='occ'||s[0]=='offers'?' style="display:none"':'')+'>'+(s[0]=='notes'?t.explore:t.view)+'</span>'+(s[0]=='cats'?catBlocks():s[0]=='master'?masterBlock():'<div class="strip'+(s[0]=='offers'?' offer-pair':'')+'">'+inner+'</div>')+'</section>';
 });
 document.getElementById('main').innerHTML=h;
+/* the order under the hero (owner, 2026-12-05): the counters (#stats), the brands section (its arrow and cards), then «سحر الخليج بين يديك» with its arrow (#intro), then the rest; #intro is one node that lives
+   outside #main in the file and is placed after the brands every time #main is redrawn (the redraw takes it out with the rest of #main, the variable keeps it) */
+var introBox=window.ELAN_INTRO||(window.ELAN_INTRO=document.getElementById('intro')),brandsSec=document.getElementById('brands');
+if(introBox&&brandsSec&&brandsSec.parentNode)brandsSec.parentNode.insertBefore(introBox,brandsSec.nextSibling);
 }
 document.getElementById('lg').onclick=function(){lang=lang=='ar'?'en':'ar';render();if(P.length)view()};
 function quickSearchResults(q){var box=document.getElementById('quickSearchResults');if(!box)return;var rawQuery=String(q||'').trim();q=rawQuery.toLowerCase();if(!q){box.innerHTML='';box.hidden=true;return}var hits=PERFUMES.filter(function(p){return qHit(p.name+' '+p.brand,rawQuery)}).slice(0,6);scheduleGuestProductSearch(rawQuery,hits);box.innerHTML=hits.length?hits.map(function(p){var b=platformEligibleOffer(p);return '<button class="quick-item" data-quick-id="'+p.id+'"><span>'+p.name+'</span><small>'+p.brand+(b?' · '+b.price+' '+(b.cur||''):'')+'</small></button>'}).join(''):'<div class="quick-empty">'+LB[lang].none+'</div>';box.hidden=false}

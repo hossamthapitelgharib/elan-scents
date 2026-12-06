@@ -62,13 +62,13 @@ const savedOf = (frame, id) => frame.evaluate((elementId) => { const st = window
 test('the hero takes «أبعاد العنصر»: it becomes the chosen shape (the stylesheet no longer holds its height) and everything under it moves up; automatic gives its own size back (phone)', async () => {
   const { context, page, frame } = await openEditor(PHONE);
   try {
-    const hero0 = await rectOf(frame, '#hero'), intro0 = await rectOf(frame, '#intro');
-    assert.ok(Math.abs(intro0.top - hero0.bottom) < 40, 'the title sits right under the hero: ' + JSON.stringify([hero0, intro0]));
+    const hero0 = await rectOf(frame, '#hero'), intro0 = await rectOf(frame, '#stats');
+    assert.ok(Math.abs(intro0.top - hero0.bottom) < 40, 'the counters sit right under the hero: ' + JSON.stringify([hero0, intro0]));
     await chooseShape(page, frame, 'hero', '1:1');
-    const sq = await rectOf(frame, '#hero'), intro1 = await rectOf(frame, '#intro');
+    const sq = await rectOf(frame, '#hero'), intro1 = await rectOf(frame, '#stats');
     assert.ok(Math.abs(sq.w - sq.h) <= 1, 'a square hero: ' + JSON.stringify(sq));
     assert.ok(Math.abs(sq.w - hero0.w) <= 1, 'with the width it had');
-    assert.ok(intro1.top < intro0.top - 100 && Math.abs(intro1.top - sq.bottom) < 40, 'the title moved up with it: ' + JSON.stringify([intro0.top, intro1.top, sq.bottom]));
+    assert.ok(intro1.top < intro0.top - 100 && Math.abs(intro1.top - sq.bottom) < 40, 'the counters moved up with it: ' + JSON.stringify([intro0.top, intro1.top, sq.bottom]));
     await chooseShape(page, frame, 'hero', '16:9');
     const wide = await rectOf(frame, '#hero');
     assert.ok(Math.abs(wide.h - wide.w * 9 / 16) <= 1.5 && wide.h < 420, 'a 16:9 band, shorter than the stylesheet\'s 420px minimum: ' + JSON.stringify(wide));
@@ -88,13 +88,13 @@ test('the hero goes by the saved relative sizes with the corner handle too: the 
     const handle = await frame.evaluate(() => { const h = document.querySelector('.eo-h'), b = document.querySelector('.eo-box'), hr = h.getBoundingClientRect(), br = b.getBoundingClientRect(); return { attr: h.getAttribute('data-h'), onLeft: hr.left < br.left + br.width / 2, inScreen: hr.left >= 0 && hr.right <= innerWidth, x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 }; });
     assert.equal(handle.attr, 'sw', 'the corner that moves');
     assert.ok(handle.onLeft && handle.inScreen, 'on the left, fully on the screen: ' + JSON.stringify(handle));
-    const start = await rectOf(frame, '#hero'), intro0 = await rectOf(frame, '#intro');
+    const start = await rectOf(frame, '#hero'), intro0 = await rectOf(frame, '#stats');
     const box = await page.locator('iframe').first().boundingBox(), k = box.width / (await frame.evaluate(() => innerWidth));
     await page.mouse.move(box.x + handle.x * k, box.y + handle.y * k); await page.mouse.down();
     for (let x = 0; x <= 150; x += 5) await page.mouse.move(box.x + (handle.x + x) * k, box.y + (handle.y - x * start.h / start.w) * k);   // up and to the right: smaller
     await page.waitForTimeout(150);
     const label = await frame.evaluate(() => { const l = document.querySelector('.eo-size'); return { text: l.textContent, shown: getComputedStyle(l).display !== 'none' }; });
-    const mid = await rectOf(frame, '#hero'), intro1 = await rectOf(frame, '#intro');
+    const mid = await rectOf(frame, '#hero'), intro1 = await rectOf(frame, '#stats');
     await page.mouse.up(); await page.waitForTimeout(300);
     assert.ok(label.shown && G.STEPS.some((s) => label.text.startsWith(s.name)), 'a named saved size beside the pointer: ' + JSON.stringify(label));
     assert.ok(mid.w < start.w - 20 && Math.abs(mid.w / mid.h - start.w / start.h) < 0.06, 'smaller, same shape: ' + JSON.stringify([start, mid]));
