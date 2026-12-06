@@ -13,7 +13,7 @@ const golden = require('../tests/fixtures/elan-original-panels-golden.json');
 const isAi = (e) => /الذكاء الاصطناعي/.test(e.text);
 const PANELS = [
   { name: 'section', tool: /إنشاء سيكشن/, selector: 'dialog.sectionPanelClean[open]', key: 'section-manual' },
-  { name: 'perfume card', tool: /إنشاء كارت عطر/, selector: 'dialog.sectionPanelClean[open]', key: 'perfume-manual' },
+  { name: 'perfume ad', tool: /إنشاء إعلان عطر/, selector: 'dialog.sectionPanelClean[open]', key: 'perfume-manual' },
   { name: 'brand card', tool: /إنشاء كارت براند/, selector: 'dialog[open]', key: 'brand' },
   { name: 'store card', tool: /إنشاء كارت متجر/, selector: 'dialog[open]', key: 'store' },
   { name: 'picture/video source', tool: /إنشاء صورة أو فيديو/, selector: '#elanMediaDlg[open]', key: 'media-source', drop: isAi },
