@@ -196,9 +196,42 @@ async function imageBackgrounds(browser) {
   await ctx.close();
 }
 
+/* Can the page read the pixels of a store picture (CORS)? The answer decides whether the picture background can be made white in the browser:
+   a request in CORS mode must come back with an allow-origin header or the picture does not even load. Lines: CORS| host counts, then per sample. */
+async function imageCors(browser) {
+  const { page, ctx } = await newPage(browser, { w: 390, h: 844 });
+  const cfg = await (await fetch(SITE + '/api/config')).json();
+  const r = await fetch(cfg.url + '/rest/v1/product_images?select=image_url&order=id.asc&limit=1000', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key } });
+  const rows = await r.json();
+  const hosts = {};
+  const sample = {};
+  for (const row of rows) {
+    try { const h = new URL(row.image_url).host; hosts[h] = (hosts[h] || 0) + 1; if (!sample[h]) sample[h] = []; if (sample[h].length < 3) sample[h].push(row.image_url); } catch (_) { /* not a URL */ }
+  }
+  say('CORS', 'hosts', JSON.stringify(hosts));
+  await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  for (const [h, list] of Object.entries(sample)) {
+    for (const u of list) {
+      const small = u + (u.includes('?') ? '&' : '?') + 'width=48';
+      let acao = '(none)';
+      try { const res = await fetch(small, { headers: { Origin: SITE } }); acao = res.headers.get('access-control-allow-origin') || '(none)'; } catch (e) { acao = 'fetch-failed ' + String(e).slice(0, 60); }
+      const px = await page.evaluate((src) => new Promise((resolve) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        const t = setTimeout(() => resolve('timeout'), 8000);
+        im.onload = () => { clearTimeout(t); try { const c = document.createElement('canvas'); c.width = 8; c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); g.getImageData(0, 0, 1, 1); resolve('readable ' + im.naturalWidth + 'x' + im.naturalHeight); } catch (e) { resolve('tainted ' + String(e).slice(0, 60)); } };
+        im.onerror = () => { clearTimeout(t); resolve('blocked-or-failed'); };
+        im.src = src;
+      }), small);
+      say('CORS', h, 'acao=' + acao, px, u.slice(-60));
+    }
+  }
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
-  for (const step of [sections, master, bundles, product, imageBackgrounds]) {
+  for (const step of [sections, master, bundles, product, imageBackgrounds, imageCors]) {
     try { await step(browser); } catch (e) { say('STEP-FAILED', step.name, String(e).slice(0, 200)); }
   }
   await browser.close();
