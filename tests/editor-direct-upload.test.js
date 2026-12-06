@@ -12,7 +12,8 @@ const SIGNED = (p) => '/object/upload/sign/site-media/' + p + '?token=one-time-t
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(240, 2)]);
 const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x82, 0x84]), Buffer.from('webm'), Buffer.alloc(240, 3)]);
 const MB = 1024 * 1024;
-const PATH_RE = /^uploads\/\d{4}\/[0-9a-f]{20}\.(mp4|webm)$/;
+const PATH_RE = /^uploads\/\d{4}\/[0-9a-f]{20}\.(mp4|webm|png|jpg|webp|gif|avif)$/;
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(248, 7)]);
 
 function setEnv() {
   const previous = { url: process.env.SUPABASE_URL, anon: process.env.SUPABASE_ANON_KEY, fetch: global.fetch };
@@ -70,12 +71,12 @@ test('signing a video upload: an admin session, a video type, within the bucket 
   } finally { restore(); }
 });
 
-test('signing refuses before any network call: pictures and other types, empty or oversized files, a missing configuration', async () => {
+test('signing refuses before any network call: types that are neither a picture nor a video, empty or oversized files, a missing configuration', async () => {
   const restore = setEnv();
   try {
     const calls = fakeStorage();
     assert.equal(media.MAX_VIDEO_BYTES, 50 * MB, 'the limit is the site-media bucket ceiling, not the Worker');
-    for (const type of ['image/png', 'text/html', 'video/quicktime', 'application/octet-stream', '']) assert.equal((await media.signVideoUpload(admin, type, MB)).status, 415, type);
+    for (const type of ['image/svg+xml', 'text/html', 'video/quicktime', 'application/octet-stream', '']) assert.equal((await media.signVideoUpload(admin, type, MB)).status, 415, type);
     for (const size of [0, -5, 1.5, NaN, 'abc', undefined, null]) assert.equal((await media.signVideoUpload(admin, 'video/mp4', size)).status, 400, String(size));
     const big = await media.signVideoUpload(admin, 'video/mp4', 50 * MB + 1);
     assert.equal(big.status, 413); assert.equal(big.error, 'file_too_large');
@@ -139,14 +140,15 @@ test('a stored file that is not the video it claims to be, or is too big, is rem
   } finally { restore(); }
 });
 
-test('finishing refuses a path that is not one the server issues, a picture type, and a file that is missing or cannot be measured', async () => {
+test('finishing refuses a path that is not one the server issues, a type that is neither picture nor video, and a file that is missing or cannot be measured', async () => {
   const restore = setEnv();
   try {
     let calls = fakeStorage({ stored: stored(MP4, MB) });
     for (const p of ['../x.mp4', 'uploads/2026/short.mp4', 'uploads/26/0123456789abcdef0123.mp4', PATH + '.mp4/../..', PATH + '.webm', 'other/2026/0123456789abcdef0123.mp4', PATH.toUpperCase() + '.mp4', null, undefined, 5, {}]) {
       assert.equal((await media.finishVideoUpload(admin, p, 'video/mp4', 'x')).status, 400, String(p));
     }
-    assert.equal((await media.finishVideoUpload(admin, PATH + '.png', 'image/png', 'x')).status, 415);
+    assert.equal((await media.finishVideoUpload(admin, PATH + '.html', 'text/html', 'x')).status, 415);
+    assert.equal((await media.finishVideoUpload(admin, PATH + '.mp4', 'image/png', 'x')).status, 400, 'the extension must be the type\'s own');
     assert.equal(calls.length, 0, 'refused before any network call');
     calls = fakeStorage({ missing: true });
     const gone = await media.finishVideoUpload(admin, PATH + '.mp4', 'video/mp4', 'x');
@@ -221,7 +223,7 @@ test('the sign and done routes need an admin session, the same origin and a JSON
     assert.equal((await post('/api/editor-upload-sign', { type: 'video/webm', size: MB }, { cookie, Origin: 'https://evil.example' })).status, 403);
     assert.equal((await fetch(url(s, '/api/editor-upload-sign'), { headers: { cookie } })).status, 403, 'GET is not allowed');
     assert.equal((await post('/api/editor-upload-sign', 'not json', { cookie })).status, 400);
-    assert.equal((await post('/api/editor-upload-sign', { type: 'image/png', size: MB }, { cookie })).status, 415);
+    assert.equal((await post('/api/editor-upload-sign', { type: 'image/svg+xml', size: MB }, { cookie })).status, 415);
     assert.equal((await post('/api/editor-upload-sign', { type: 'video/webm', size: 60 * MB }, { cookie })).status, 413);
 
     const sign = await post('/api/editor-upload-sign', { type: 'video/webm', size: 12 * MB }, { cookie });
@@ -262,13 +264,50 @@ test('the editor page may connect to our Supabase storage (for the video upload)
   } finally { restore(); }
 });
 
-test('the picker sends a video to the signed address with the public key, shows progress, and keeps pictures on the server route', () => {
+test('the picker sends a video to the signed address with the public key, shows progress, and keeps pictures up to 10 MB on the server route', () => {
   const picker = fs.readFileSync(path.join(__dirname, '..', 'editor', 'editor-media.js'), 'utf8');
   assert.match(picker, /\/api\/editor-upload-sign/); assert.match(picker, /\/api\/editor-upload-done/);
   assert.match(picker, /x\.open\('PUT', s\.uploadUrl\)/);
   assert.match(picker, /setRequestHeader\('apikey', s\.apikey\)/);
   assert.match(picker, /x\.upload\.onprogress/);
-  assert.match(picker, /isVideo \? 50 : 10\) \* 1024 \* 1024/);
+  assert.match(picker, /limit = 50 \* 1024 \* 1024/, 'the picker refuses nothing the bucket accepts: 50 MB for a picture as for a video');
+  assert.match(picker, /var VIA_SERVER = 10 \* 1024 \* 1024;/); assert.match(picker, /if \(file\.size > VIA_SERVER\) return uploadDirect\(/);
+  assert.equal(media.MAX_BYTES, 10 * 1024 * 1024, 'the picker\'s VIA_SERVER is the server\'s own limit for a picture sent through it');
   assert.match(picker, /x\.open\('POST', '\/api\/editor-upload'\)/, 'a picture still goes through the server (a request that reports how much has gone)');
   assert.doesNotMatch(picker, /service|supabase\.co|localStorage|sessionStorage/);
+});
+
+/* Owner, 2026-12-04: «فيه مشكلة فى الاديتور بيقلل جودة الصور او لايقبل جودة عالية»: a picture over 10 MB (a full-quality export) was refused by the picker and by the server.
+   Now such a picture goes straight to storage exactly like a video, up to the bucket's own 50 MB, byte for byte as chosen. */
+test('a picture over 10 MB goes straight to storage like a video: signed, checked by its first bytes, recorded as an image, and never redrawn', async () => {
+  const restore = setEnv();
+  try {
+    assert.equal(media.MAX_IMAGE_DIRECT_BYTES, 50 * MB, 'the bucket ceiling');
+    assert.equal(media.directLimitFor('image/png'), 50 * MB); assert.equal(media.directLimitFor('video/mp4'), 50 * MB); assert.equal(media.directLimitFor('text/html'), 0);
+    let calls = fakeStorage();
+    for (const [type, ext] of [['image/png', 'png'], ['image/jpeg', 'jpg'], ['image/webp', 'webp'], ['image/gif', 'gif'], ['image/avif', 'avif']]) {
+      const r = await media.signDirectUpload(admin, type, 18 * MB);
+      assert.equal(r.status, 200, type); assert.ok(r.path.endsWith('.' + ext), r.path); assert.match(r.path, PATH_RE);
+      assert.equal(r.uploadUrl, SB + '/storage/v1' + SIGNED(r.path));
+    }
+    assert.equal((await media.signDirectUpload(admin, 'image/png', 50 * MB)).status, 200, 'exactly the bucket limit is fine');
+    const big = await media.signDirectUpload(admin, 'image/png', 50 * MB + 1);
+    assert.equal(big.status, 413); assert.equal(big.error, 'file_too_large');
+    assert.equal((await media.signDirectUpload(admin, 'image/png', 0)).status, 400);
+    calls = fakeStorage({ stored: stored(PNG, 18 * MB) });
+    const done = await media.finishDirectUpload(admin, PATH + '.png', 'image/png', 'hero.png', 'hero');
+    assert.equal(done.status, 200); assert.equal(done.url, SB + '/storage/v1/object/public/site-media/' + PATH + '.png');
+    assert.equal(calls[0].headers.Range, 'bytes=0-255', 'only the start of the file is read');
+    const row = JSON.parse(calls.find((c) => c.url === SB + '/rest/v1/media_library').body);
+    assert.equal(row.file_type, 'image'); assert.equal(row.mime_type, 'image/png'); assert.equal(row.size_bytes, 18 * MB); assert.equal(row.category, 'hero'); assert.equal(row.storage_path, PATH + '.png');
+    /* not what it claims, or over the bucket's ceiling: deleted again and never recorded */
+    const html = Buffer.from('<html><script>alert(1)</script></html>'.padEnd(300, ' '));
+    for (const [bytes, size, status] of [[html, 4000, 415], [MP4, 4000, 415], [PNG, 50 * MB + 1, 413]]) {
+      const c2 = fakeStorage({ stored: stored(bytes, size) });
+      assert.equal((await media.finishDirectUpload(admin, PATH + '.png', 'image/png', 'x')).status, status, size + '');
+      assert.equal(c2.filter((c) => c.method === 'DELETE').length, 1); assert.equal(c2.some((c) => c.url === SB + '/rest/v1/media_library'), false);
+    }
+    /* the route that goes through the Worker still refuses a picture over 10 MB (the picker uses the direct path for it) and still never takes a video */
+    assert.equal((await media.upload(admin, Buffer.alloc(media.MAX_BYTES + 1, 1), 'image/png', 'big')).status, 413);
+  } finally { restore(); }
 });

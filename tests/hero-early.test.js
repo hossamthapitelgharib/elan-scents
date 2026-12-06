@@ -427,7 +427,8 @@ test('a picture goes up exactly as it was chosen: the very same file, never redr
     setRequestHeader(k, v) { this.headers[k] = v; }
     send(body) { sent.push({ url: this.url, options: { method: this.method, headers: this.headers, body } }); this.status = 200; this.responseText = JSON.stringify({ ok: true, url: 'https://x.test/uploads/2026/a.png' }); if (this.upload.onprogress) this.upload.onprogress({ lengthComputable: true, loaded: 1, total: 2 }); this.onload(); }
   }
-  const upload = vm.runInNewContext(code + ';uploadPicture', { XMLHttpRequest: XHR, Object, JSON, Math, encodeURIComponent, failure: (e) => new Error(e) });
+  const direct = [];
+  const upload = vm.runInNewContext(code + ';uploadPicture', { XMLHttpRequest: XHR, Object, JSON, Math, encodeURIComponent, failure: (e) => new Error(e), VIA_SERVER: 10 * 1024 * 1024, uploadDirect: (f, progress, folder) => { direct.push({ f, folder }); return 'https://x.test/direct/' + f.name; } });
   for (const [type, name, size] of [['image/png', 'hero.png', 2517 * 1024], ['image/jpeg', 'a.jpg', 4 * 1024 * 1024], ['image/webp', 'b.webp', 900 * 1024], ['image/png', 'small.png', 30 * 1024]]) {
     const file = { type, name, size };
     sent.length = 0;
@@ -437,4 +438,10 @@ test('a picture goes up exactly as it was chosen: the very same file, never redr
     assert.equal(sent[0].options.headers['Content-Type'], type, name + ' keeps its own type');
     assert.equal(decodeURIComponent(sent[0].options.headers['X-File-Name']), name, name + ' keeps its own name');
   }
+  assert.equal(direct.length, 0, 'a picture up to 10 MB goes through the server');
+  /* over 10 MB (a full-quality export; owner, 2026-12-04: «لايقبل جودة عالية») it goes straight to storage, still the very file chosen */
+  const big = { type: 'image/png', name: 'full.png', size: 18 * 1024 * 1024 };
+  sent.length = 0;
+  assert.equal(await upload(big, 'hero'), 'https://x.test/direct/full.png');
+  assert.equal(direct.length, 1); assert.equal(direct[0].f, big, 'the very same file, not a copy'); assert.equal(direct[0].folder, 'hero'); assert.equal(sent.length, 0, 'and nothing is sent through the server');
 });

@@ -50,7 +50,7 @@
 
   function failure(code) { var e = new Error(code); e.code = code; return e; }
   function messages(isVideo) {
-    return { unsupported_type: 'نوع الملف مش مسموح.', file_does_not_match_type: 'الملف مش صورة أو فيديو صالح.', file_too_large: isVideo ? 'الفيديو أكبر من 50 ميجا.' : 'الصورة أكبر من 10 ميجا.', unauthorized: 'انتهت الجلسة، سجلي الدخول تاني.', library_record_failed: 'الملف اترفع لكن تسجيله في المكتبة فشل.', storage_unreachable: 'التخزين مش متاح دلوقتي، جرّبي كمان شوية.', upload_not_found: 'الفيديو ما وصلش للتخزين. جرّبي تاني.' };
+    return { unsupported_type: 'نوع الملف مش مسموح.', file_does_not_match_type: 'الملف مش صورة أو فيديو صالح.', file_too_large: isVideo ? 'الفيديو أكبر من 50 ميجا.' : 'الصورة أكبر من 50 ميجا.', unauthorized: 'انتهت الجلسة، سجلي الدخول تاني.', library_record_failed: 'الملف اترفع لكن تسجيله في المكتبة فشل.', storage_unreachable: 'التخزين مش متاح دلوقتي، جرّبي كمان شوية.', upload_not_found: 'الملف ما وصلش للتخزين. جرّبي تاني.' };
   }
   function postJson(url, data) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(function (r) {
@@ -63,7 +63,11 @@
      picture (2.1 MB for 2.5 MB), so nothing is worth changing: the file goes up as it is. A picture the server refuses for its size says so (file_too_large) and the owner decides. */
   /* A picture is small: it goes through the server. It is sent with a request that reports how much has gone (owner, 2026-12-02: «بتغيب قوى قوى» on a 3.7 MB picture, with only «بيترفع...» on
      the screen and nothing to say it was moving): the same file as the body, the same headers and the same answer as before, only the percentage is told. */
+  /* A picture over this size (the server's own limit for a picture sent through it, MAX_BYTES in railway/editor-media.js) goes straight to the storage bucket exactly as a video does, up to
+     the bucket's 50 MB (owner, 2026-12-04: «لايقبل جودة عالية»: a picture of full quality from a phone or a design tool is often 12-30 MB, and the picker used to refuse everything over 10 MB). */
+  var VIA_SERVER = 10 * 1024 * 1024;
   async function uploadPicture(file, folder, onProgress) {
+    if (file.size > VIA_SERVER) return uploadDirect(file, onProgress || function () {}, folder);
     var headers = { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) };
     if (folder) headers['X-Media-Category'] = folder;   // the library folder it was uploaded from
     var r = await new Promise(function (resolve, reject) {
@@ -77,9 +81,9 @@
     if (r.status < 200 || r.status >= 300 || !r.body.ok) throw failure(r.body.error || (r.status === 401 ? 'unauthorized' : 'upload_failed'));
     return r.body.url;
   }
-  /* A video goes straight to the storage bucket (the server only signs the upload and, afterwards, checks the stored file and records it),
-     so its size is limited by the bucket, not by the Worker. Same upload the Supabase library sends: a form with the file. */
-  async function uploadVideo(file, onProgress, folder) {
+  /* A video, or a picture over 10 MB, goes straight to the storage bucket (the server only signs the upload and, afterwards, checks the stored file and records it),
+     so its size is limited by the bucket, not by the Worker. Same upload the Supabase library sends: a form with the file. The bytes are the file's own. */
+  async function uploadDirect(file, onProgress, folder) {
     var s = await postJson('/api/editor-upload-sign', { type: file.type, size: file.size });
     await new Promise(function (resolve, reject) {
       var fd = new FormData(); fd.append('cacheControl', '31536000'); fd.append('', file);
@@ -137,14 +141,14 @@
       }
       function showUpload() {
         var f = el('input', '', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm' });
-        note.textContent = 'صور (JPG, PNG, WebP, GIF, AVIF) لحد 10 ميجا، أو فيديو (MP4, WebM) لحد 50 ميجا.'; put(f);
+        note.textContent = 'صور (JPG, PNG, WebP, GIF, AVIF) أو فيديو (MP4, WebM) لحد 50 ميجا، وبتترفع بحجمها وجودتها الأصلية.'; put(f);
         f.onchange = async function () {
           var file = f.files[0]; if (!file) return;
-          var isVideo = /^video\//.test(file.type), limit = (isVideo ? 50 : 10) * 1024 * 1024;
-          if (file.size > limit) { note.textContent = isVideo ? 'الفيديو أكبر من 50 ميجا. قصّه أو صغّر حجمه.' : 'الصورة أكبر من 10 ميجا.'; return; }
+          var isVideo = /^video\//.test(file.type), limit = 50 * 1024 * 1024;
+          if (file.size > limit) { note.textContent = isVideo ? 'الفيديو أكبر من 50 ميجا. قصّه أو صغّر حجمه.' : 'الصورة أكبر من 50 ميجا. صدّرها JPG أو WebP بجودة عالية وارفعيها.'; return; }
           var mb = (file.size / 1048576).toFixed(1), told = function (pct) { note.textContent = pct >= 100 ? 'وصلت، بيتحفظ في المكتبة...' : 'بيترفع... ' + pct + '% (' + mb + ' ميجا)'; };
           note.textContent = 'بيترفع... 0% (' + mb + ' ميجا)';
-          try { finish(isVideo ? await uploadVideo(file, told) : await uploadPicture(file, undefined, told)); }
+          try { finish(isVideo ? await uploadDirect(file, told) : await uploadPicture(file, undefined, told)); }
           catch (e) { note.textContent = messages(isVideo)[e.code] || 'الرفع فشل.'; }
         };
       }
@@ -166,9 +170,9 @@
     document.body.appendChild(dlg); dlg.showModal();
   }
 
-  /* Uploads a file the way the picker does (a picture through the server, a video straight to storage) and gives back its address.
+  /* Uploads a file the way the picker does (a picture up to 10 MB through the server, a video or a bigger picture straight to storage) and gives back its address.
      Used by the library to move the old browser-only media into the cloud library. */
-  window.elanUploadMediaFile = function (file, onProgress, folder) { return /^video\//.test(file.type) ? uploadVideo(file, onProgress || function () {}, folder) : uploadPicture(file, folder, onProgress); };
+  window.elanUploadMediaFile = function (file, onProgress, folder) { return /^video\//.test(file.type) ? uploadDirect(file, onProgress || function () {}, folder) : uploadPicture(file, folder, onProgress); };
   // Menu tool: put a picked image into the selected element.
   window.elanLiveMedia = async function (element, tool) {
     if (element && element.hasMedia) { busyNotice(element); return; }

@@ -14,7 +14,7 @@ const { DEFAULT_SITE_ORIGIN } = require('../lib/site-origin.js');
 const ROOT = typeof __dirname === 'string' ? path.resolve(__dirname, '..') : '/';
 const COOKIE = 'elan_sess';
 // One byte over the largest picture editor-media.js accepts, so an oversized upload is cut off while it is still being read.
-// (Videos never come through this route: they are uploaded straight to storage, see /api/editor-upload-sign.)
+// (Videos, and pictures over that size, never come through this route: they are uploaded straight to storage, see /api/editor-upload-sign.)
 const uploadLimit = () => media.MAX_BYTES + 1;
 const LOGIN_FILES = { '/editor-login.js': 'text/javascript; charset=utf-8', '/editor-login.css': 'text/css; charset=utf-8', '/editor-guard.js': 'text/javascript; charset=utf-8', '/editor-media.js': 'text/javascript; charset=utf-8', '/editor-reset.js': 'text/javascript; charset=utf-8' };
 
@@ -209,10 +209,10 @@ async function handle(req, res, pathname) {
     if (!body || typeof body !== 'object') return json(res, 400, { ok: false, error: 'invalid_request' }), true;
     const type = String(body.type || '').toLowerCase();
     if (pathname === '/api/editor-upload-sign') {
-      const r = await media.signVideoUpload(s, type, body.size);
+      const r = await media.signDirectUpload(s, type, body.size);
       return (r.error ? json(res, r.status, { ok: false, error: r.error }) : json(res, 200, { ok: true, path: r.path, uploadUrl: r.uploadUrl, apikey: r.apikey })), true;
     }
-    const r = await media.finishVideoUpload(s, body.path, type, String(body.name || ''), String(body.category || ''));
+    const r = await media.finishDirectUpload(s, body.path, type, String(body.name || ''), String(body.category || ''));
     return (r.error ? json(res, r.status, { ok: false, error: r.error }) : json(res, 200, { ok: true, url: r.url })), true;
   }
   if (pathname === '/api/editor-session') {

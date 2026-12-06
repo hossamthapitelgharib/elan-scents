@@ -1,18 +1,21 @@
 /* Élan Scents — media for the owner editor: list the library and upload a picture or a video.
    Runs with the admin's own Supabase session (kept on the server), so the database and storage rules decide what is allowed.
    No service key is used here.
-   A picture (small) goes through the server. A video goes straight from the browser to Supabase Storage: the server only signs the
-   upload (signVideoUpload) and afterwards checks the stored file and records it in the library (finishVideoUpload), so the Worker never
-   holds the video in memory and the only size limit is the storage bucket's own. */
+   A picture up to 10 MB goes through the server. A video, and a picture over 10 MB (owner, 2026-12-04: «لايقبل جودة عالية»: a full-quality
+   PNG of a phone or a design tool is often 12-30 MB), go straight from the browser to Supabase Storage: the server only signs the upload
+   (signDirectUpload) and afterwards checks the stored file and records it in the library (finishDirectUpload), so the Worker never holds
+   the file in memory and the only size limit is the storage bucket's own. */
 const crypto = require('node:crypto');
 
 const BUCKET = 'site-media';
-const MAX_BYTES = 10 * 1024 * 1024;            // a picture
+const MAX_BYTES = 10 * 1024 * 1024;            // a picture sent through the server; a bigger one goes straight to storage (below)
 /* A video: MP4 (H.264) or WebM, the two types the storage bucket accepts. 50 MB is the bucket's own ceiling (storage.buckets.file_size_limit
    of site-media, which Supabase enforces itself). To allow bigger videos raise that limit in Supabase (it may need a plan that allows it),
    then this number; nothing in the Worker depends on it. */
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
-const VIDEO_PATH = /^uploads\/\d{4}\/[0-9a-f]{20}\.(mp4|webm)$/;
+/* A picture sent straight to storage has the same ceiling: the bucket's. Bytes are stored exactly as chosen, never redrawn or re-saved. */
+const MAX_IMAGE_DIRECT_BYTES = 50 * 1024 * 1024;
+const DIRECT_PATH = /^uploads\/\d{4}\/[0-9a-f]{20}\.(mp4|webm|jpg|png|webp|gif|avif)$/;
 const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
 const VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 const TYPES = Object.assign({}, IMAGE_TYPES, VIDEO_TYPES);
@@ -21,6 +24,8 @@ const FOLDERS = ['section', 'brand', 'store', 'perfume', 'banner', 'text', 'hero
 const folderOf = (value) => (FOLDERS.indexOf(String(value || '')) !== -1 ? String(value) : 'banners');
 const kindOf = (type) => (VIDEO_TYPES[type] ? 'video' : IMAGE_TYPES[type] ? 'image' : null);
 const limitFor = (type) => (kindOf(type) === 'video' ? MAX_VIDEO_BYTES : MAX_BYTES);
+/* The most a file of this type may be when it goes straight to storage. */
+const directLimitFor = (type) => (kindOf(type) === 'video' ? MAX_VIDEO_BYTES : kindOf(type) === 'image' ? MAX_IMAGE_DIRECT_BYTES : 0);
 /* MP4 files whose first box declares one of these brands are plain video (not an AVIF/HEIC picture or audio-only file). */
 const MP4_BRANDS = ['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'dash', 'msdh', 'msnv', 'M4V '];
 
@@ -72,7 +77,7 @@ async function record(session, c, url, path, type, size, fileName, folder) {
   return row.ok ? null : { status: 502, error: 'library_record_failed' };
 }
 
-/* A picture, sent through the server. (A video is too big for that: see signVideoUpload.) */
+/* A picture up to 10 MB, sent through the server. (A video, or a bigger picture, is too big for that: see signDirectUpload.) */
 async function upload(session, buf, type, fileName, folder) {
   const c = cfg();
   if (!c.url || !c.anon) return { status: 503, error: 'supabase_service_configuration_missing' };
@@ -92,15 +97,16 @@ async function upload(session, buf, type, fileName, folder) {
   return failed || { status: 200, url };
 }
 
-/* Step 1 of a video upload: a one-time signed address for a file path the server picks. The browser uploads to it directly, so no video
-   passes through the Worker. The signing runs as the admin's session, so only an admin can get one. */
-async function signVideoUpload(session, type, size) {
+/* Step 1 of a direct upload (a video, or a picture the server would refuse for its size): a one-time signed address for a file path the
+   server picks. The browser uploads to it directly, so nothing passes through the Worker. The signing runs as the admin's session, so
+   only an admin can get one. */
+async function signDirectUpload(session, type, size) {
   const c = cfg();
   if (!c.url || !c.anon) return { status: 503, error: 'supabase_service_configuration_missing' };
-  if (kindOf(type) !== 'video') return { status: 415, error: 'unsupported_type' };
+  if (!kindOf(type)) return { status: 415, error: 'unsupported_type' };
   const n = Number(size);
   if (!Number.isInteger(n) || n < 1) return { status: 400, error: 'empty_file' };
-  if (n > MAX_VIDEO_BYTES) return { status: 413, error: 'file_too_large' };
+  if (n > directLimitFor(type)) return { status: 413, error: 'file_too_large' };
   const path = newPath(TYPES[type]);
   let r;
   try { r = await fetch(c.url + '/storage/v1/object/upload/sign/' + BUCKET + '/' + path, { method: 'POST', headers: headers(session, { 'Content-Type': 'application/json' }), body: '{}' }); }
@@ -127,11 +133,11 @@ async function firstBytes(res, n) {
 
 /* Step 2: the browser says the upload is done. Check what is really stored (size and the file's first bytes, which the browser could lie
    about) before it goes into the library; a file that fails is removed from storage again. */
-async function finishVideoUpload(session, path, type, fileName, folder) {
+async function finishDirectUpload(session, path, type, fileName, folder) {
   const c = cfg();
   if (!c.url || !c.anon) return { status: 503, error: 'supabase_service_configuration_missing' };
-  if (kindOf(type) !== 'video') return { status: 415, error: 'unsupported_type' };
-  if (typeof path !== 'string' || !VIDEO_PATH.test(path) || !path.endsWith('.' + TYPES[type])) return { status: 400, error: 'invalid_path' };
+  if (!kindOf(type)) return { status: 415, error: 'unsupported_type' };
+  if (typeof path !== 'string' || !DIRECT_PATH.test(path) || !path.endsWith('.' + TYPES[type])) return { status: 400, error: 'invalid_path' };
   const url = publicUrl(c, path);
   let g;
   try { g = await fetch(url, { headers: { Range: 'bytes=0-255' } }); } catch (_) { return { status: 502, error: 'storage_unreachable' }; }
@@ -142,10 +148,13 @@ async function finishVideoUpload(session, path, type, fileName, folder) {
   const head = await firstBytes(g, 256);
   if (!Number.isInteger(size) || size < 1) return { status: 502, error: 'upload_unverifiable' };
   const discard = async () => { try { await fetch(c.url + '/storage/v1/object/' + BUCKET + '/' + path, { method: 'DELETE', headers: headers(session) }); } catch (_) { /* best effort */ } };
-  if (size > MAX_VIDEO_BYTES) { await discard(); return { status: 413, error: 'file_too_large' }; }
+  if (size > directLimitFor(type)) { await discard(); return { status: 413, error: 'file_too_large' }; }
   if (!looksLike(head, type)) { await discard(); return { status: 415, error: 'file_does_not_match_type' }; }
   const failed = await record(session, c, url, path, type, size, fileName, folder);
   return failed || { status: 200, url };
 }
 
-module.exports = { FOLDERS, folderOf, list, upload, signVideoUpload, finishVideoUpload, looksLike, kindOf, limitFor, MAX_BYTES, MAX_VIDEO_BYTES, IMAGE_TYPES, VIDEO_TYPES, TYPES };
+/* The earlier names (the direct upload was for videos only): kept so nothing that calls them breaks. */
+const signVideoUpload = signDirectUpload, finishVideoUpload = finishDirectUpload;
+
+module.exports = { FOLDERS, folderOf, list, upload, signDirectUpload, finishDirectUpload, signVideoUpload, finishVideoUpload, looksLike, kindOf, limitFor, directLimitFor, MAX_BYTES, MAX_VIDEO_BYTES, MAX_IMAGE_DIRECT_BYTES, IMAGE_TYPES, VIDEO_TYPES, TYPES };
