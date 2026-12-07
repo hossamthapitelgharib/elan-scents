@@ -6,9 +6,14 @@ name: Store feed gap
 
 on:
   workflow_dispatch:
+    inputs:
+      handles:
+        description: Comma-separated product handles to turn into door items (with their content)
+        default: ''
   push:
     paths:
       - scripts/store-feed-gap.js
+      - scripts/store-feed-items.js
       - .github/workflows/store-feed-gap.yml
 
 permissions:
@@ -28,16 +33,14 @@ jobs:
         run: FEEDS_DIR=feeds node scripts/store-feed-gap.js 2>&1 | tee store-feed-gap.log
       - name: Apply the trial rules (extract, report, plan) to those pages and print what each page becomes
         shell: bash
+        env:
+          HANDLES: ${{ github.event.inputs.handles }}
         run: |
           mkdir work && cd work
           export CATALOG_FEEDS_DIR=../feeds
           python3 -I ../tools/catalog-trial/extract.py > /dev/null
           python3 -I ../tools/catalog-trial/report2.py > /dev/null
           python3 -I ../tools/catalog-trial/plan.py > /dev/null
-          python3 -I ../tools/catalog-trial/print_items.py
-      - name: Keep the raw pages for a day (the workspace can only read them from here)
-        uses: actions/upload-artifact@v4
-        with:
-          name: store-feeds
-          path: feeds
-          retention-days: 1
+          python3 -I ../tools/catalog-trial/print_items.py | tee ../items.txt
+          cd ..
+          FEEDS_DIR=feeds ITEMS_FILE=items.txt HANDLES="$HANDLES" node scripts/store-feed-items.js
