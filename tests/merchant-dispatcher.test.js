@@ -183,7 +183,7 @@ test('a cancellation is delivered once the merchant answers 2xx, whatever it say
 });
 
 // ---- the database side, faked: claim hands out jobs, finish records what the sender reports ----
-function database(jobs, { failFinish = false, alerted = 2, closed = 0 } = {}) {
+function database(jobs, { failFinish = false, alerted = 2, closed = 0, reminders = [], failReminderFinish = false, failReminderClaim = false } = {}) {
   const calls = [];
   const context = { supabaseUrl: 'https://test.supabase.co', serviceRoleKey: 'service-key-for-tests' };
   const fetchImpl = async (input, options = {}) => {
@@ -196,6 +196,8 @@ function database(jobs, { failFinish = false, alerted = 2, closed = 0 } = {}) {
       if (name === 'finish_merchant_delivery') return failFinish ? new Response('boom', { status: 500 }) : json({ ok: true });
       if (name === 'close_idle_payment_windows') return json(closed);
       if (name === 'alert_stale_payment_windows') return json(alerted);
+      if (name === 'claim_notice_reminders') return failReminderClaim ? new Response('boom', { status: 500 }) : json(reminders);
+      if (name === 'finish_notice_reminder') return failReminderFinish ? new Response('boom', { status: 500 }) : json({ ok: true });
       throw new Error(`unexpected rpc ${name}`);
     }
     return merchantFetch(input, options);
@@ -248,8 +250,8 @@ test('the Cron run sends what is due for anyone, closes windows whose customer s
   const db = database([job({ kind: 'cancel', cancel: { reason: 'payment_window_closed', cancelledAt: '2026-11-17T10:05:00Z' } })], { alerted: 3, closed: 2 });
   db.setMerchant(async () => new Response('', { status: 200 }));
   const summary = await dispatcher.runScheduled(db.context, { fetchImpl: db.fetchImpl });
-  assert.deepEqual(summary, { sent: 1, failed: 0, closed: 2, alerted: 3, error: null });
-  assert.deepEqual(db.calls.map((c) => c.name), ['claim_merchant_deliveries', 'finish_merchant_delivery', 'close_idle_payment_windows', 'alert_stale_payment_windows']);
+  assert.deepEqual(summary, { sent: 1, failed: 0, closed: 2, alerted: 3, reminded: 0, reminderFailed: 0, error: null });
+  assert.deepEqual(db.calls.map((c) => c.name), ['claim_merchant_deliveries', 'finish_merchant_delivery', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders']);
   assert.deepEqual(db.calls[0].body, { p_request_id: null, p_limit: dispatcher.CRON_BATCH });
 
   const broken = { supabaseUrl: 'https://test.supabase.co', serviceRoleKey: 'k' };
@@ -265,4 +267,105 @@ test('the service context comes from the Worker settings, and is absent without 
   assert.deepEqual(dispatcher.serviceContext({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' }), { supabaseUrl: 'https://x.supabase.co', serviceRoleKey: 'k' });
   assert.equal(dispatcher.serviceContext({ SUPABASE_URL: 'https://x.supabase.co' }), null);
   assert.equal(dispatcher.serviceContext({}), null);
+});
+
+// ---- the second notice's reminders (step 8 of docs/purchase-flow-final.ar.md; the database side is tested live in tests/second-notice-chase.test.sql) ----
+const PAID_PAYLOAD = {
+  ...ORDER_PAYLOAD, total: 200, customerNumber: 12,
+  payment: { method: 'card', provider: 'paymob', status: 'paid', reference: 'REF-1', paidAt: '2026-11-17T10:03:00Z' }, platformNoticeHash: 'abc123'
+};
+function reminder(overrides = {}) {
+  return {
+    requestId: REQUEST_ID, storeId: STORE_ID, trackingNumber: ORDER_PAYLOAD.trackingNumber, reminderNo: 3, remindersTotal: 24,
+    deadlineAt: '2026-11-20T10:03:00Z', endpoint: ENDPOINT, secret: SECRET, payload: PAID_PAYLOAD, ...overrides
+  };
+}
+
+test('a reminder carries the purchase data with its number and deadline, is signed like an order under its own event, and holds no return addresses or secret', async () => {
+  const store = merchant({}, { status: 200 });
+  const job = { ...reminder(), kind: 'notice_reminder', deliveryId: `reminder-${REQUEST_ID}`, attemptNo: 3 };
+  const result = await dispatcher.sendJob(job, { fetchImpl: store.fetchImpl });
+  assert.deepEqual(result, { outcome: 'responded', httpStatus: 200 });
+  const call = store.seen[0];
+  const sent = asRequest(call);
+  assert.equal(sent.headers['x-elan-event'], 'notice_reminder');
+  assert.equal(sent.headers['x-elan-attempt'], '3');
+  assert.equal(sent.headers['x-webhook-id'], `reminder-${REQUEST_ID}:3`);
+  assert.equal(sent.headers['x-store-id'], STORE_ID);
+  const body = JSON.parse(sent.body);
+  assert.equal(body.type, 'elan_notice_reminder');
+  assert.deepEqual(body.reminder, { no: 3, of: 24, deadlineAt: '2026-11-20T10:03:00Z' });
+  assert.equal(body.trackingNumber, ORDER_PAYLOAD.trackingNumber);
+  assert.equal(body.total, 200);
+  assert.deepEqual(body.payment, PAID_PAYLOAD.payment);
+  assert.equal(body.platformNoticeHash, 'abc123');
+  assert.equal(body.returnUrls, undefined, 'the order is already paid: no payment-window return addresses');
+  assert.ok(!sent.body.includes(SECRET) && !sent.body.includes('webhook_secret'), 'the secret is only in the signature');
+});
+
+test('a reminder counts as delivered on any 2xx whatever the body says, and is a failure with its kind otherwise', async () => {
+  const job = { ...reminder(), kind: 'notice_reminder', deliveryId: `reminder-${REQUEST_ID}`, attemptNo: 1 };
+  for (const answer of [() => new Response('got it', { status: 200 }), () => new Response(null, { status: 204 }), () => new Response('<html>', { status: 202 })]) {
+    assert.equal((await dispatcher.sendJob(job, { fetchImpl: async () => answer() })).outcome, 'responded');
+  }
+  const refused = await dispatcher.sendJob(job, { fetchImpl: async () => new Response('', { status: 401 }) });
+  assert.deepEqual([refused.outcome, refused.failureKind], ['failed', 'signature_rejected']);
+  const broken = await dispatcher.sendJob(job, { fetchImpl: async () => new Response('', { status: 503 }) });
+  assert.deepEqual([broken.outcome, broken.failureKind], ['failed', 'merchant_error']);
+  const moved = await dispatcher.sendJob(job, { fetchImpl: async () => new Response('', { status: 302 }) });
+  assert.deepEqual([moved.outcome, moved.failureKind], ['failed', 'merchant_error']);
+  const unsafe = await dispatcher.sendJob({ ...job, endpoint: 'http://orders.merchant-store.com/x' }, { fetchImpl: async () => { throw new Error('must not be called'); } });
+  assert.deepEqual([unsafe.outcome, unsafe.failureKind], ['failed', 'network']);
+  const slow = await dispatcher.sendJob(job, { timeoutMs: 20, fetchImpl: (url, options) => new Promise((resolve, reject) => { options.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))); }) });
+  assert.deepEqual([slow.outcome, slow.failureKind], ['failed', 'timeout']);
+});
+
+test('the due reminders are claimed, sent, and each outcome is reported with the number the database gave it; a store that is down does not stop the others', async () => {
+  const other = reminder({ requestId: '33333333-3333-4333-8333-333333333333', endpoint: 'https://shop.other-store.com/orders', reminderNo: 1 });
+  const db = database([], { reminders: [reminder(), other] });
+  db.setMerchant(async (url) => { if (String(url).includes('other-store')) throw new TypeError('fetch failed'); return new Response('', { status: 200 }); });
+  const done = await dispatcher.runReminders(db.context, { fetchImpl: db.fetchImpl, limit: 7 });
+  assert.deepEqual(db.calls[0], { name: 'claim_notice_reminders', body: { p_limit: 7 }, headers: db.calls[0].headers });
+  assert.equal(db.calls[0].headers.Authorization, 'Bearer service-key-for-tests');
+  assert.deepEqual(done.map((d) => [d.reminderNo, d.outcome, d.failureKind]), [[3, 'responded', null], [1, 'failed', 'network']]);
+  const finished = db.calls.filter((c) => c.name === 'finish_notice_reminder');
+  assert.equal(finished.length, 2, 'each send is reported');
+  // The sends run side by side, so the reports arrive in whatever order they finish: each is looked up by its order.
+  const byOrder = (id) => finished.find((c) => c.body.p_request_id === id).body;
+  assert.deepEqual(byOrder(REQUEST_ID), { p_request_id: REQUEST_ID, p_reminder_no: 3, p_result: { outcome: 'responded', httpStatus: 200 } });
+  assert.deepEqual(byOrder(other.requestId), { p_request_id: other.requestId, p_reminder_no: 1, p_result: { outcome: 'failed', failureKind: 'network', detail: 'connection failed' } });
+});
+
+test('no reminder due sends nothing; without a database context nothing happens; a lost report is logged, not thrown', async () => {
+  const quiet = database([]);
+  assert.deepEqual(await dispatcher.runReminders(quiet.context, { fetchImpl: quiet.fetchImpl }), []);
+  assert.deepEqual(quiet.calls.map((c) => c.name), ['claim_notice_reminders']);
+  assert.deepEqual(quiet.calls[0].body, { p_limit: dispatcher.CRON_BATCH });
+  assert.deepEqual(await dispatcher.runReminders(null), []);
+
+  const lost = database([], { reminders: [reminder()], failReminderFinish: true });
+  lost.setMerchant(async () => new Response('', { status: 200 }));
+  const log = console.error;
+  const logged = [];
+  console.error = (...args) => logged.push(args.join(' '));
+  try {
+    const out = await dispatcher.runReminders(lost.context, { fetchImpl: lost.fetchImpl });
+    assert.equal(out.length, 1);
+  } finally { console.error = log; }
+  assert.ok(logged.some((line) => /notice reminder report failed/.test(line)));
+});
+
+test('the Cron run also sends the reminders and counts them; a reminder that fails is counted and never raises the run\'s error; a failing claim does not stop the run', async () => {
+  const db = database([], { reminders: [reminder(), reminder({ requestId: '44444444-4444-4444-8444-444444444444', reminderNo: 2 })], alerted: 0 });
+  let n = 0;
+  db.setMerchant(async () => new Response('', { status: ++n === 1 ? 200 : 500 }));
+  const summary = await dispatcher.runScheduled(db.context, { fetchImpl: db.fetchImpl });
+  assert.deepEqual(summary, { sent: 0, failed: 0, closed: 0, alerted: 0, reminded: 1, reminderFailed: 1, error: null });
+  assert.deepEqual(db.calls.map((c) => c.name), ['claim_merchant_deliveries', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders', 'finish_notice_reminder', 'finish_notice_reminder']);
+
+  const brokenClaim = database([], { failReminderClaim: true });
+  const out = await dispatcher.runScheduled(brokenClaim.context, { fetchImpl: brokenClaim.fetchImpl });
+  assert.match(out.error, /claim_notice_reminders/);
+  assert.equal(out.closed, 0);
+  assert.deepEqual(brokenClaim.calls.map((c) => c.name), ['claim_merchant_deliveries', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders'], 'the earlier steps ran');
 });
