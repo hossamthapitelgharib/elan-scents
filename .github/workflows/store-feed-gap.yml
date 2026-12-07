@@ -25,4 +25,13 @@ jobs:
           node-version: 22
       - name: Read the stores' public product pages
         shell: bash
-        run: node scripts/store-feed-gap.js 2>&1 | tee store-feed-gap.log
+        run: FEEDS_DIR=feeds node scripts/store-feed-gap.js 2>&1 | tee store-feed-gap.log
+      - name: Apply the trial rules (extract, report, plan) to those pages and print what each page becomes
+        shell: bash
+        run: |
+          mkdir work && cd work
+          export CATALOG_FEEDS_DIR=../feeds
+          python3 -I ../tools/catalog-trial/extract.py > /dev/null
+          python3 -I ../tools/catalog-trial/report2.py > /dev/null
+          python3 -I ../tools/catalog-trial/plan.py > /dev/null
+          python3 -I ../tools/catalog-trial/print_items.py

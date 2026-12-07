@@ -4,11 +4,16 @@
    text line per product, so the stores' real catalogs can be set against what the platform holds (store_products, the waiting room, bundles).
    It reads no secret, writes nothing anywhere and never fails the run.
 
-   Usage: node scripts/store-feed-gap.js
+   Usage: node scripts/store-feed-gap.js            (FEEDS_DIR=<folder> also saves the raw pages there)
    Lines:  FEED|<store>|<handle>|avail=<0|1>|price=<min>|variants=<n>|imgs=<n>|<vendor>|<product_type>|<title, 50 characters>
            SUM|<store>|products=<n>|available=<n>|pages=<n>
            HASH|<store>|<md5(handle) first 8>   (a short key to compare with SQL: left(md5(handle), 8)) */
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+// When FEEDS_DIR is set the raw pages are also written there as <store>-page-<n>.json ({"products": [...]}), the shape tools/catalog-trial/extract.py reads.
+const FEEDS_DIR = process.env.FEEDS_DIR || '';
 
 const STORES = [
   { slug: 'afnan-egypt', base: 'https://egypt.afnan.com' },
@@ -39,6 +44,7 @@ async function page(base, n) {
       pages++;
       if (!rows.length) break;
       all = all.concat(rows);
+      if (FEEDS_DIR) { fs.mkdirSync(FEEDS_DIR, { recursive: true }); fs.writeFileSync(path.join(FEEDS_DIR, st.slug + '-page-' + n + '.json'), JSON.stringify({ products: rows })); }
       await wait(400);
     }
     let avail = 0;
