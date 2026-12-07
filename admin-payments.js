@@ -2,7 +2,7 @@
    A channel is the provider (Paymob, Kashier) a store has contracted with, as it notifies Élan: the store hands over the key that proves a notice really came
    from its provider, the admin enters it here once, and the channel is switched on only after a signed test notice has arrived on it. The key goes in and never
    comes out: nothing on this page can show it, and the server never sends it. Below the channels: the latest notices that reached them, and the cases the
-   platform could not match (read only). Shipping channels work the same way with one difference: a carrier signs nothing, so the platform MAKES the secret
+   platform could not match, which the admin closes only with evidence the database itself finds (see casesMarkup). Shipping channels work the same way with one difference: a carrier signs nothing, so the platform MAKES the secret
    the carrier will send in its webhook header and shows it here once (right after «سرّ جديد»), and only its hash is kept. Every text that came from the database goes through escP. The names stay inside this function so the page shares
    the admin panel's global scope without colliding with the other page scripts. */
 const AdminPayments = (() => {
@@ -61,7 +61,37 @@ const AdminPayments = (() => {
     payment_amount_mismatch: 'المبلغ الذي أكّده مزود الدفع أقل من سعر المنتجات',
     other: 'حالة اختلاف'
   };
+  /* What closes each kind of case: the type of evidence (the same table as the server's EVIDENCE_TYPES, which mirrors the database). A kind with no type has no rule yet:
+     its evidence would be a provider's refund notice and none has been verified, so it stays open and no form is offered. */
+  const EVIDENCE = {
+    corrected_notice: 'إشعار ثانٍ من المتجر وصل بعد فتح الحالة وطابق إشعار المنصة',
+    notice_arrived: 'وصول إشعار المتجر الثاني بعد فتح الحالة',
+    numbers_completed: 'تسجيل رقم طلب المتجر ورقم فاتورته على الطلب',
+    carrier_confirmed: 'إشعار جديد من شركة الشحن بعد فتح الحالة يؤكّد ما كان ناقصًا أو مخالفًا',
+    carrier_returned: 'إشعار من شركة الشحن بإرجاع الشحنة أو إلغائها',
+    payment_recorded: 'تسجيل دفع مؤكَّد للطلب'
+  };
+  const NO_RULE = 'لا تُغلق باليد: تبقى مفتوحة حتى يصل إشعار استرداد موثَّق من مزود الدفع، ولم يُربط هذا بعد.';
+  const EVIDENCE_FIELD = {
+    notificationId: 'رقم الإشعار', carrierNoticeId: 'رقم إشعار الناقل', waybill: 'البوليصة', deliveryVerifiedAt: 'وقت تأكيد التسليم', source: 'مصدر التأكيد',
+    collected: 'المبلغ المحصَّل', paymentStatus: 'حالة الدفع', merchantOrderNumber: 'رقم طلب المتجر', merchantInvoiceNumber: 'رقم الفاتورة'
+  };
+  const REJECTED = {
+    no_evidence_rule: 'لا قاعدة دليل لهذا النوع من الحالات بعد، فلا يُغلق.',
+    wrong_evidence_type: 'هذا النوع من الحالات لا يُغلقه إلا الدليل الذي يظهر فوق النموذج.',
+    no_evidence_found: 'لم تجد المنصة في سجلاتها دليلًا من هذا النوع لهذا الطلب وصل بعد فتح الحالة. لا يُقبل الإغلاق بالكلام.',
+    not_closed: 'لم تُغلق الحالة.'
+  };
   const ERRORS = {
+    invalid_id: 'رقم الحالة غير صالح.',
+    invalid_reason_type: 'نوع الدليل غير صالح.',
+    invalid_treatment: 'اكتب ما عولج في الحالة (3 أحرف على الأقل).',
+    invalid_note: 'اكتب شرحًا لا يقل عن 10 أحرف.',
+    invalid_reference: 'اكتب مرجع الدليل (رقم أو رابط).',
+    discrepancy_not_found: 'الحالة غير موجودة.',
+    already_closed: 'هذه الحالة أُغلقت من قبل.',
+    actor_required: 'تعذّر تحديد حسابك، سجّل الدخول من جديد.',
+    discrepancy_close_failed: 'تعذّر تنفيذ الإغلاق، حاول مرة أخرى.',
     unsupported_provider: 'هذا المزود غير مدعوم حاليًا.',
     invalid_provider: 'اسم المزود غير صالح.',
     invalid_verification_key: 'مفتاح التحقق غير صالح (8 أحرف على الأقل).',
@@ -196,16 +226,55 @@ const AdminPayments = (() => {
     return `<div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>الوقت</th><th>المتجر</th><th>البوليصة</th><th>مرجع إيلان</th><th>حالة الشحنة</th><th>إثبات التسليم</th><th>ما حدث له</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
-  /* The cases the platform could not match. Read only. */
+  /* The cases the platform could not match. An open case with a rule offers a closing form inside its own row (a <details>, so the table keeps one row per case):
+     the admin writes what was done and the reference of the evidence, and the DATABASE decides whether it holds that evidence. Every text goes through escP. */
+  function closeFormMarkup(item) {
+    const id = escP(item.id);
+    return `<details class="case-close"><summary>إغلاق بالدليل</summary>`
+      + `<form class="case-close-form" data-case-form="${id}" novalidate>`
+      + `<p class="case-hint">الدليل المطلوب: ${escP(EVIDENCE[item.evidenceType])}. لا تُغلق الحالة إلا إذا وجدت المنصة هذا الدليل في سجلاتها، وكل محاولة تُسجَّل باسمك.</p>`
+      + `<input type="hidden" name="reasonType" value="${escP(item.evidenceType)}">`
+      + `<label>ما الذي عولج؟<input name="treatment" maxlength="200" autocomplete="off"></label>`
+      + `<label>الشرح<textarea name="note" rows="3" maxlength="2000"></textarea></label>`
+      + `<label>مرجع الدليل<input name="reference" maxlength="160" dir="ltr" autocomplete="off"></label>`
+      + `<button type="submit" class="ghost">اطلب الإغلاق</button>`
+      + `<p class="case-result" role="status" hidden></p></form></details>`;
+  }
+
+  function caseAction(item) {
+    if (item.status !== 'open') return '—';
+    return item.evidenceType && Object.prototype.hasOwnProperty.call(EVIDENCE, item.evidenceType) ? closeFormMarkup(item) : `<span class="case-hint">${escP(NO_RULE)}</span>`;
+  }
+
   function casesMarkup(cases) {
     if (!cases.length) return '<p class="empty-state">لا توجد حالات اختلاف بهذه الحالة.</p>';
     const body = cases.map(item => {
       const detail = item.detail || {};
       const amount = detail.amount !== undefined ? money(detail.amount, detail.currency) : '—';
       return `<tr><td>${escP(dateP(item.openedAt))}</td><td>${escP(item.storeName || '—')}</td><td>${ltr(item.trackingNumber)}</td>`
-        + `<td>${escP(label(KIND, item.kind))}</td><td>${escP(amount)}</td><td>${item.status === 'open' ? chip('مفتوحة', 'bad') : chip('أُغلقت', 'ok')}</td></tr>`;
+        + `<td>${escP(label(KIND, item.kind))}</td><td>${escP(amount)}</td><td>${item.status === 'open' ? chip('مفتوحة', 'bad') : chip('أُغلقت', 'ok')}</td><td class="case-act">${caseAction(item)}</td></tr>`;
     }).join('');
-    return `<div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>الوقت</th><th>المتجر</th><th>رقم التتبع</th><th>ما حدث</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>الوقت</th><th>المتجر</th><th>رقم التتبع</th><th>ما حدث</th><th>المبلغ</th><th>الحالة</th><th>الإغلاق</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  /* The evidence the database found, one line of words (every value is shown as text by the caller, never as markup). */
+  function evidenceText(evidence) {
+    const parts = [];
+    for (const [key, name] of Object.entries(EVIDENCE_FIELD)) {
+      if (!evidence || evidence[key] === undefined || evidence[key] === null || evidence[key] === '') continue;
+      parts.push(`${name}: ${key === 'deliveryVerifiedAt' ? dateP(evidence[key]) : (key === 'collected' ? money(evidence[key], 'EGP') : evidence[key])}`);
+    }
+    return parts.join('، ');
+  }
+
+  function closeOutcomeText(data) {
+    if (data && data.accepted) {
+      const found = evidenceText(data.evidence);
+      return `أُغلقت الحالة. وجدت المنصة الدليل في سجلاتها${found ? ` (${found})` : ''}.`;
+    }
+    const code = data && Object.prototype.hasOwnProperty.call(REJECTED, data.reason) ? data.reason : 'not_closed';
+    const wanted = code === 'wrong_evidence_type' && data.expected && EVIDENCE[data.expected] ? ` الدليل المطلوب: ${EVIDENCE[data.expected]}.` : '';
+    return `لم تُغلق الحالة: ${REJECTED[code]}${wanted} سُجّلت محاولتك.`;
   }
 
   function fillStores(stores) {
@@ -316,6 +385,36 @@ const AdminPayments = (() => {
       showError(error);
     } finally {
       button.disabled = false;
+    }
+  }
+
+  /* The admin asks; the database decides. A refusal is a normal answer: it is shown in the form, the form stays, and the attempt is already recorded on the server. */
+  async function closeCase(form) {
+    const result = form.querySelector('.case-result');
+    const submit = form.querySelector('button[type=submit]');
+    const say = text => { if (result) { result.textContent = text || ''; result.hidden = !text; } };
+    const body = {
+      id: String(form.dataset.caseForm || ''), reasonType: String(form.elements.reasonType.value || ''), treatment: String(form.elements.treatment.value || '').trim(),
+      note: String(form.elements.note.value || '').trim(), reference: String(form.elements.reference.value || '').trim()
+    };
+    if (body.treatment.length < 3) return say(explain(new Error('invalid_treatment')));
+    if (body.note.length < 10) return say(explain(new Error('invalid_note')));
+    if (!body.reference) return say(explain(new Error('invalid_reference')));
+    if (typeof window.confirm === 'function' && !window.confirm('تُسجَّل هذه المحاولة باسمك ولا تُمحى. تُغلق الحالة فقط إن وجدت المنصة الدليل في سجلاتها. المتابعة؟')) return;
+    if (submit) submit.disabled = true;
+    say('');
+    clearError();
+    try {
+      const data = await sendJson('/api/platform-discrepancies', 'POST', body);
+      if (data.accepted) {
+        const box = $('#discrepancyResult');
+        if (box) { box.textContent = closeOutcomeText(data); box.hidden = false; }
+        await loadCases(false);
+      } else say(closeOutcomeText(data));
+    } catch (error) {
+      say(explain(error));
+    } finally {
+      if (submit) submit.disabled = false;
     }
   }
 
@@ -455,9 +554,16 @@ const AdminPayments = (() => {
     if (filter) filter.addEventListener('change', () => { state.status = filter.value; loadCases(false).catch(showError); });
     const more = $('#discrepancyMore');
     if (more) more.addEventListener('click', () => { loadCases(true).catch(showError); });
+    const cases = $('#discrepancyList');
+    if (cases) cases.addEventListener('submit', event => {
+      const closing = event.target.closest && event.target.closest('form[data-case-form]');
+      if (!closing) return;
+      event.preventDefault();
+      closeCase(closing);
+    });
   }
 
   bind();
   AdminPages.register('payments', { load, onError: showError });
-  return { channelMarkup, channelsMarkup, logMarkup, casesMarkup, carrierMarkup, carriersMarkup, carrierLogMarkup, explain };
+  return { channelMarkup, channelsMarkup, logMarkup, casesMarkup, closeOutcomeText, carrierMarkup, carriersMarkup, carrierLogMarkup, explain };
 })();

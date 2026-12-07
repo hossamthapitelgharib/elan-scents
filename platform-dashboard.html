@@ -158,7 +158,8 @@
             <div class="block-head"><h2 id="discrepancyTitle">حالات الاختلاف</h2>
               <select id="discrepancyStatus" aria-label="حالة الاختلاف"><option value="open">المفتوحة</option><option value="closed">المغلقة</option><option value="all">الكل</option></select>
             </div>
-            <p class="page-purpose">ما لم تستطع المنصة مطابقته: دفعة وصلت لطلب أُلغي أو لم يوافق عليه المتجر، أو دفعة ثانية لطلب مدفوع، أو إشعار شحن لطلب أُلغي أو لم يُدفع أو بمبلغ تحصيل لا يطابق. للقراءة فقط.</p>
+            <p class="page-purpose">ما لم تستطع المنصة مطابقته: دفعة وصلت لطلب أُلغي أو لم يوافق عليه المتجر، أو دفعة ثانية لطلب مدفوع، أو إشعار شحن لطلب أُلغي أو لم يُدفع أو بمبلغ تحصيل لا يطابق، أو إشعار ثانٍ من المتجر لا يطابق أو لم يصل. لا تُغلق حالة بالكلام: تُغلق فقط إذا وجدت المنصة الدليل في سجلاتها (إشعار مطابق أو إشعار من شركة الشحن أو دفع مؤكَّد). والتي دليلها إشعار استرداد من مزود الدفع تبقى مفتوحة إلى أن يصل إشعار موثَّق.</p>
+            <p id="discrepancyResult" class="channel-result" role="status" hidden></p>
             <div id="discrepancyList"></div>
             <button id="discrepancyMore" class="ghost" type="button" hidden>عرض المزيد</button>
           </section>

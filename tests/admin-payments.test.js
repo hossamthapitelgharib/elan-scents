@@ -94,6 +94,63 @@ test('the discrepancy list gives each kind its sentence and says open or closed'
   assert.match(page.casesMarkup([{ ...row, status: 'closed' }]), /أُغلقت/);
 });
 
+/* Closing a case from its row. The form is drawn for a case that is open AND has an evidence rule; the database decides, so the page words each answer exactly. */
+const caseRow = (extra = {}) => ({ id: 'd-1', kind: 'notice_missing', evidenceType: 'notice_arrived', status: 'open', openedAt: '2026-12-07T10:00:00Z', requestId: 'r', trackingNumber: 'ELN-1', storeId: 's', storeName: 'متجر <b>x</b>', detail: {}, ...extra });
+
+test('only an open case that has an evidence rule offers the closing form; the others say why they do not', () => {
+  const { page } = load();
+  const open = page.casesMarkup([caseRow()]);
+  assert.match(open, /<form class="case-close-form" data-case-form="d-1"/);
+  assert.match(open, /<input type="hidden" name="reasonType" value="notice_arrived">/, 'the type of evidence comes from the case, not from a choice');
+  assert.match(open, /الدليل المطلوب: وصول إشعار المتجر الثاني/);
+  assert.match(open, /كل محاولة تُسجَّل باسمك/);
+  assert.match(open, /name="treatment"[^>]*maxlength="200"/);
+  assert.match(open, /<textarea name="note"[^>]*maxlength="2000"/);
+  assert.match(open, /name="reference"[^>]*maxlength="160" dir="ltr"/);
+  assert.doesNotMatch(open, /<b>x<\/b>/, 'a store name stays text');
+  const noRule = page.casesMarkup([caseRow({ kind: 'payment_after_cancel', evidenceType: null })]);
+  assert.doesNotMatch(noRule, /<form/, 'a case whose evidence would be a refund notice has no form');
+  assert.match(noRule, /تبقى مفتوحة حتى يصل إشعار استرداد موثَّق/);
+  assert.doesNotMatch(page.casesMarkup([caseRow({ status: 'closed' })]), /<form/, 'a closed case has none');
+  assert.doesNotMatch(page.casesMarkup([caseRow({ evidenceType: 'anything_else' })]), /<form/, 'an evidence type the page does not know offers nothing');
+  assert.doesNotMatch(page.casesMarkup([caseRow({ evidenceType: '"><script>x</script>' })]), /<script/);
+});
+
+test('every evidence type the server can name has a sentence on this page', () => {
+  const { page } = load();
+  const server = require('../api/platform-discrepancies.js').EVIDENCE_TYPES;
+  for (const type of new Set(Object.values(server).filter(Boolean))) {
+    const markup = page.casesMarkup([caseRow({ evidenceType: type })]);
+    assert.match(markup, /data-case-form/, `${type} has a form`);
+    assert.doesNotMatch(markup, /الدليل المطلوب: (undefined|null)/, `${type} is explained in words`);
+  }
+});
+
+test('the answer to a closing attempt is worded from the database\'s own answer', () => {
+  const { page } = load();
+  const accepted = page.closeOutcomeText({ accepted: true, evidence: { notificationId: 'n-1', merchantOrderNumber: 'M-1', collected: 1250.5 } });
+  assert.match(accepted, /^أُغلقت الحالة/);
+  assert.match(accepted, /رقم الإشعار: n-1/);
+  assert.match(accepted, /رقم طلب المتجر: M-1/);
+  assert.match(accepted, /المبلغ المحصَّل: /);
+  assert.match(page.closeOutcomeText({ accepted: true, evidence: {} }), /^أُغلقت الحالة\. وجدت المنصة الدليل في سجلاتها\.$/);
+  assert.match(page.closeOutcomeText({ accepted: false, reason: 'no_evidence_found' }), /لا يُقبل الإغلاق بالكلام.*سُجّلت محاولتك/);
+  assert.match(page.closeOutcomeText({ accepted: false, reason: 'no_evidence_rule' }), /لا قاعدة دليل/);
+  assert.match(page.closeOutcomeText({ accepted: false, reason: 'wrong_evidence_type', expected: 'carrier_confirmed' }), /الدليل المطلوب: إشعار جديد من شركة الشحن/);
+  assert.doesNotMatch(page.closeOutcomeText({ accepted: false, reason: 'constructor' }), /undefined|function/, 'a reason the page does not know is the plain refusal');
+  assert.match(page.closeOutcomeText({ accepted: false, reason: 'constructor' }), /لم تُغلق الحالة/);
+  assert.match(page.closeOutcomeText(null), /لم تُغلق الحالة/);
+});
+
+test('the closing codes of the server become sentences an admin can act on', () => {
+  const { page } = load();
+  for (const code of ['invalid_treatment', 'invalid_note', 'invalid_reference', 'invalid_reason_type', 'discrepancy_not_found', 'already_closed', 'actor_required', 'discrepancy_close_failed']) {
+    const text = page.explain(new Error(code));
+    assert.ok(text && text !== code && /[\u0600-\u06FF]/.test(text), `${code} has an Arabic sentence`);
+  }
+  assert.match(page.explain(new Error('already_closed')), /أُغلقت من قبل/);
+});
+
 test('the server\'s refusal codes become sentences an admin can act on', () => {
   const { page } = load();
   assert.match(page.explain(new Error('no_test_notice')), /إشعار تجريبي/);
@@ -104,7 +161,7 @@ test('the server\'s refusal codes become sentences an admin can act on', () => {
 test('the page script has no inline handlers and the html section carries the pieces the script asks for', () => {
   assert.doesNotMatch(source, /\son(click|submit|change)=/);
   const html = fs.readFileSync(path.join(root, 'platform-dashboard.html'), 'utf8');
-  for (const id of ['paymentsError', 'channelForm', 'channelStore', 'channelProvider', 'channelResult', 'channelList', 'channelLog', 'discrepancyList', 'discrepancyMore', 'discrepancyStatus']) {
+  for (const id of ['paymentsError', 'channelForm', 'channelStore', 'channelProvider', 'channelResult', 'channelList', 'channelLog', 'discrepancyList', 'discrepancyMore', 'discrepancyStatus', 'discrepancyResult']) {
     assert.equal((html.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
   }
   assert.match(html, /<input name="verificationKey" type="password"[^>]*autocomplete="off"/, 'the key is typed into a password field that no browser fills in');

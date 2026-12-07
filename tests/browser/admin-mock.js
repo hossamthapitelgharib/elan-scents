@@ -34,7 +34,7 @@ const noticeDetail = n => Object.assign(notice(n), {
 
 /* What the fake server holds. A test changes it (new `alerts`, another `status`) to make news arrive or the session end. */
 function newWorld(options = {}) {
-  return { status: options.status || 200, alerts: freshAlerts(), patches: [], calls: [], loginBody: null };
+  return { status: options.status || 200, alerts: freshAlerts(), patches: [], calls: [], loginBody: null, closeCalls: [], closedCases: [], holdsEvidence: false };
 }
 
 /* Puts the fake server behind a browser context: the saved session (unless signedIn is false), a spy on the chime, a record of any content-security-policy
@@ -98,7 +98,20 @@ async function installFakeServer(context, world, options = {}) {
         log: [{ id: id(541), channelId: id(532), carrier: 'bosta', waybill: '48089608', reference: 'ELN-20261201-000001', stateCode: 45, status: 'delivered', codAmount: 1250.5, deliveryProven: true, outcome: 'applied', receivedAt: ago(30) }]
       });
     }
-    if (pathName === '/api/platform-discrepancies') return json(route, { ok: true, total: 1, hasMore: false, discrepancies: [{ id: id(521), storeName: 'عطور النخبة', trackingNumber: 'ELN-TEST-0002', kind: 'payment_unmatched', status: 'open', openedAt: ago(90), detail: { amount: 1200, currency: 'EGP' } }] });
+    if (pathName === '/api/platform-discrepancies') {
+      /* Closing: the fake database accepts only when the test says it holds the evidence (world.holdsEvidence), exactly like the real one, and what the admin sent is kept. */
+      if (method === 'POST') {
+        const body = JSON.parse(route.request().postData() || '{}');
+        world.closeCalls.push(body);
+        if (world.holdsEvidence) { world.closedCases.push(body.id); return json(route, { ok: true, accepted: true, id: body.id, evidence: { notificationId: id(777), merchantOrderNumber: 'M-1001' } }); }
+        return json(route, { ok: true, accepted: false, id: body.id, reason: 'no_evidence_found', evidence: {} });
+      }
+      const open = [
+        { id: id(521), storeName: 'عطور النخبة', trackingNumber: 'ELN-TEST-0002', kind: 'payment_unmatched', evidenceType: null, status: 'open', openedAt: ago(90), detail: { amount: 1200, currency: 'EGP' } },
+        { id: id(522), storeName: EVIL, trackingNumber: 'ELN-TEST-0003', kind: 'notice_mismatch', evidenceType: 'corrected_notice', status: 'open', openedAt: ago(60), detail: {} }
+      ].filter(item => !world.closedCases.includes(item.id));
+      return json(route, { ok: true, total: open.length, hasMore: false, discrepancies: open });
+    }
     if (pathName === '/api/platform-store-unlinked') return json(route, { notices: [], events: [] });
     return json(route, { ok: true });
   });

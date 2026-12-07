@@ -105,7 +105,7 @@ test('the payment channels page shows each channel with its notice address, keep
     assert.equal(await panel.page.locator('#channelList img, #channelList b').count(), 0, 'markup in a name or a note stays text');
     assert.equal(await panel.page.getAttribute('#channelForm [name="verificationKey"]', 'type'), 'password');
     assert.equal(await panel.page.locator('#channelLog tbody tr').count(), 1, 'the notice log lists what arrived');
-    assert.equal(await panel.page.locator('#discrepancyList tbody tr').count(), 1, 'the open case is listed');
+    assert.equal(await panel.page.locator('#discrepancyList tbody tr').count(), 2, 'the open cases are listed');
     assert.deepEqual(await csp(panel.page), []);
     assert.deepEqual(panel.errors, []);
   } finally { await panel.context.close(); }
@@ -142,6 +142,54 @@ test('the carrier channels: cards with the notice address, made-up markup inert,
     assert.equal(await panel.page.locator('#carrierSecretBox').isHidden(), true);
     assert.equal(await panel.page.textContent('#carrierSecret'), '', 'hiding empties it');
     assert.equal((await panel.page.content()).includes(SECRET), false, 'nothing of it is left in the page');
+    assert.deepEqual(await csp(panel.page), []);
+    assert.deepEqual(panel.errors, []);
+  } finally { await panel.context.close(); }
+});
+
+test('a case with an evidence rule is closed from its own row: the admin asks, the database decides, a refusal keeps the form and an acceptance removes the case', async () => {
+  const panel = await openPanel(H.WIDTHS[2]);
+  try {
+    const dialogs = [];
+    panel.page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.accept(); });
+    await open(panel, '#payments');
+    await panel.page.waitForSelector('#discrepancyList tbody tr');
+    assert.equal(await panel.page.locator('#discrepancyList form[data-case-form]').count(), 1, 'only the case that has a rule offers a form');
+    assert.match(await panel.page.textContent('#discrepancyList'), /ولم يُربط هذا بعد/, 'the case without a rule says it stays open and why');
+    assert.equal(await panel.page.evaluate(() => window.__xss), undefined, 'a hostile store name never ran');
+    assert.equal(await panel.page.locator('#discrepancyList img').count(), 0, 'markup in a name stays text');
+    await panel.page.click('#discrepancyList .case-close > summary');
+    assert.equal(await panel.page.locator('#discrepancyList .case-close-form').isVisible(), true);
+    assert.match(await panel.page.textContent('#discrepancyList .case-close-form .case-hint'), /الدليل المطلوب: إشعار ثانٍ من المتجر/);
+    // Nothing is sent while a field is missing.
+    await panel.page.click('#discrepancyList .case-close-form button[type="submit"]');
+    assert.match(await panel.page.textContent('#discrepancyList .case-result'), /ما عولج/);
+    assert.equal(panel.world.closeCalls.length, 0, 'an incomplete form never reaches the server');
+    const fill = async () => {
+      await panel.page.fill('#discrepancyList [name="treatment"]', 'طلبنا من المتجر إشعارًا مصحَّحًا');
+      await panel.page.fill('#discrepancyList [name="note"]', 'اتصلنا بالمتجر وأرسل إشعارًا جديدًا بالمنتجات الصحيحة');
+      await panel.page.fill('#discrepancyList [name="reference"]', 'TICKET-5521');
+    };
+    await fill();
+    // The fake database holds no evidence: a refusal is shown in the form, the form keeps what was typed, and the case stays listed.
+    await panel.page.click('#discrepancyList .case-close-form button[type="submit"]');
+    await panel.page.waitForFunction(() => /لم تُغلق الحالة/.test(document.querySelector('#discrepancyList .case-result').textContent));
+    assert.match(await panel.page.textContent('#discrepancyList .case-result'), /لا يُقبل الإغلاق بالكلام/);
+    assert.equal(panel.world.closeCalls.length, 1);
+    assert.deepEqual(Object.keys(panel.world.closeCalls[0]).sort(), ['id', 'note', 'reasonType', 'reference', 'treatment']);
+    assert.equal(panel.world.closeCalls[0].reasonType, 'corrected_notice', 'the page asks for the evidence type its kind needs');
+    assert.equal(panel.world.closeCalls[0].reference, 'TICKET-5521');
+    assert.equal(await panel.page.inputValue('#discrepancyList [name="reference"]'), 'TICKET-5521', 'a refusal keeps what the admin typed');
+    assert.equal(await panel.page.locator('#discrepancyList tbody tr').count(), 2, 'a refused case stays open');
+    // The database now holds the evidence: the case is closed and leaves the open list, with the evidence it found shown above the list.
+    panel.world.holdsEvidence = true;
+    await panel.page.click('#discrepancyList .case-close-form button[type="submit"]');
+    await panel.page.waitForFunction(() => document.querySelectorAll('#discrepancyList tbody tr').length === 1);
+    const outcome = await panel.page.textContent('#discrepancyResult');
+    assert.match(outcome, /أُغلقت الحالة/);
+    assert.match(outcome, /M-1001/, 'the evidence the database found is shown');
+    assert.equal(dialogs.length, 2, 'each of the two attempts was confirmed first, and the empty form never asked');
+    assert.match(dialogs[0], /تُسجَّل هذه المحاولة باسمك/);
     assert.deepEqual(await csp(panel.page), []);
     assert.deepEqual(panel.errors, []);
   } finally { await panel.context.close(); }
