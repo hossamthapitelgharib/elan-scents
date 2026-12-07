@@ -32,6 +32,8 @@ header .logo small {
 /* The Masterpieces block is the last thing in its section. The 24px that every .cb keeps under itself (it spaces the stacked cards of Categories) made the room under this section 24px
    bigger than under any other, so the next section began 24px later than after the others (owner, 2026-11-24: the gaps between the sections are not equal). */
 #master > .cb { margin-bottom: 0; }
+/* Owner, 2026-12-06: «Masterpieces: delete the arrow and the oval under it, and set the room between the word and the card». With the arrow gone the card sat right against the title (0px); it keeps the 10px the other arrow-less sections (offers, occasions, notes) keep between their title and their first card. */
+#master > .cb { margin-top: 10px; }
 
 /* ---------- Masterpieces card 4:3 (same size as Categories) ---------- */
 .cb > .card.msel {

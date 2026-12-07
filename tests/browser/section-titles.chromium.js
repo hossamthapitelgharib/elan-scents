@@ -26,18 +26,18 @@ async function visit(size) {
 
 // what the eye reads: where the words of the title end, where the arrow pill is, and where the block under the arrow starts
 const measure = () => {
-  const sec = document.getElementById('master'), h = sec.querySelector('h3'), sub = sec.querySelector('.sub');
+  const sec = document.getElementById('stores'), h = sec.querySelector('h3'), sub = sec.querySelector('.sub');   // the stores section: it has a title, an arrow and a block under it (Masterpieces lost its arrow on 6 Dec)
   const rg = document.createRange(); rg.selectNodeContents(h);
   const glyph = rg.getBoundingClientRect(), arrow = sub.getBoundingClientRect(), below = sub.nextElementSibling.getBoundingClientRect();
-  return { glyphTop: glyph.top + scrollY, glyphBottom: glyph.bottom + scrollY, arrowTop: arrow.top + scrollY, arrowBottom: arrow.bottom + scrollY, belowTop: below.top + scrollY, nextSection: sec.nextElementSibling.getBoundingClientRect().top + scrollY };
+  return { glyphTop: glyph.top + scrollY, glyphBottom: glyph.bottom + scrollY, arrowTop: arrow.top + scrollY, arrowBottom: arrow.bottom + scrollY, belowTop: below.top + scrollY, nextSection: (sec.nextElementSibling || document.querySelector('footer')).getBoundingClientRect().top + scrollY };
 };
 const design = (page, dy) => page.evaluate((v) => {
-  const edits = { all: {} }; if (v) edits.all['sec:master:title'] = { dy: v };
+  const edits = { all: {} }; if (v) edits.all['sec:stores:title'] = { dy: v };
   ElanDesignLayer.set({ version: 1, edits });
 }, dy);
 
 for (const size of H.WIDTHS) {
-  test('at ' + size.width + 'px a Masterpieces title the owner moves up or down takes its arrow, its cards and the next section along, and every gap stays the same', async () => {
+  test('at ' + size.width + 'px a section title (the stores one, which still has its arrow) the owner moves up or down takes its arrow, its cards and the next section along, and every gap stays the same', async () => {
     const { context, page } = await visit(size);
     try {
       await design(page, 0); await H.quiet(page);
@@ -119,6 +119,27 @@ for (const size of H.WIDTHS) {
       const gaps = got.map((g) => g.gap), min = Math.min(...gaps), max = Math.max(...gaps);
       assert.ok(max - min <= 2.5, 'every gap is the same (within 2px): ' + JSON.stringify(got));
       assert.ok(max <= 70, 'and none is wide: the widest is ' + max.toFixed(1) + 'px (it was 82-88 before): ' + JSON.stringify(got));
+    } finally { await context.close(); }
+  });
+}
+
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px Masterpieces has no arrow and no oval under its title, and its card still opens the section; the room between the title and the card is the room the other arrow-less sections keep (owner, 6 Dec)', async () => {
+    const { context, page } = await visit(size);
+    try {
+      await design(page, 0); await H.quiet(page);
+      const r = await page.evaluate(() => {
+        const sec = document.getElementById('master'), sub = sec.querySelector('.sub'), card = sec.querySelector('.card.msel'), h = sec.querySelector('h3');
+        const gapOf = (id) => { const s = document.getElementById(id), t = s && s.querySelector('h3'), c = s && s.querySelector('.card'); return t && c ? c.getBoundingClientRect().top - t.getBoundingClientRect().bottom : null; };
+        return { subDisplay: sub ? getComputedStyle(sub).display : 'none', subH: sub ? sub.getBoundingClientRect().height : 0, go: card && card.getAttribute('data-go'), gap: card.getBoundingClientRect().top - h.getBoundingClientRect().bottom, others: ['offers', 'occ', 'notes'].map(gapOf).filter((x) => x != null) };
+      });
+      assert.equal(r.subDisplay, 'none', 'the arrow is not drawn: ' + JSON.stringify(r));
+      assert.equal(r.subH, 0, 'and takes no room');
+      assert.equal(r.go, 'sec|master', 'the card is still the way into the section');
+      assert.ok(r.others.length >= 2, 'other arrow-less sections were measured: ' + JSON.stringify(r));
+      const median = r.others.slice().sort((a, b) => a - b)[Math.floor(r.others.length / 2)];
+      assert.ok(Math.abs(r.gap - median) <= 2.5, 'the title-to-card room is the same as in the other arrow-less sections (' + r.gap.toFixed(1) + 'px against about ' + median.toFixed(1) + 'px): ' + JSON.stringify(r));
+      assert.ok(r.gap >= 6, 'and the card does not touch the title: ' + r.gap.toFixed(1) + 'px');
     } finally { await context.close(); }
   });
 }

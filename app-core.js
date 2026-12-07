@@ -457,7 +457,7 @@ if(s[2]=='b')inner=BR.map(brandCard).join('');
 else if(s[2]=='r')inner=CATALOG_TAXONOMY_KEYS[s[0]].map(function(key,i){return card('round',CATALOG_KEYED_LABELS[lang][s[0]][key],'',t.view,'col|'+s[0]+'|'+key,ART[s[0]+i])}).join('');
 else if(s[2]=='s')inner=ST.map(function(x){return card('wide','<div class="ph"></div><b>'+x[0]+'</b>',(x[1]||t.sdesc),t.status,'store|'+x[0])}).join('');
 else inner=s[0]=='offers'?offerPairCards():strip(s[0]);
-h+='<section id="'+s[0]+'"'+((s[0]=='soon'||s[0]=='new')&&sectionEmpty(s[0])?' class="elan-nodata"':'')+'>'+(s[0]=='brands'?'':'<h3'+(s[0]=='master'?' class="gold en"':'')+'>'+s[1]+'</h3>')+'<span class="sub" data-go="sec|'+s[0]+'"'+(s[0]=='cats'||s[0]=='notes'||s[0]=='occ'||s[0]=='offers'?' style="display:none"':'')+'>'+(s[0]=='notes'?t.explore:t.view)+'</span>'+(s[0]=='cats'?catBlocks():s[0]=='master'?masterBlock():'<div class="strip'+(s[0]=='offers'?' offer-pair':'')+'">'+inner+'</div>')+'</section>';
+h+='<section id="'+s[0]+'"'+((s[0]=='soon'||s[0]=='new')&&sectionEmpty(s[0])?' class="elan-nodata"':'')+'>'+(s[0]=='brands'?'':'<h3'+(s[0]=='master'?' class="gold en"':'')+'>'+s[1]+'</h3>')+'<span class="sub" data-go="sec|'+s[0]+'"'+(s[0]=='cats'||s[0]=='notes'||s[0]=='occ'||s[0]=='offers'||s[0]=='master'?' style="display:none"':'')+'>'+(s[0]=='notes'?t.explore:t.view)+'</span>'+(s[0]=='cats'?catBlocks():s[0]=='master'?masterBlock():'<div class="strip'+(s[0]=='offers'?' offer-pair':'')+'">'+inner+'</div>')+'</section>';
 });
 document.getElementById('main').innerHTML=h;
 /* the order under the hero (owner, 2026-12-05): the counters (#stats), the brands section (its arrow and cards), then «سحر الخليج بين يديك» with its arrow (#intro), then the rest; #intro is one node that lives
