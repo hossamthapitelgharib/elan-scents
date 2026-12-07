@@ -66,6 +66,8 @@ async function openEditor(size, cloud) {
   }
   assert.ok(frame, 'the platform loaded inside the editor');
   await H.quiet(page, frame);
+  /* the perfume-card blocks that were already in the saved design when the editor opened (the owner adds his own from the editor and saves them to design/home.json): the tests count only what they make themselves */
+  await frame.evaluate(() => { window.__basePerfumeIds = window.ElanEditMode.state().design.blocks.filter((b) => b.kind === 'perfumes').map((b) => b.id); });
   return { context, page, frame, errors, problems, calls, deleted, uploads, saves, lib };
 }
 
@@ -803,7 +805,7 @@ test('«تعديل المحتوى» opens the same panel filled with what the ca
 const MANY = Array.from({ length: 8 }, (_, i) => ({ product_id: 'pid' + (i + 1), product_size_id: 'ps' + (i + 1), name: 'عطر ' + (i + 1), size_label: '50 مل' }));
 const PDLG = 'dialog.sectionPanelClean[open]', PSHOW = PDLG + ' select[aria-label="طريقة العرض"]', PPER = PDLG + ' input[aria-label="عدد العطور"]';
 const addPerfume = (page, n) => page.locator(PDLG + ' [data-per-perfume]').nth(n).locator('button').click();
-const perfumeBlocks = (frame) => frame.evaluate(() => window.ElanEditMode.state().design.blocks.filter((b) => b.kind === 'perfumes').map((b) => ({ ref: b.ref, layout: b.layout, per: b.per, group: b.group || null })));
+const perfumeBlocks = (frame) => frame.evaluate(() => window.ElanEditMode.state().design.blocks.filter((b) => b.kind === 'perfumes' && (window.__basePerfumeIds || []).indexOf(b.id) === -1).map((b) => ({ ref: b.ref, layout: b.layout, per: b.per, group: b.group || null })));
 
 test('perfume cards panel: the display box says how, the number follows the way, the picks are counted, and it has no size, name, timer or card count', async () => {
   const { context, page, frame, errors } = await openEditor(null, { media: [], archive: [], savedElements: [], createOk: true, perfumes: MANY });

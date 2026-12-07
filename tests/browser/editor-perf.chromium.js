@@ -20,6 +20,8 @@ async function openEditor(size) {
   const { context } = await H.openContext(browser, server, size);
   await H.loginAsOwner(context, server);
   const page = await context.newPage();
+  /* the editor opens on an empty design (the same stub editor-leave-cleanup uses): the saved design/home.json holds the owner's own elements (23 of the 60 a design may have), so 40 more would be refused; the budget is for 40 NEW elements */
+  await page.route('**/api/editor?action=state', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, revision: 'a'.repeat(40), design: { version: 1 }, branch: 'main' }) }));
   const started = Date.now();
   await page.goto(H.SITE + '/editor', { waitUntil: 'load' });
   let frame = null;
