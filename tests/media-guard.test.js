@@ -46,8 +46,8 @@ test('the category cards carry no writing, and the Masterpieces arrow is under i
   assert.match(css, /#cats > \.cb > \.card\.art::after \{ display: none !important; \}/, 'and so is the fade');
   const master = core.slice(core.indexOf('function masterBlock'), core.indexOf('\n', core.indexOf('function masterBlock')));
   assert.doesNotMatch(master, /class="sub"|class='sub'/, 'no arrow under the Masterpieces card');
-  assert.match(core, /s\[0\]=='cats'\|\|s\[0\]=='notes'\|\|s\[0\]=='occ'\|\|s\[0\]=='offers'\?/, 'only these titles hide their arrow: Masterpieces shows it, under its title («باقات وعروض» joined on 2026-11-27: its section is its two cards, so the arrow would open the same two cards)');
-  assert.doesNotMatch(core, /s\[0\]=='[a-z]+'\|\|s\[0\]=='master'/, 'Masterpieces is not in the list of titles that hide the arrow');
+  assert.match(core, /s\[0\]=='cats'\|\|s\[0\]=='notes'\|\|s\[0\]=='occ'\|\|s\[0\]=='offers'\|\|s\[0\]=='master'\?/, 'these titles hide their arrow, Masterpieces among them (owner, 6 Dec 2026: «delete the arrow and the oval under Masterpieces»; it showed it from 26 Nov, under its title; «باقات وعروض» joined on 2026-11-27: its section is its two cards, so the arrow would open the same two cards)');
+  assert.match(css, /#master > \.cb \{ margin-top: 10px; \}/, 'and with no arrow between them the card sits 10px under the word Masterpieces (owner, 6 Dec 2026; section-titles.chromium.js measures the gap)');
 });
 
 test('a new banner is created empty, an empty banner is invisible to visitors and a plain frame in the editor, and a picture or video ends the emptiness', () => {
@@ -160,7 +160,7 @@ test('«Élan», the word of the logo, is plain white over the hero and one deep
   assert.doesNotMatch(s3, /header \.logo::before/, 'no shade on .logo itself either');
   const tag = s3.match(/header \.logo small,#menu \.logo small,\.alogo \.logo small\{[^}]*\}/)[0];
   assert.match(tag, /-webkit-text-stroke:\.5px #000/, 'the tagline is thickened with a .5px stroke (IBM Plex Sans Arabic has no weight above 700; it was .25px)');
-  assert.match(top, /header \.logo small \{\s*font-size: 11px !important;/, 'and bigger: 11px on desktop and tablet (it was 9px)');
+  assert.match(top, /header \.logo small \{\s*font-size: 10px !important;/, 'and 10px on desktop and tablet (9px before 2 Dec, 11px until 6 Dec when the owner asked for it «a little smaller»; header-logo-hero.chromium.js keeps the floors, not the number)');
 });
 
 test('«إنشاء سيكشن» and «إنشاء كارت عطر» make a CARD with a size and a picture or video, not perfumes dropped on the page; the section card opens the page of its perfumes and the perfume card opens that perfume\'s page (owner, 28 Nov; section-cards.chromium.js measures it)', () => {
@@ -268,7 +268,7 @@ test('الهيدر فوق صور الكروت، و«Élan» الأكبر في ا
   assert.match(s3, /header #lg\{background:none;color:#fff;-webkit-text-fill-color:#fff\}/, 'EN is white');
   assert.match(s3, /header \.logo b\.gold,\s*html body:is\(:not\(\.hd-over\),\.inner\) header \.logo span\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'Élan and Scents are white, with the hair-line shadow they have over the hero');
   assert.match(s3, /header \.logo small\{color:#fff!important;-webkit-text-fill-color:#fff!important;/, 'and the tagline');
-  assert.match(s3, /header button\[data-n\]:not\(\[data-n="0"\]\):after\{color:#fff\}/, 'and the counters');
+  assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header button\[data-n\]:not\(\[data-n="0"\]\):after\{color:#fff;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'and the counters, with the hair-line shadow');
   /* the header gold is what is left for the hero that has no picture yet (the pending state), not the new look */
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), /<linearGradient id="gh"[^>]*><stop offset="0" stop-color="#e6c35c"\/>/, 'the icons\' gold gradient is the original one');
   /* «Masterpieces» is the gold of Élan (the logo's gold for a white page) */
