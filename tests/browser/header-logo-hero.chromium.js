@@ -135,7 +135,8 @@ for (const size of H.WIDTHS) {
       isWhite(s, 'past the hero');
       const c = await wordContrast(page, false);
       assert.ok(c.n > 300, 'the word was found in the screenshot: ' + JSON.stringify(c));
-      assert.ok(c.median >= 3.5, 'on the frosted glass over the white page the white word has a contrast of 3.5:1 or more (median of its pixels): ' + JSON.stringify(c));
+      /* 2.2 measured over plain white on the 34% light smoke veil (owner, 6 Dec: the 60% veil was «dark grey»; it gave 4.4); over a clear 20% white veil the word measures about 1.1, so 1.7 still fails if the glass goes back to clear */
+      assert.ok(c.median >= 1.7, 'on the frosted glass over the white page the white word has a contrast of 1.7:1 or more (median of its pixels): ' + JSON.stringify(c));
       // back at the top, then an inner page
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForFunction(() => document.body.classList.contains('hd-over'), null, { timeout: 5000 });
@@ -179,8 +180,8 @@ test('«Élan», the word of the logo, is the same metallic gold in the header, 
   } finally { await context.close(); }
 });
 
-/* The tagline: bigger and thicker than the 7.5–9px, .25px stroke it had, and still whole inside its column at every phone width. The sizes are minimums so the owner's next taste is not a red build. */
-for (const [width, minSize] of [[320, 7], [340, 7], [360, 9], [375, 9], [390, 10], [430, 10], [480, 10], [600, 11], [820, 11], [1366, 11]]) {
+/* The tagline: bigger and thicker than the 7.5–9px, .25px stroke it had, and still whole inside its column at every phone width. Owner, 6 Dec: «a little smaller» than the 11px / 10.5px it had since 2 Dec (10px / 9.75px now). The sizes are minimums so the owner's next taste is not a red build. */
+for (const [width, minSize] of [[320, 6.5], [340, 6.5], [360, 8], [375, 8], [390, 9], [430, 9], [480, 9], [600, 9.5], [820, 9.5], [1366, 9.5]]) {
   test('at ' + width + 'px the tagline under the logo is bigger and thicker than before and fits inside the logo (owner, 2 Dec: «too small, make the font thicker»)', async () => {
     const { context, page } = await openHome({ width, height: 800 });
     try {
@@ -195,6 +196,19 @@ for (const [width, minSize] of [[320, 7], [340, 7], [360, 9], [375, 9], [390, 10
     } finally { await context.close(); }
   });
 }
+
+test('the header has no gold shimmer line under the tagline, and no room is kept for it; the menu page and the About section keep theirs (owner, 6 Dec: «delete the gold shimmer line under the tagline in the header»)', async () => {
+  const { context, page } = await openHome(H.WIDTHS[0]);
+  try {
+    const r = await page.evaluate(() => { const i = document.querySelector('header .logo i'), a = document.querySelector('.alogo .logo i'); return { header: i ? getComputedStyle(i).display : 'missing', headerBox: i ? i.getBoundingClientRect().height : -1, about: a ? getComputedStyle(a).display : 'missing' }; });
+    assert.equal(r.header, 'none', 'the header line is not drawn: ' + JSON.stringify(r));
+    assert.equal(r.headerBox, 0, 'and it takes no room');
+    assert.equal(r.about, 'block', 'the About section keeps its line: ' + JSON.stringify(r));
+    await page.evaluate(() => document.getElementById('mb').click());
+    await page.waitForSelector('#menu a.mlogo .logo i', { state: 'attached', timeout: 5000 });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#menu a.mlogo .logo i')).display), 'block', 'and so does the menu page');
+  } finally { await context.close(); }
+});
 
 test('over a hero picture the tagline and «Scents» stay white and get the same hair-line shadow as the header counters, with no shade behind them (owner, 2 Dec)', async () => {
   const { context, page } = await openHome(H.WIDTHS[0]);

@@ -24,7 +24,7 @@
 header .logo b { font-size: 48px !important; }
 header .logo span { font-size: 27px !important; }
 header .logo small {
-  font-size: 11px !important;
+  font-size: 10px !important;
   letter-spacing: 1px !important;
   display: block !important;
 }
@@ -414,7 +414,7 @@ body.sheet-open {
   header .logo b { font-size: 48px !important; }
   header .logo span { font-size: 26px !important; }
   header .logo small {
-    font-size: 11px !important;
+    font-size: 10px !important;
     letter-spacing: 1px !important;
     display: block !important;
   }
@@ -490,7 +490,7 @@ body.sheet-open {
   header .logo b { font-size: 40px !important; }
   header .logo span { font-size: 22px !important; }
   header .logo small {
-    font-size: clamp(9px, 2.65vw, 10.5px) !important;
+    font-size: clamp(8.5px, 2.45vw, 9.75px) !important;
     letter-spacing: .5px !important;
     display: block !important;
   }
@@ -613,7 +613,7 @@ body.sheet-open {
   header .logo b { font-size: 34px !important; }
   header .logo span { font-size: 19px !important; }
   header .logo small {
-    font-size: 9px !important;
+    font-size: 8.5px !important;
     letter-spacing: .4px !important;
     display: block !important;
   }
@@ -626,7 +626,7 @@ body.sheet-open {
 /* The tagline is bigger since 2 Dec 2026 (owner: «too small»); on the narrowest phones the logo column is only ~130px wide, so it steps down there instead of being cut at the edges. */
 @media (max-width: 340px) {
   header .logo small {
-    font-size: 7.5px !important;
+    font-size: 7px !important;
     letter-spacing: .2px !important;
   }
   header .logo span { font-size: 17.5px !important; }   /* «Scents» is bigger since 4 Dec 2026; here the column is ~130px and the word must still fit it beside «Élan» */

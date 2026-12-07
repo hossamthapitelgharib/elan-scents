@@ -259,14 +259,14 @@ test('الهيدر فوق صور الكروت، و«Élan» الأكبر في ا
   /* the header after the hero is FROSTED GLASS with white elements (owner, 2026-12-05, with a picture of the header over the hero: «from after the hero the header keeps the look in the picture, its background and the colour of its elements, on the whole platform and the inner pages»; then «it is not slate-blue grey, it is frosted glass»;
      on 4 Dec he had refused the capsules and the smoked-brown glass with gold): a dark veil that stays translucent (60%) under a strong blur (22px), so what is under the header shows through as soft colour, and every element white. Over the hero the clear glass is untouched. No capsules, no solid grey-blue bar. */
   assert.doesNotMatch(s3, /header \.ic:before|header \.logo:before|\.86\)/, 'the capsules are gone for good (the owner called them awful)');
-  assert.match(s3, /\nhtml body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(24,32,44,\.6\)!important;-webkit-backdrop-filter:blur\(22px\) saturate\(1\.5\);backdrop-filter:blur\(22px\) saturate\(1\.5\)!important/, 'past the hero and on the inner pages the glass is a translucent veil under a strong blur (frosted), not a solid bar');
+  assert.match(s3, /\nhtml body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(40,44,52,\.34\)!important;-webkit-backdrop-filter:blur\(22px\) saturate\(1\.5\);backdrop-filter:blur\(22px\) saturate\(1\.5\)!important/, 'past the hero and on the inner pages the glass is a translucent veil under a strong blur (frosted), not a solid bar');
   assert.doesNotMatch(s3, /rgba\(32,47,63,\.85\)|rgba\(32,19,4/, 'not the flat grey-blue bar, not the smoked brown');
   assert.match(s3, /\nheader\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.2\)\)!important;-webkit-backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\);backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\)!important/, 'over the hero the clear glass (20% white, a blur growing with the scroll) is the base rule, and the frosted glass is gated by :not(.hd-over) and .inner so it never touches it');
-  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar\{background:rgba\(24,32,44,\.6\);/, 'the strip above the header has the same frosted glass once it is past the hero');
-  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar \.gold\{background:none;color:#fff;-webkit-text-fill-color:#fff\}/, 'its words are white');
+  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar\{background:rgba\(40,44,52,\.34\);/, 'the strip above the header has the same frosted glass once it is past the hero');
+  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar \.gold\{background:none;color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'its words are white, with the hair-line shadow the words have over the hero');
   assert.match(s3, /html body:has\(#gh\):is\(:not\(\.hd-over\),\.inner\) header \.ic svg\{stroke:#fff\}/, 'the icons are white');
   assert.match(s3, /header #lg\{background:none;color:#fff;-webkit-text-fill-color:#fff\}/, 'EN is white');
-  assert.match(s3, /header \.logo b\.gold,\s*html body:is\(:not\(\.hd-over\),\.inner\) header \.logo span\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none\}/, 'Élan and Scents are white');
+  assert.match(s3, /header \.logo b\.gold,\s*html body:is\(:not\(\.hd-over\),\.inner\) header \.logo span\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'Élan and Scents are white, with the hair-line shadow they have over the hero');
   assert.match(s3, /header \.logo small\{color:#fff!important;-webkit-text-fill-color:#fff!important;/, 'and the tagline');
   assert.match(s3, /header button\[data-n\]:not\(\[data-n="0"\]\):after\{color:#fff\}/, 'and the counters');
   /* the header gold is what is left for the hero that has no picture yet (the pending state), not the new look */
@@ -318,6 +318,6 @@ test('the header after the hero is FROSTED GLASS, the counters have their own co
   const html = read('index.html'), s3 = read('style-3.css');
   assert.ok(html.indexOf('<div id="hero">') < html.indexOf('<div id="stats">') && html.indexOf('<div id="stats">') < html.indexOf('<div id="intro">'), 'hero, counters, then the title block (the page moves the title after the brands)');
   assert.match(layer, /function placeIntro\(\)/, 'the design layer keeps the title block after the brands whatever order a design saves');
-  assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(24,32,44,\.6\)!important;/, 'frosted: a veil over a strong blur, not a flat colour (owner: «زجاج مسنفر»)');
+  assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(40,44,52,\.34\)!important;/, 'frosted: a veil over a strong blur, not a flat colour (owner: «زجاج مسنفر»)');
   assert.match(s3, /backdrop-filter:blur\(22px\) saturate\(1\.5\)/);
 });
