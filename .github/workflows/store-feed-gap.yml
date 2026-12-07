@@ -35,3 +35,9 @@ jobs:
           python3 -I ../tools/catalog-trial/report2.py > /dev/null
           python3 -I ../tools/catalog-trial/plan.py > /dev/null
           python3 -I ../tools/catalog-trial/print_items.py
+      - name: Keep the raw pages for a day (the workspace can only read them from here)
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-feeds
+          path: feeds
+          retention-days: 1
