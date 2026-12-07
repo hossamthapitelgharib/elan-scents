@@ -1,0 +1,28 @@
+name: Store feed gap
+
+# Reads the PUBLIC product pages (products.json) of the two trial stores from a GitHub runner (the Claude sandbox cannot reach them) and prints one text line per
+# product, so the stores' real catalogs can be set against what the platform holds. It reads no secret, writes nothing and never fails the run. Run it by hand from
+# the Actions tab, or it runs when its script changes.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/store-feed-gap.js
+      - .github/workflows/store-feed-gap.yml
+
+permissions:
+  contents: read
+
+jobs:
+  feed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Read the stores' public product pages
+        shell: bash
+        run: node scripts/store-feed-gap.js 2>&1 | tee store-feed-gap.log
