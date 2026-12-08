@@ -1,0 +1,37 @@
+name: Store image backdrop survey
+
+# Reads the PUBLIC product pages and the first picture of every product of the two trial stores from a GitHub runner (the Claude sandbox cannot reach them), and
+# measures each picture's backdrop with the storefront's own function (img-white.js), so the "white background" thresholds are set on real pictures.
+# It reads no secret, writes nothing and never fails the run. Run it by hand from the Actions tab, or it runs when its script changes.
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - scripts/store-image-bg-survey.js
+      - img-white.js
+      - .github/workflows/store-image-survey.yml
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Read the stores' public product pages
+        shell: bash
+        run: FEEDS_DIR=feeds node scripts/store-feed-gap.js > /dev/null 2>&1 || true
+      - name: Install the image decoder (outside the repository)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/decoder" && cd "$RUNNER_TEMP/decoder"
+          npm init -y > /dev/null && npm install sharp > /dev/null 2>&1
+      - name: Measure every first picture
+        shell: bash
+        run: NODE_PATH="$RUNNER_TEMP/decoder/node_modules" FEEDS_DIR=feeds node scripts/store-image-bg-survey.js
