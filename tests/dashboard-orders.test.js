@@ -140,3 +140,10 @@ test('a database failure is a 502 with a stable code and no database text', asyn
   fake('platform_admin', { body: JSON.stringify({ not: 'a list' }) });
   assert.equal((await call()).status, 502);
 });
+
+test('the admin read asks for why a cancelled order was cancelled (the reason, its detail and when), so the panel can say it', async () => {
+  const reads = fake('platform_admin', { rows: [] });
+  assert.equal((await call()).status, 200);
+  const columns = reads[0].params.get('select').split(',');
+  for (const column of ['cancel_reason', 'cancel_detail', 'cancelled_at']) assert.ok(columns.includes(column), column);
+});

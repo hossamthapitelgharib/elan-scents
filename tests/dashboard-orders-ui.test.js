@@ -234,3 +234,37 @@ test('the store link form has the order address field and says whether the store
   assert.doesNotMatch(openHtml, /elan\/<orders>/);
   assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'dashboard.js'), 'utf8'), /orderEndpoint: get\('orderEndpoint'\)\.value/, 'the form sends the address back');
 });
+
+test('a cancelled order says why it was cancelled, in the admin\'s words and with the sentence the customer was shown; other orders say nothing of the kind; the free text is escaped', async () => {
+  const rows = [
+    ORDER(1, { status: 'cancelled', cancel_reason: 'store_unresponsive' }),
+    ORDER(2, { status: 'cancelled', cancel_reason: 'payment_window_closed', cancel_detail: '<b>x</b>' }),
+    ORDER(3, { status: 'cancelled', cancel_reason: 'payment_window_expired' }),
+    ORDER(4, { status: 'cancelled', cancel_reason: 'something_new' }),
+    ORDER(5, { status: 'cancelled', cancel_reason: null }),
+    ORDER(6, { status: 'awaiting_store_confirmation', cancel_reason: null })
+  ];
+  const page = await start(baseRoutes({ 'GET /api/dashboard-orders': ordersRoute(rows, { total: 6 }) }));
+  const cards = page.nodes.get('#orders').innerHTML.split('<article class="order-card">').slice(1);
+  assert.equal(cards.length, 6);
+  assert.match(cards[0], /سبب الإلغاء: المتجر لم يردّ على الطلب آليًا بعد ست محاولات إرسال/);
+  assert.match(cards[0], /ويرى العميل: «نعتذر عن تنفيذ طلبك في الوقت الحالي، برجاء إعادة المحاولة بعد ساعة»/);
+  assert.match(cards[1], /أغلق العميل نافذة دفع المتجر قبل أن يدفع/);
+  assert.match(cards[1], /ويرى العميل: «تم إلغاء المعاملة برغبة العميل»/);
+  assert.match(cards[1], /&lt;b&gt;x&lt;\/b&gt;/);
+  assert.doesNotMatch(cards[1], /<b>x<\/b>/);
+  assert.match(cards[2], /30 دقيقة/);
+  assert.match(cards[3], /سبب الإلغاء: something_new/, 'a reason this panel does not know yet is still shown');
+  assert.doesNotMatch(cards[3], /ويرى العميل/);
+  assert.doesNotMatch(cards[4], /سبب الإلغاء/, 'an old cancelled order with no recorded reason says nothing');
+  assert.doesNotMatch(cards[5], /سبب الإلغاء/);
+});
+
+test('the sentences the admin sees for the customer are the sentences the customer sees (account.js)', () => {
+  const account = fs.readFileSync(path.join(root, 'account.js'), 'utf8');
+  for (const phrase of ['نعتذر عن تنفيذ طلبك في الوقت الحالي، برجاء إعادة المحاولة بعد ساعة', 'تم إلغاء المعاملة برغبة العميل']) {
+    assert.ok(source.includes(phrase), 'the panel says it');
+    assert.ok(account.includes(phrase), 'the customer page says it');
+  }
+  for (const reason of ['store_unresponsive', 'payment_window_cancelled', 'payment_window_closed', 'payment_window_expired', 'customer_requested_before_payment']) assert.ok(source.includes(`${reason}:`), `the panel explains ${reason}`);
+});

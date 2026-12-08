@@ -10,7 +10,7 @@ const ORDER_SELECT = [
   'id', 'store_id', 'tracking_number', 'checkout_tracking_number', 'status', 'subtotal',
   'shipping_amount', 'total_amount', 'currency', 'customer_name', 'customer_phone',
   'customer_email', 'customer_address', 'customer_notes', 'reconciliation_status',
-  'created_at', 'stores(name)',
+  'created_at', 'cancel_reason', 'cancel_detail', 'cancelled_at', 'stores(name)',
   'store_order_request_items(product_name,brand_name,quantity,line_total,currency)',
   'store_order_notifications(event_type,match_status,received_at)'
 ].join(',');
