@@ -72,7 +72,7 @@ test('the scroll handler restyles only the strip and the header, once per change
     scrollY: 0, innerHeight: 800, addEventListener: (t, f) => { listeners[t] = f; },
     document: { body: { classList: { contains: (c) => bodyClasses.has(c), toggle: (c, on) => { if (on) bodyClasses.add(c); else bodyClasses.delete(c); } } }, getElementById: () => el(), querySelector: () => el() },
   };
-  vm.runInNewContext('var ly=0,hdC={ok:0,hb:0,mid:0},pLast=-1,pEls=null;function hdTone(){}function hdRefresh(){}\n' + handler, ctx);
+  vm.runInNewContext('var ly=0,hdC={ok:0,hb:0,mid:0},pLast=-1,pEls=null;function hdTone(){}function hdSoon(){}function hdRefresh(){}\n' + handler, ctx);
   const at = (y) => { ctx.scrollY = y; listeners.scroll(); return bodyClasses.has('sc'); };
   assert.equal(at(400), false);
   assert.equal(at(481), true, 'passes 60% of the screen: compact');

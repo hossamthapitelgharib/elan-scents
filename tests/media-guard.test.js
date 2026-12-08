@@ -256,19 +256,20 @@ test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes u
 
 test('الهيدر فوق صور الكروت، و«Élan» الأكبر في القائمة وفي «عن إيلان»، وذهبي «اكتشف عطرك»، وأسماء إطارات الكروت في المحرر (owner, 2–4 Dec 2026)', () => {
   const s3 = read('style-3.css');
-  /* the header after the hero is FROSTED GLASS with white elements (owner, 2026-12-05, with a picture of the header over the hero: «from after the hero the header keeps the look in the picture, its background and the colour of its elements, on the whole platform and the inner pages»; then «it is not slate-blue grey, it is frosted glass»;
-     on 4 Dec he had refused the capsules and the smoked-brown glass with gold): a dark veil that stays translucent (60%) under a strong blur (22px), so what is under the header shows through as soft colour, and every element white. Over the hero the clear glass is untouched. No capsules, no solid grey-blue bar. */
+  /* the header after the hero is CLEAR GLASS, the one it has over the hero (owner, 2026-12-08, with a picture of the header over the hero: «this is what I want as the header background»; the 34% smoke veil of 6 Dec and the 60% dark veil of 5 Dec were «bad, grey»):
+     a 20% white veil under a strong blur, and the ELEMENTS follow what is under it (hd-pic, app-core.js hdUnder()): white with the hair-line shadow over a picture, the gold and black ones over the white page. No capsules, no solid bar, nothing dark. */
   assert.doesNotMatch(s3, /header \.ic:before|header \.logo:before|\.86\)/, 'the capsules are gone for good (the owner called them awful)');
-  assert.match(s3, /\nhtml body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(40,44,52,\.34\)!important;-webkit-backdrop-filter:blur\(22px\) saturate\(1\.5\);backdrop-filter:blur\(22px\) saturate\(1\.5\)!important/, 'past the hero and on the inner pages the glass is a translucent veil under a strong blur (frosted), not a solid bar');
-  assert.doesNotMatch(s3, /rgba\(32,47,63,\.85\)|rgba\(32,19,4/, 'not the flat grey-blue bar, not the smoked brown');
-  assert.match(s3, /\nheader\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.2\)\)!important;-webkit-backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\);backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\)!important/, 'over the hero the clear glass (20% white, a blur growing with the scroll) is the base rule, and the frosted glass is gated by :not(.hd-over) and .inner so it never touches it');
-  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar\{background:rgba\(40,44,52,\.34\);/, 'the strip above the header has the same frosted glass once it is past the hero');
-  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar \.gold\{background:none;color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'its words are white, with the hair-line shadow the words have over the hero');
-  assert.match(s3, /html body:has\(#gh\):is\(:not\(\.hd-over\),\.inner\) header \.ic svg\{stroke:#fff\}/, 'the icons are white');
-  assert.match(s3, /header #lg\{background:none;color:#fff;-webkit-text-fill-color:#fff\}/, 'EN is white');
-  assert.match(s3, /header \.logo b\.gold,\s*html body:is\(:not\(\.hd-over\),\.inner\) header \.logo span\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'Élan and Scents are white, with the hair-line shadow they have over the hero');
-  assert.match(s3, /header \.logo small\{color:#fff!important;-webkit-text-fill-color:#fff!important;/, 'and the tagline');
-  assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header button\[data-n\]:not\(\[data-n="0"\]\):after\{color:#fff;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'and the counters, with the hair-line shadow');
+  assert.match(s3, /\nhtml body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(255,255,255,\.2\)!important;-webkit-backdrop-filter:blur\(22px\) saturate\(1\.5\);backdrop-filter:blur\(22px\) saturate\(1\.5\)!important/, 'past the hero and on the inner pages the glass is the clear one (a 20% white veil) under a strong blur');
+  assert.doesNotMatch(s3, /rgba\(40,44,52|rgba\(24,32,44|rgba\(32,47,63,\.85\)|rgba\(32,19,4/, 'no grey veil, no grey-blue bar, no smoked brown');
+  assert.match(s3, /\nheader\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.2\)\)!important;-webkit-backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\);backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\)!important/, 'over the hero the clear glass (20% white, a blur growing with the scroll) is the base rule');
+  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar\{background:rgba\(255,255,255,\.2\);/, 'the strip above the header has the same glass once it is past the hero');
+  assert.match(core, /function hdUnder\(\)\{/, 'hdUnder() decides, from what is under the header, whether the elements are white (a picture) or gold (the white page)');
+  assert.match(s3, /html body\.hd-pic:is\(:not\(\.bar-over\),\.inner\) #bar \.gold\{background:none;color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'over a picture the words of the strip are white, with the hair-line shadow the words have over the hero');
+  assert.match(s3, /html body\.hd-pic:has\(#gh\):is\(:not\(\.hd-over\),\.inner\) header \.ic svg\{stroke:#fff\}/, 'the icons are white over a picture');
+  assert.match(s3, /header #lg\{background:none;color:#fff;-webkit-text-fill-color:#fff\}/, 'EN is white over a picture');
+  assert.match(s3, /header \.logo b\.gold,\s*html body\.hd-pic:is\(:not\(\.hd-over\),\.inner\) header \.logo span\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'Élan and Scents are white over a picture, with the hair-line shadow they have over the hero');
+  assert.match(s3, /html body\.hd-pic:is\(:not\(\.hd-over\),\.inner\) header \.logo small\{color:#fff!important;-webkit-text-fill-color:#fff!important;/, 'and the tagline');
+  assert.match(s3, /html body\.hd-pic:is\(:not\(\.hd-over\),\.inner\) header button\[data-n\]:not\(\[data-n="0"\]\):after\{color:#fff;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'and the counters, with the hair-line shadow');
   /* the header gold is what is left for the hero that has no picture yet (the pending state), not the new look */
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), /<linearGradient id="gh"[^>]*><stop offset="0" stop-color="#e6c35c"\/>/, 'the icons\' gold gradient is the original one');
   /* «Masterpieces» is the gold of Élan (the logo's gold for a white page) */
@@ -314,11 +315,11 @@ test('«إنشاء إعلان عطر» (the old single-perfume tool, renamed) an
   assert.match(css, /\.elan-pcards \.grid\.section-perfume-grid \{[^}]*max-width: calc\(var\(--cols, 2\) \* var\(--cw\)/, 'the block is as wide as its cards need and is centred: the cards keep the platform\'s size');
   for (const f of ['perfume-cards.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
 });
-test('the header after the hero is FROSTED GLASS, the counters have their own container under the hero, and the brands come before «سحر الخليج بين يديك» (owner, 5 Dec 2026; header-over-cards, header-logo-hero and storefront browser files run it)', () => {
+test('the header after the hero is CLEAR GLASS with elements that follow what is under it, the counters have their own container under the hero, and the brands come before «سحر الخليج بين يديك» (owner, 5 Dec 2026; header-over-cards, header-logo-hero and storefront browser files run it)', () => {
   const html = read('index.html'), s3 = read('style-3.css');
   assert.ok(html.indexOf('<div id="hero">') < html.indexOf('<div id="stats">') && html.indexOf('<div id="stats">') < html.indexOf('<div id="intro">'), 'hero, counters, then the title block (the page moves the title after the brands)');
   assert.match(layer, /function placeIntro\(\)/, 'the design layer keeps the title block after the brands whatever order a design saves');
-  assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(40,44,52,\.34\)!important;/, 'frosted: a veil over a strong blur, not a flat colour (owner: «زجاج مسنفر»)');
+  assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(255,255,255,\.2\)!important;/, 'clear glass: a light veil over a strong blur, not a grey bar (owner, 8 Dec: «like the picture»)');
   assert.match(s3, /backdrop-filter:blur\(22px\) saturate\(1\.5\)/);
 });
 test('the notes and occasions cards show their picture as uploaded: no fade over it, and the name keeps a shadow of its own (owner, 6 Dec 2026; card-fit.chromium.js measures the pixels)', () => {

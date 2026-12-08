@@ -62,7 +62,8 @@ test('the hero position is measured again when the page changes shape: resize, l
   assert.match(core, /addEventListener\('resize',hdRefresh\);addEventListener\('load',hdRefresh\);/);
   assert.match(core, /new MutationObserver\(hdRefresh\)\.observe\(document\.body,\{attributes:true,attributeFilter:\['class'\]\}\)/);
   assert.match(core, /new ResizeObserver\(hdRefresh\)/);
-  assert.match(core, /function hdRefresh\(\)\{hdMeasure\(\);hdTone\(\)\}/);
+  assert.match(core, /function hdRefresh\(\)\{hdMeasure\(\);hdTone\(\);hdSoon\(\)\}/, 'and it also asks hdUnder() (the picture-or-page tone of the header) once, a moment later');
+  assert.match(core, /function hdSoon\(\)\{if\(!hdUT\)hdUT=setTimeout\(function\(\)\{hdUT=0;hdUnder\(\)\},90\)\}/, 'hdUnder() runs at most once per 90ms, not on every scroll event');
 });
 
 test('header icons, EN and the strip are white only with a hero that has media, and the gold gradient otherwise', () => {

@@ -4,8 +4,8 @@
    2026-12-04: «the capsules you made for the header are awful: try a glass background after the hero»;
    2026-12-05, with a picture of the header over the hero: «from after the hero the header keeps the look in the picture, its background and the colour of its elements, on the whole platform and the inner pages», then «it is not slate-blue grey, it is frosted glass»; 2026-12-06, with a phone screenshot of the 60% veil: «the colour is dark grey», so it is a light smoke veil (34%).
    What is guarded (on the pixels, with a picture of our own under the header, never what the owner saved):
-   - past the hero (and on an inner page) the header is FROSTED GLASS: a light smoke veil (25–50%) that stays translucent (not a solid bar, not dark grey) under a strong blur, the strip above it the same glass; no capsules;
-   - on it every element is WHITE (the word, Scents, the tagline, EN, the icons, the counters, the words of the strip) and readable over black, a saturated colour, dark teal, pale sand and white; and what is under the glass shows through (a hard edge under it is still seen);
+   - past the hero (and on an inner page) the header is CLEAR GLASS, the one it has over the hero (owner, 8 Dec: «like the picture», and the 34% smoke veil was «bad, grey»): a 20% white veil under a strong blur, the strip above it the same glass; no capsules, nothing dark;
+   - its elements follow what is under it (app-core.js hdUnder() writes hd-pic): over a PICTURE every element is WHITE (the word, Scents, the tagline, EN, the icons, the counters, the words of the strip) and readable over black, a saturated colour, dark teal and brown; over the white page they are the gold and black ones the header always had; and what is under the glass shows through (a hard edge under it is still seen);
    - over the hero (white words) nothing changes: the clear glass and white words;
    - «Élan» is larger in the menu page (it was 32px) and in the About section (34px at a 1.25 scale = 42.5px), and still whole inside the room it has at every phone width;
    - `.disc h4.gold` has the logo's metallic gold, not the old one. */
@@ -40,13 +40,16 @@ async function heroWithPicture(page) {
 const scrollTo = (page, y) => page.evaluate((v) => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, v); window.dispatchEvent(new Event('scroll')); }, y);
 const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 0; const p = m[1].split(',').map(Number); return p.length > 3 ? p[3] : 1; };
 
-/* a picture right under the header and the strip, in the colour asked for (a card or a banner image is, to the header, just colour) */
+/* a picture right under the header and the strip, in the colour asked for (to the header a card or a banner image is a url() background or an <img>; hdUnder() reads it as a picture and writes hd-pic), or 'page' = the plain white page */
+const svgUrl = (inner) => 'url("data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">' + inner + '</svg>') + '") 0 0 / 100% 100% no-repeat';
 async function pictureUnder(page, color) {
-  await page.evaluate((c) => {
+  await page.evaluate(([c, pic]) => {
     let d = document.getElementById('fakePicture');
     if (!d) { d = document.createElement('div'); d.id = 'fakePicture'; d.style.cssText = 'position:fixed;left:0;right:0;top:0;height:170px;z-index:5'; document.body.appendChild(d); }
-    d.style.background = c;
-  }, color);
+    d.style.background = pic || '#fff';
+    window.dispatchEvent(new Event('scroll'));
+  }, [color, color === 'page' ? '' : svgUrl('<rect width="40" height="40" fill="' + color + '"/>')]);
+  await page.waitForFunction((want) => document.body.classList.contains('hd-pic') === want, color !== 'page', { timeout: 5000 });
 }
 
 const PIXELS = `
@@ -73,11 +76,13 @@ async function pieceContrast(page, selector) {
   return page.evaluate(diffFn, [withIt.toString('base64'), without.toString('base64')]);
 }
 
+/* white through the clear glass (20% white) over black, magenta, dark teal and brown, the median contrast of each piece's pixels; the weakest case (magenta) measured 3.55 (the word), 2.1 (Scents, thin letters), 2.4 (the tagline) and 2.65 (the cart). A PALE picture under the header is the limit of white words, as it is over the hero: the old 34% smoke veil gave 1.7 over white and was the grey he refused. */
+const FLOORS = { word: 3, span: 1.8, tag: 2, cart: 2.2 };
 const rgb = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); return m ? m[1].split(',').slice(0, 3).map(Number) : [255, 255, 255]; };
 const WHITE = 'rgb(255, 255, 255)';
 
 for (const size of H.WIDTHS) {
-  test('at ' + size.width + 'px past the hero the header is frosted glass (a light translucent smoke veil under a strong blur) and everything on it is white: the word, Scents, the tagline, EN, the icons, the counters and the strip, readable over any picture (owner, 5 Dec)', async () => {
+  test('at ' + size.width + 'px past the hero the header is clear glass (a 20% white veil under a strong blur) and its elements follow what is under it: white over a picture, gold and black over the white page (owner, 8 Dec supersedes 5 and 6 Dec)', async () => {
     const { context, page } = await openHome(size);
     try {
       await heroWithPicture(page);
@@ -85,7 +90,7 @@ for (const size of H.WIDTHS) {
       await page.waitForFunction(() => !document.body.classList.contains('hd-over') && !document.body.classList.contains('bar-over'), null, { timeout: 5000 });
       await page.evaluate(() => { document.querySelector('header button[data-sheet="cart"]').setAttribute('data-n', '3'); });
       await H.quiet(page);
-      const s = await page.evaluate(() => {
+      const look = () => page.evaluate(() => {
         const h = document.querySelector('header'), hs = getComputedStyle(h), pe = (sel, pseudo) => getComputedStyle(document.querySelector(sel), pseudo || null);
         return {
           p: hs.getPropertyValue('--p'), glass: hs.backgroundColor, blur: hs.backdropFilter || hs.webkitBackdropFilter, bar: getComputedStyle(document.getElementById('bar')).backgroundColor, barBlur: getComputedStyle(document.getElementById('bar')).backdropFilter,
@@ -95,22 +100,30 @@ for (const size of H.WIDTHS) {
           icon: pe('header .ic button[data-sheet="cart"] svg').stroke, count: pe('header button[data-sheet="cart"]', '::after').color, capsules: Array.from(document.querySelectorAll('header .ic, header .logo')).map((e) => getComputedStyle(e, '::before').content)
         };
       });
-      assert.equal(Number(s.p), 1, 'the header glass is fully on past the hero');
-      const g = rgb(s.glass);
-      assert.ok(alpha(s.glass) >= 0.25 && alpha(s.glass) <= 0.5, 'a light smoke veil that stays translucent, not a solid bar and not the dark grey (owner, 6 Dec: 60% was «dark grey»): ' + s.glass);
-      assert.ok(Math.max.apply(null, g) < 80, 'a dark veil, so the white elements read on it: ' + s.glass);
-      assert.match(s.blur, /blur\((1[6-9]|[2-9]\d)px\)/, 'under a strong blur (16px or more, that is what makes it frosted): ' + s.blur);
-      assert.equal(s.bar, s.glass, 'the strip above the header has the same glass, so the two are one strip'); assert.match(s.barBlur, /blur\(/);
-      assert.deepEqual(s.capsules, ['none', 'none', 'none'], 'no capsules: the owner refused them');
-      for (const k of ['b', 'span', 'en', 'tag', 'tagFill', 'barWords']) assert.equal(s[k], WHITE, k + ' is white: ' + s[k]);
-      assert.equal(s.bImg, 'none', 'Élan has no gold gradient behind it any more'); assert.equal(s.enImg, 'none');
-      assert.equal(s.icon, WHITE, 'the icons are white'); assert.equal(s.count, WHITE, 'and the counters');
-      /* readable on the glass whatever picture is under it: black, a saturated magenta, dark teal, pale sand and plain white */
-      /* Owner, 6 Dec: the 60% veil was «dark grey», so the veil is a light smoke (34%). White on it over plain white measures about 2.0 (the word), 1.7–2.0 (Scents), 1.7 (the tagline) and 1.8 (the cart) as the median of the pixels of each piece, and 2.1–2.7 over pale sand; over a clear 20% white veil the same pieces measure about 1.0–1.2, so these floors (a little under what it measures, the CI machine draws the thin fonts a little differently) still fail if the glass goes back to clear or the elements stop being white */
-      const floors = { word: 1.7, span: 1.45, tag: 1.4, cart: 1.5 };
-      for (const [name, color] of [['black', '#000'], ['a saturated magenta', '#b0206a'], ['dark teal', '#10303a'], ['pale sand', '#e8d9b8'], ['white', '#fff']]) {
+      await pictureUnder(page, 'page');
+      await H.quiet(page);
+      const w = await look();
+      assert.equal(Number(w.p), 1, 'the header glass is fully on past the hero');
+      assert.ok(alpha(w.glass) >= 0.15 && alpha(w.glass) <= 0.3 && Math.min.apply(null, rgb(w.glass)) >= 230, 'clear glass, a light veil that stays translucent (owner, 8 Dec: the 34% smoke veil and the 60% dark one were «grey»): ' + w.glass);
+      assert.match(w.blur, /blur\((1[6-9]|[2-9]\d)px\)/, 'under a strong blur (16px or more): ' + w.blur);
+      assert.equal(w.bar, w.glass, 'the strip above the header has the same glass, so the two are one strip'); assert.match(w.barBlur, /blur\(/);
+      assert.deepEqual(w.capsules, ['none', 'none', 'none'], 'no capsules: the owner refused them');
+      /* over the white page: the gold and black elements of the header (white on white would vanish) */
+      assert.ok(w.bImg.includes(GOLD_TOP) && w.bImg.includes(GOLD_FOOT), 'the word is the metallic gold over the white page: ' + w.bImg);
+      assert.ok(Math.max.apply(null, rgb(w.span)) < 60, 'Scents is the ink of the page over the white page: ' + w.span); assert.ok(Math.max.apply(null, rgb(w.tag)) < 60, 'and so is the tagline: ' + w.tag);
+      assert.match(w.icon, /url\(/, 'the icons are the gold gradient: ' + w.icon); assert.notEqual(w.count, WHITE, 'the counters are gold: ' + w.count);
+      const goldWord = await pieceContrast(page, 'header .logo b');
+      assert.ok(goldWord.n > 300 && goldWord.median >= 2.4, 'the gold word reads on the white page: ' + JSON.stringify(goldWord));
+      /* over a picture: every element white, and readable on the clear glass whatever the picture: black, a saturated magenta, dark teal and brown */
+      const floors = FLOORS;
+      for (const [name, color] of [['black', '#000'], ['a saturated magenta', '#b0206a'], ['dark teal', '#10303a'], ['brown', '#6b5a3a']]) {
         await pictureUnder(page, color);
         await H.quiet(page);
+        const s = await look();
+        for (const k of ['b', 'span', 'en', 'tag', 'tagFill', 'barWords']) assert.equal(s[k], WHITE, name + ': ' + k + ' is white: ' + s[k]);
+        assert.equal(s.bImg, 'none', 'Élan has no gold gradient behind it over a picture'); assert.equal(s.enImg, 'none');
+        assert.equal(s.icon, WHITE, name + ': the icons are white'); assert.equal(s.count, WHITE, 'and the counters');
+        assert.ok(alpha(s.glass) >= 0.15 && alpha(s.glass) <= 0.3, 'and the glass is the same clear one: ' + s.glass);
         const word = await pieceContrast(page, 'header .logo b');
         assert.ok(word.n > 300 && word.median >= floors.word, 'the white «Élan» is readable over ' + name + ': ' + JSON.stringify(word));
         const span = await pieceContrast(page, 'header .logo span');
@@ -120,8 +133,8 @@ for (const size of H.WIDTHS) {
         const cart = await pieceContrast(page, 'header .ic button[data-sheet="cart"] svg');
         assert.ok(cart.n > 20 && cart.median >= floors.cart, 'and so is the cart icon over ' + name + ': ' + JSON.stringify(cart));
       }
-      /* frosted, not flat: a hard edge under the glass (dark teal on the left half, white on the right) is still seen through it, softened by the blur */
-      await page.evaluate(() => { const d = document.getElementById('fakePicture'); d.style.background = 'linear-gradient(90deg,#10303a 0 50%,#ffffff 50%)'; });
+      /* frosted, not flat: a hard edge under the glass (dark teal on the left half, brown on the right) is still seen through it, softened by the blur */
+      await page.evaluate((u) => { document.getElementById('fakePicture').style.background = u; }, svgUrl('<rect width="20" height="40" fill="#10303a"/><rect x="20" width="20" height="40" fill="#c9b27a"/>'));
       await H.quiet(page);
       const seen = await page.evaluate(async () => {
         const hb = document.querySelector('header').getBoundingClientRect(), y = hb.top + 3;
@@ -157,17 +170,22 @@ for (const size of H.WIDTHS) {
     } finally { await context.close(); }
   });
 
-  test('at ' + size.width + 'px on an inner page the header is the same frosted glass with white elements (it has no hero to sit over)', async () => {
+  test('at ' + size.width + 'px on an inner page the header is the same clear glass, with white elements over a picture and the gold ones over the white page (it has no hero to sit over)', async () => {
     const { context, page } = await openHome(size);
     try {
       await heroWithPicture(page);
       await page.evaluate(() => { document.body.classList.add('inner'); });
       await scrollTo(page, 0);
-      await H.quiet(page);
-      const s = await page.evaluate(() => ({ glass: getComputedStyle(document.querySelector('header')).backgroundColor, blur: getComputedStyle(document.querySelector('header')).backdropFilter, b: getComputedStyle(document.querySelector('header .logo b')).webkitTextFillColor, tag: getComputedStyle(document.querySelector('header .logo small')).color, icon: getComputedStyle(document.querySelector('header .ic button[data-sheet="cart"] svg')).stroke, bar: getComputedStyle(document.getElementById('bar')).backgroundColor }));
-      assert.ok(alpha(s.glass) >= 0.25 && alpha(s.glass) <= 0.5 && Math.max.apply(null, rgb(s.glass)) < 80, 'frosted glass on an inner page: ' + s.glass);
+      const get = () => page.evaluate(() => ({ glass: getComputedStyle(document.querySelector('header')).backgroundColor, blur: getComputedStyle(document.querySelector('header')).backdropFilter, b: getComputedStyle(document.querySelector('header .logo b')).webkitTextFillColor, bImg: getComputedStyle(document.querySelector('header .logo b')).backgroundImage, tag: getComputedStyle(document.querySelector('header .logo small')).color, icon: getComputedStyle(document.querySelector('header .ic button[data-sheet="cart"] svg')).stroke, bar: getComputedStyle(document.getElementById('bar')).backgroundColor }));
+      await pictureUnder(page, 'page'); await H.quiet(page);
+      let s = await get();
+      assert.ok(alpha(s.glass) >= 0.15 && alpha(s.glass) <= 0.3 && Math.min.apply(null, rgb(s.glass)) >= 230, 'clear glass on an inner page: ' + s.glass);
       assert.match(s.blur, /blur\((1[6-9]|[2-9]\d)px\)/); assert.equal(s.bar, s.glass);
+      assert.ok(s.bImg.includes(GOLD_TOP), 'the word is gold over the white page: ' + s.bImg); assert.match(s.icon, /url\(/, 'and so are the icons');
+      await pictureUnder(page, '#10303a'); await H.quiet(page);
+      s = await get();
       assert.equal(s.b, WHITE); assert.equal(s.tag, WHITE); assert.equal(s.icon, WHITE);
+      assert.ok(alpha(s.glass) >= 0.15 && alpha(s.glass) <= 0.3, 'the same glass: ' + s.glass);
     } finally { await context.close(); }
   });
 }

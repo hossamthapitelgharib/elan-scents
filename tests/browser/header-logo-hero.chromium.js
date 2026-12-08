@@ -44,6 +44,18 @@ const state = (page) => page.evaluate(() => {
   const h = document.querySelector('header'), b = h.querySelector('.logo b'), cs = getComputedStyle(b);
   return { over: document.body.classList.contains('hd-over'), inner: document.body.classList.contains('inner'), bg: cs.backgroundImage, color: cs.color, fill: cs.webkitTextFillColor, before: getComputedStyle(h, '::before').content };
 });
+/* what is under the header: a fixed cover over its strip, either the plain white page or a picture (a url() background, which is what a card, a banner or a video is to the header); hd-pic follows it (app-core.js hdUnder()) */
+async function under(page, kind) {
+  await page.evaluate((k) => {
+    let d = document.getElementById('fakeUnder');
+    if (!d) { d = document.createElement('div'); d.id = 'fakeUnder'; d.style.cssText = 'position:fixed;left:0;right:0;top:0;height:170px;z-index:5'; document.body.appendChild(d); }
+    if (k === 'picture') { d.style.backgroundColor = ''; d.style.background = 'url("data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#1d4357"/></svg>') + '") 0 0 / 100% 100% no-repeat'; }
+    else d.style.background = '#fff';
+    window.dispatchEvent(new Event('scroll'));
+  }, kind);
+  await page.waitForFunction((k) => document.body.classList.contains('hd-pic') === (k === 'picture'), kind, { timeout: 5000 });
+  await H.quiet(page);
+}
 const SCROLL_PAST = () => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, document.getElementById('hero').getBoundingClientRect().height + 400); };
 
 const PIXELS = `
@@ -118,7 +130,7 @@ for (const size of H.WIDTHS) {
     } finally { await context.close(); }
   });
 
-  test('at ' + size.width + 'px the word is white on the frosted glass past the hero and on an inner page, and stays the deeper metallic gold over a hero without a picture (owner, 5 Dec supersedes 2 Dec for the header after the hero)', async () => {
+  test('at ' + size.width + 'px past the hero and on an inner page the glass is clear and the word follows what is under it: white over a picture, the deeper metallic gold over the white page, and the gold over a hero without a picture (owner, 8 Dec supersedes 5 Dec)', async () => {
     const { context, page } = await openHome(size);
     try {
       const isGold = (s, where) => {
@@ -127,25 +139,35 @@ for (const size of H.WIDTHS) {
       };
       const isWhite = (s, where) => { assert.equal(s.bg, 'none', where + ': no gold gradient behind the word: ' + s.bg); assert.equal(s.fill, 'rgb(255, 255, 255)', where + ': white: ' + s.fill); };
       await setHero(page, true);
-      // scrolled past the hero: the header is frosted glass over the white page, the word white
       await page.evaluate(SCROLL_PAST);
       await page.waitForFunction(() => !document.body.classList.contains('hd-over'), null, { timeout: 5000 });
       await H.quiet(page);
+      // over the white page the word is the metallic gold, and reads on it
+      await under(page, 'white');
       let s = await state(page);
-      isWhite(s, 'past the hero');
-      const c = await wordContrast(page, false);
+      isGold(s, 'past the hero over the white page');
+      let c = await wordContrast(page, true);
       assert.ok(c.n > 300, 'the word was found in the screenshot: ' + JSON.stringify(c));
-      /* 2.2 measured over plain white on the 34% light smoke veil (owner, 6 Dec: the 60% veil was «dark grey»; it gave 4.4); over a clear 20% white veil the word measures about 1.1, so 1.7 still fails if the glass goes back to clear */
-      assert.ok(c.median >= 1.7, 'on the frosted glass over the white page the white word has a contrast of 1.7:1 or more (median of its pixels): ' + JSON.stringify(c));
+      assert.ok(c.median >= 2.4, 'the gold word on the white page has a contrast of 2.4:1 or more (median of its pixels): ' + JSON.stringify(c));
+      // over a picture it is white, and reads on it
+      await under(page, 'picture');
+      s = await state(page);
+      isWhite(s, 'past the hero over a picture');
+      c = await wordContrast(page, false);
+      assert.ok(c.n > 300, 'the word was found in the screenshot: ' + JSON.stringify(c));
+      assert.ok(c.median >= 4, 'white over a dark picture through the clear glass has a contrast of 4:1 or more: ' + JSON.stringify(c));
       // back at the top, then an inner page
+      await page.evaluate(() => document.getElementById('fakeUnder').remove());
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForFunction(() => document.body.classList.contains('hd-over'), null, { timeout: 5000 });
       await page.evaluate(() => go('sec|brands'));
       await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 5000 });
       await H.quiet(page);
-      s = await state(page);
-      isWhite(s, 'an inner page');
-      await page.evaluate(() => { document.querySelector('#view .bc a[data-bc="0"]').click(); });
+      await under(page, 'white');
+      isGold(await state(page), 'an inner page over the white page');
+      await under(page, 'picture');
+      isWhite(await state(page), 'an inner page over a picture');
+      await page.evaluate(() => { document.getElementById('fakeUnder').remove(); document.querySelector('#view .bc a[data-bc="0"]').click(); });
       await page.waitForFunction(() => !document.body.classList.contains('inner'), null, { timeout: 5000 });
       // a hero with no picture is a white slot: the header is still over it, clear glass, and there the word keeps its gold
       await setHero(page, false);
