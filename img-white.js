@@ -78,9 +78,9 @@
   }
 
   /* One picture's key: the address without the size the page asked for, so 480px and 900px copies share one reading. */
-  function pictureKey(src) {
+  function pictureKey(src, base) {
     try {
-      var u = new URL(src, root.location.href);
+      var u = new URL(src, base || (root.location && root.location.href));
       u.searchParams.delete('width');
       u.searchParams.delete('height');
       return u.href;
@@ -216,7 +216,8 @@
           io.unobserve(e.target);
           enqueue(e.target);
         });
-      }, { rootMargin: '400px 0px' });
+      // a card strip scrolls sideways, so the margin is wide on both axes: the next cards are read before they arrive
+      }, { rootMargin: '400px 600px' });
     }
     scan(doc.body);
     if (typeof root.MutationObserver === 'function') {

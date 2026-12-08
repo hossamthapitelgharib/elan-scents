@@ -345,3 +345,13 @@ test('the notes and occasions cards show their picture as uploaded: no fade over
   assert.match(css, /#notes \.card\.art::after,\s*#occ \.card\.art::after,\s*#view \.taxo-notes \.card\.art::after,\s*#view \.taxo-occ \.card\.art::after \{ display: none !important; \}/, 'the dark fade («the fog») is not drawn over a notes or occasions card, on the home page or on the section page');
   assert.match(css, /#view \.taxo-occ \.card\.art \.st \{ text-shadow: 0 1px 3px rgba\(0, 0, 0, \.85\)/, 'the name stays and is read by its own shadow, not by a fade');
 });
+test('store product pictures are shown on one white backdrop by a script that reads each picture (owner, 6 Dec 2026): only product pictures, never the owner\'s banners/cards/hero, and a picture that is not a plain light backdrop is left as sent (img-white.test.js and img-white.chromium.js run it)', () => {
+  const white = read('img-white.js');
+  assert.match(white, /var SELECTOR = '\.card\.pf \.pim img, \.pdi img';/, 'only the perfume card picture and the product page picture');
+  assert.match(read('index.html'), /<script src="\/img-white\.js\?v=dev"><\/script>/, 'the storefront loads it');
+  assert.match(white, /FLAT_SHARE = 0\.8;/); assert.match(white, /LIGHT_MIN = 190;/); assert.match(white, /NEUTRAL_SPREAD = 36;/);
+  assert.match(white, /'transparent'/); assert.match(white, /'already-white'/); assert.match(white, /'tinted'/); assert.match(white, /'not-flat'/); assert.match(white, /'dark'/);
+  assert.doesNotMatch(white, /localStorage|sessionStorage|fetch\(|XMLHttpRequest/, 'it edits nothing, stores nothing and uploads nothing');
+  for (const f of ['img-white.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
+  assert.ok(fs.existsSync(path.join(__dirname, 'img-white.test.js')));
+});
