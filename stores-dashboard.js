@@ -150,10 +150,10 @@ function renderOverview(data) {
     ['معرّف المتجر', store.id], ['حالة المتجر', labelsStore[store.status] || store.status], ['الرابط المختصر', store.slug],
     ['الموقع الرسمي', store.website_url ? safeLink(store.website_url) : '—', true], ['الشعار', store.logo_url ? safeLink(store.logo_url, 'فتح الشعار') : '—', true],
     ['صورة المتجر', store.image_url ? safeLink(store.image_url, 'فتح الصورة') : '—', true], ['ترتيب الظهور', store.priority_rank],
-    ['نسبة عمولة العقد', store.return_window_days ? '15%' : 'لم تُفعّل'], ['مهلة الإرجاع', store.return_window_days ? `${nStore(store.return_window_days)} يومًا` : 'غير محددة'], ['تاريخ الإنشاء', dateStore(store.created_at)],
+    ['كود المتجر في رقم التتبع', store.order_code || 'غير محدد'], ['نسبة عمولة العقد', store.return_window_days ? '15%' : 'لم تُفعّل'], ['مهلة الإرجاع', store.return_window_days ? `${nStore(store.return_window_days)} يومًا` : 'غير محددة'], ['تاريخ الإنشاء', dateStore(store.created_at)],
     ['آخر تحديث', dateStore(store.updated_at)], ['الوصف', store.short_description]
   ]);
-  return `<div class="store-detail-kpis">${cards}</div><section class="store-detail-block"><h3>بيانات المتجر</h3>${info}</section><section class="store-detail-block"><h3>شروط العمولة والإرجاع</h3><p class="muted">لا تحفظ الشروط إلا بعد توقيع التعاقد. العمولة الثابتة 15٪ من قيمة المنتجات فقط، ولا تشمل الشحن. يبدأ احتساب المهلة بعد إثبات تسليم موثوق، وليس بمجرد إدخال المتجر لحالة «تم التسليم».</p><p id="storeTermsError" class="platform-error" hidden></p><form id="storeCommercialTermsForm" class="platform-filters" data-store-id="${escStore(store.id)}"><label>العمولة: 15٪ من المنتجات (ثابتة)</label><label>مهلة الإرجاع/الاستبدال بالأيام <input name="returnWindowDays" type="number" min="1" max="365" step="1" required value="${store.return_window_days || ''}" aria-label="مدة مهلة الإرجاع بالأيام"></label><button class="ghost" type="submit">حفظ شروط العقد</button></form></section><section class="store-detail-block" id="storeAccountsBlock"><h3>حسابات المتجر</h3><p class="muted">الحسابات المسموح لها بدخول لوحة هذا المتجر ومتابعة طلباته. الربط وفكّه يُسجَّلان في سجل المنصة.</p><p id="storeAccountsError" class="platform-error" hidden></p><div id="storeAccountsBody"><p class="muted">جارٍ تحميل الحسابات…</p></div><form id="storeAccountForm" class="platform-filters" autocomplete="off"><input name="email" type="email" required maxlength="320" dir="ltr" placeholder="بريد حساب مسجّل ومؤكَّد في الموقع" aria-label="بريد الحساب"><button class="ghost" type="submit">ربط الحساب بالمتجر</button></form><p class="muted">الحساب لازم يكون مسجّلًا في الموقع وأكّد بريده. بعد الربط يصير حساب متجر ويفتح لوحة المتجر، ولا يستخدم «طلباتي» كعميل. حساب عميل له طلبات سابقة لا يُربط (استعمل بريدًا جديدًا للمتجر)، وعند فك آخر ربط يرجع حساب عميل عاديًا.</p></section>`;
+  return `<div class="store-detail-kpis">${cards}</div><section class="store-detail-block"><h3>بيانات المتجر</h3>${info}</section><section class="store-detail-block"><h3>شروط العمولة والإرجاع</h3><p class="muted">لا تحفظ الشروط إلا بعد توقيع التعاقد. العمولة الثابتة 15٪ من قيمة المنتجات فقط، ولا تشمل الشحن. يبدأ احتساب المهلة بعد إثبات تسليم موثوق، وليس بمجرد إدخال المتجر لحالة «تم التسليم».</p><p id="storeTermsError" class="platform-error" hidden></p><form id="storeCommercialTermsForm" class="platform-filters" data-store-id="${escStore(store.id)}"><label>العمولة: 15٪ من المنتجات (ثابتة)</label><label>كود المتجر في رقم التتبع (حروف إنجليزية كبيرة وأرقام) <input name="orderCode" type="text" minlength="2" maxlength="16" pattern="[A-Za-z][A-Za-z0-9]{1,15}" dir="ltr" autocapitalize="characters" autocomplete="off" value="${escStore(store.order_code || '')}" aria-label="كود المتجر في رقم التتبع"></label><label>مهلة الإرجاع/الاستبدال بالأيام <input name="returnWindowDays" type="number" min="1" max="365" step="1" required value="${store.return_window_days || ''}" aria-label="مدة مهلة الإرجاع بالأيام"></label><button class="ghost" type="submit">حفظ شروط العقد</button></form></section><section class="store-detail-block" id="storeAccountsBlock"><h3>حسابات المتجر</h3><p class="muted">الحسابات المسموح لها بدخول لوحة هذا المتجر ومتابعة طلباته. الربط وفكّه يُسجَّلان في سجل المنصة.</p><p id="storeAccountsError" class="platform-error" hidden></p><div id="storeAccountsBody"><p class="muted">جارٍ تحميل الحسابات…</p></div><form id="storeAccountForm" class="platform-filters" autocomplete="off"><input name="email" type="email" required maxlength="320" dir="ltr" placeholder="بريد حساب مسجّل ومؤكَّد في الموقع" aria-label="بريد الحساب"><button class="ghost" type="submit">ربط الحساب بالمتجر</button></form><p class="muted">الحساب لازم يكون مسجّلًا في الموقع وأكّد بريده. بعد الربط يصير حساب متجر ويفتح لوحة المتجر، ولا يستخدم «طلباتي» كعميل. حساب عميل له طلبات سابقة لا يُربط (استعمل بريدًا جديدًا للمتجر)، وعند فك آخر ربط يرجع حساب عميل عاديًا.</p></section>`;
 }
 function renderCatalogRows(rows) {
   return (rows || []).map(row => {
@@ -339,6 +339,13 @@ async function storeAccountsRequest(method, payload, query) {
   if (!response.ok || !data || data.ok === false) throw new Error(data && data.error || 'store_accounts_request_failed');
   return data;
 }
+/* The code goes only when the field holds a different one: an empty or unchanged field leaves the store's code as it is (a store with orders refuses a change). */
+function storeTermsPayload(storeId, returnWindowDays, orderCode, currentCode) {
+  const body = { storeId, commissionRate: 15, returnWindowDays };
+  const code = String(orderCode || '').trim().toUpperCase();
+  if (code && code !== String(currentCode || '').toUpperCase()) body.orderCode = code;
+  return body;
+}
 async function submitStoreTerms(form) {
   const store = stateStore.selected;
   const button = form.querySelector('button[type="submit"]');
@@ -348,7 +355,7 @@ async function submitStoreTerms(form) {
   if (button) button.disabled = true;
   error.hidden = true;
   try {
-    const response = await fetch('/api/platform-store-terms', { method: 'PUT', headers: { ...Portal.auth(), 'Content-Type': 'application/json' }, body: JSON.stringify({ storeId: store.id, commissionRate: 15, returnWindowDays }) });
+    const response = await fetch('/api/platform-store-terms', { method: 'PUT', headers: { ...Portal.auth(), 'Content-Type': 'application/json' }, body: JSON.stringify(storeTermsPayload(store.id, returnWindowDays, form.elements.orderCode && form.elements.orderCode.value, store.order_code)) });
     const data = await response.json();
     if (!response.ok || !data.ok) throw new Error(data.error || 'store_terms_update_failed');
     Portal.toast('تم حفظ عمولة 15٪ ومدة الإرجاع لهذا المتجر.', 'info');
