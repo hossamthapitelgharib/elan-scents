@@ -54,7 +54,10 @@ begin
   -- A store is orderable only once the owner has set its return window (14 is only a synthetic value for this test, rolled back with the rest).
   perform public.platform_set_store_commercial_terms(v_a, 14, null);
   perform public.platform_set_store_commercial_terms(v_b, 14, null);
-  select * into pa1 from public.store_products where store_id = v_a order by id limit 1;
+  -- The platform offers each size at its cheapest store only, so the row to order must be one store A actually wins (the live catalog decides which).
+  select sp.* into pa1 from public.store_products sp
+  join public.catalog_platform_offers po on po.store_product_id = sp.id and po.store_id = v_a
+  order by sp.id limit 1;
   select * into pa2 from public.store_products where store_id = v_a and id <> pa1.id order by id limit 1;
   select * into pb1 from public.store_products where store_id = v_b order by id limit 1;
   assert pa1.id is not null and pa2.id is not null and pb1.id is not null, 'each store has catalog rows';
@@ -155,7 +158,8 @@ begin
   assert (select role from public.profiles where id = u_order) = 'customer', 'the refused customer keeps his role';
   select count(*) into v_n from public.store_accounts where user_id in (u_order, u_unconf, u_admin);
   assert v_n = 0, 'the refusals linked nothing';
-  assert (select count(*) from public.platform_audit_log) = 0, 'the refusals wrote no audit row';
+  -- (setting a store's commercial terms above writes its own audit rows, so only the account actions are counted)
+  assert (select count(*) from public.platform_audit_log where action like 'store_account_%') = 0, 'the refusals wrote no audit row';
 
   v_res := public.platform_link_store_account(v_a, '  CLEAN-1@Example.Invalid ', u_admin);
   assert not (v_res->>'already_linked')::boolean, 'the first link is new';
