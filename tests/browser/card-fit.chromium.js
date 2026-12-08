@@ -214,9 +214,10 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
       });
       assert.deepEqual(got.ink, [0, 0, 0], 'no name, no line of words, no «استعرض المجموعة» is drawn on a category card');
       assert.deepEqual(got.fade, ['none', 'none', 'none'], 'and no dark fade over the picture');
-      assert.equal(got.subInCard, false, 'the arrow is no longer under the Masterpieces card');
-      assert.ok(got.subShown, 'the arrow is shown'); assert.deepEqual(got.order, [true, true], 'after the title and before the card');
-      assert.ok(got.subTop < got.cardTop, 'above the card');
+      assert.equal(got.subInCard, false, 'the arrow is not under the Masterpieces card');
+      /* owner, 6 Dec 2026: «delete the arrow and the oval under Masterpieces»: it is not drawn at all (the title and the card are 10px apart; section-titles.chromium.js measures that) */
+      assert.ok(!got.subShown, 'and it is not shown under the title either');
+      assert.ok(got.h3Top < got.cardTop, 'the title is above the card');
     } finally { await context.close(); }
   });
 }
@@ -304,6 +305,40 @@ test('a category card whose picture is deleted and replaced never shows an old p
       const blink = await page.evaluate((id) => { const L = ElanDesignLayer; L.applyEdits(); const e = L.elements().find((x) => x.id === id), n = e.el.querySelector('.artbg img'); return { visibility: getComputedStyle(n).visibility, complete: n.complete }; }, id);
       assert.equal(blink.visibility, 'visible', id + ': a repaint keeps an already loaded picture on screen (no blank frame)');
       await design(null);
+    }
+  } finally { await context.close(); }
+});
+
+/* Owner, 2026-12-06: «the pictures on the notes and occasions cards are much darker than the originals, there was a fog on them». The fade that made the name readable sat over the picture; with a white picture in a card the bottom corner must stay white. */
+test('the notes and occasions cards show their picture as uploaded: no fade over it, on the home page and on the page of the section, and the name stays', async () => {
+  const { context, page } = await visit(H.WIDTHS[0]);
+  try {
+    for (const id of ['occ', 'notes']) {
+      const out = await page.evaluate(async (sec) => {
+        const card = document.querySelector('#' + sec + ' .card.art');
+        if (!card) return { missing: true };
+        card.scrollIntoView({ block: 'center' });
+        const bg = card.querySelector('.artbg'); let img = bg.querySelector('img');
+        if (!img) { bg.innerHTML = '<img alt="">'; img = bg.querySelector('img'); }
+        img.loading = 'eager'; img.removeAttribute('srcset');
+        const k = document.createElement('canvas'); k.width = 200; k.height = 200; const x = k.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 200, 200);
+        img.src = k.toDataURL('image/png'); await img.decode().catch(() => {});
+        return { after: getComputedStyle(card, '::after').display, name: card.querySelector('h4') && card.querySelector('h4').textContent.length > 0 };
+      }, id);
+      assert.ok(!out.missing, id + ' has an art card');
+      assert.equal(out.after, 'none', id + ': nothing is drawn over the picture');
+      assert.ok(out.name, id + ': the name stays');
+      const handle = await page.$('#' + id + ' .card.art');
+      await handle.scrollIntoViewIfNeeded();
+      const png = await handle.screenshot();
+      const px = await page.evaluate(async (b64) => {
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height; const c = cv.getContext('2d'); c.drawImage(bmp, 0, 0);
+        const at = (xx, yy) => { const d = c.getImageData(xx, yy, 1, 1).data; return (d[0] + d[1] + d[2]) / 3; };
+        const w = bmp.width, h = bmp.height;
+        return [at(10, h - 10), at(w - 10, h - 10), at(w / 2, 10)];
+      }, png.toString('base64'));
+      assert.ok(Math.max(px[0], px[1]) >= 240, id + ': a white picture is still white at the bottom of its card (a fade would make it about 70): ' + px.join(', '));
     }
   } finally { await context.close(); }
 });

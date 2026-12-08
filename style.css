@@ -1101,3 +1101,24 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 /* The store's description on the perfume page is the store's own text, shown as it wrote it (owner, 5 Dec 2026): its lines and paragraphs stay as written
    and a long word or link breaks instead of widening the page. Nothing of ours is added to it or taken out. */
 .pd .pdt { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---------- Notes and Occasions: the picture is shown as it was uploaded (owner, 2026-12-06) ----------
+   «The pictures on the notes and occasions cards are much darker than the originals, there was a fog on them»: the fade that made the white name readable
+   (transparent at 35% to rgba(20,12,4,.72) at the bottom, and a second one at .62 in style-3.css) sat over every one of them, on the home page and on the page of the section. It is gone,
+   as it went from the Categories cards on 22 Nov. The name stays (the owner did not ask to hide it); with nothing behind it, a stronger shadow keeps it readable on a light picture. */
+#notes .card.art::after,
+#occ .card.art::after,
+#view .taxo-notes .card.art::after,
+#view .taxo-occ .card.art::after { display: none !important; }
+#notes .card.art h4,
+#notes .card.art small,
+#notes .card.art .st,
+#occ .card.art h4,
+#occ .card.art small,
+#occ .card.art .st,
+#view .taxo-notes .card.art h4,
+#view .taxo-notes .card.art small,
+#view .taxo-notes .card.art .st,
+#view .taxo-occ .card.art h4,
+#view .taxo-occ .card.art small,
+#view .taxo-occ .card.art .st { text-shadow: 0 1px 3px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .35) !important; }

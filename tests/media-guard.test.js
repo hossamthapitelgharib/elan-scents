@@ -321,3 +321,8 @@ test('the header after the hero is FROSTED GLASS, the counters have their own co
   assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(40,44,52,\.34\)!important;/, 'frosted: a veil over a strong blur, not a flat colour (owner: «زجاج مسنفر»)');
   assert.match(s3, /backdrop-filter:blur\(22px\) saturate\(1\.5\)/);
 });
+test('the notes and occasions cards show their picture as uploaded: no fade over it, and the name keeps a shadow of its own (owner, 6 Dec 2026; card-fit.chromium.js measures the pixels)', () => {
+  const css = read('style.css');
+  assert.match(css, /#notes \.card\.art::after,\s*#occ \.card\.art::after,\s*#view \.taxo-notes \.card\.art::after,\s*#view \.taxo-occ \.card\.art::after \{ display: none !important; \}/, 'the dark fade («the fog») is not drawn over a notes or occasions card, on the home page or on the section page');
+  assert.match(css, /#view \.taxo-occ \.card\.art \.st \{ text-shadow: 0 1px 3px rgba\(0, 0, 0, \.85\)/, 'the name stays and is read by its own shadow, not by a fade');
+});
