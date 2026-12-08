@@ -34,6 +34,12 @@ const AdminAlerts = (() => {
     payment_unmatched: { label: 'إشعار دفع بلا طلب مطابق', sound: true, href: '#payments', tone: 'warn' },
     payment_unsupported: { label: 'حدث دفع لا يُعالَج', sound: false, href: '#payments', tone: 'info' },
     order_discrepancy: { label: 'حالة اختلاف في طلب', sound: true, href: '#payments', tone: 'warn' },
+    /* Stage 3: a case nobody has closed is announced again every 30 minutes (a new message each round, so the sound repeats; the older unread one is read), until it is closed by evidence. */
+    order_discrepancy_reminder: { label: 'تذكير: حالة اختلاف ما زالت مفتوحة', sound: true, href: '#payments', tone: 'warn' },
+    /* The second notice of an order is mandatory: the merchant is reminded every three hours for three days (a failed reminder is only reported, so it stays silent);
+       when the time is over the case is opened and the store is frozen, which is heard. */
+    second_notice_reminder: { label: 'تذكير المتجر بإشعاره الثاني', sound: false, href: '#payments', tone: 'info' },
+    store_frozen: { label: 'متجر جُمّد', sound: true, href: '#payments', tone: 'warn' },
     /* The same, for the merchants' carrier channels: a notice on a channel nobody has switched on, one that names no order of that store, and a lost or damaged shipment. */
     carrier_channel_test: { label: 'إشعار على قناة شحن لم تُفعَّل', sound: true, href: '#payments', tone: 'warn' },
     carrier_unmatched: { label: 'إشعار شحن بلا طلب مطابق', sound: true, href: '#payments', tone: 'warn' },

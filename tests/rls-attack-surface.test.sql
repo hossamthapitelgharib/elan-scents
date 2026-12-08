@@ -248,13 +248,13 @@ begin
   -- Phase 2 (payment, merchant notices, shipping), the catalog waiting room (brand aliases, perfumes waiting for a brand card) and the owner's catalog decisions
   -- (which doubtful products are bundles, 25 Nov 2026): these tables are server-only. Neither a customer, a store admin nor a visitor can
   -- read or write them through the data API; the platform's first notice, the payments and the shipment events are reached only through the checked APIs.
-  for v_bad in select unnest(array['order_payments', 'order_payment_events', 'platform_order_notices', 'store_shipment_events', 'order_drafts', 'merchant_deliveries', 'merchant_delivery_attempts', 'payment_windows', 'store_payment_channels', 'payment_channel_log', 'order_discrepancies', 'order_discrepancy_entries', 'store_carrier_channels', 'carrier_notice_log', 'second_notice_chase', 'store_freezes', 'catalog_owner_decisions', 'catalog_sync_runs', 'catalog_waiting_items', 'catalog_brand_aliases'])
+  for v_bad in select unnest(array['order_payments', 'order_payment_events', 'platform_order_notices', 'store_shipment_events', 'order_drafts', 'merchant_deliveries', 'merchant_delivery_attempts', 'payment_windows', 'store_payment_channels', 'payment_channel_log', 'order_discrepancies', 'order_discrepancy_entries', 'store_carrier_channels', 'carrier_notice_log', 'second_notice_chase', 'store_freezes', 'discrepancy_alert_state', 'catalog_owner_decisions', 'catalog_sync_runs', 'catalog_waiting_items', 'catalog_brand_aliases'])
   loop
     assert pg_temp.blocked(u_a, 'authenticated', format('select 1 from public.%I', v_bad)), 'A cannot read ' || v_bad;
     assert pg_temp.blocked(u_sx, 'authenticated', format('select 1 from public.%I', v_bad)), 'a store admin cannot read ' || v_bad || ' through the data API';
     assert pg_temp.blocked(null, 'anon', format('select 1 from public.%I', v_bad)), 'a visitor cannot read ' || v_bad;
     assert pg_temp.blocked(u_a, 'authenticated', format('delete from public.%I', v_bad)), 'A cannot delete from ' || v_bad;
-    assert pg_temp.blocked(u_sx, 'authenticated', format('update public.%1$I set %2$I = %2$I', v_bad, case when v_bad = 'second_notice_chase' then 'request_id' else 'id' end)), 'a store admin cannot change ' || v_bad;
+    assert pg_temp.blocked(u_sx, 'authenticated', format('update public.%1$I set %2$I = %2$I', v_bad, case when v_bad = 'second_notice_chase' then 'request_id' when v_bad = 'discrepancy_alert_state' then 'discrepancy_id' else 'id' end)), 'a store admin cannot change ' || v_bad;
   end loop;
   v_bad := null;
   assert pg_temp.blocked(u_sx, 'authenticated', $q$update public.store_order_requests set payment_status = 'paid', paid_at = now()$q$), 'a store admin cannot mark an order paid';
