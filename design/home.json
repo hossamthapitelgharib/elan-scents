@@ -193,7 +193,7 @@
       },
       "ref": "x-q9wck",
       "kind": "section",
-      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/5e5d5b1b47a103e250d6.png",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/ec902adcaad0cd76b629.png",
       "group": "g-tyg7t"
     },
     {
@@ -217,7 +217,6 @@
       },
       "ref": "x-pvy39",
       "kind": "section",
-      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/2b60fb81f0ff178f059e.jpg",
       "group": "g-tyg7t"
     },
     {
@@ -265,7 +264,7 @@
       },
       "ref": "x-fwp82",
       "kind": "section",
-      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/7abf2b73b27d6cf2d065.png",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/eab22f310223d5242884.png",
       "group": "g-rlt8h"
     },
     {
@@ -672,7 +671,9 @@
         }
       },
       "card:1qbuy4t": {
-        "noMedia": true
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/25e830d1c9c9e0a04229.png"
+        }
       },
       "card:l18wkx": {
         "style": {
