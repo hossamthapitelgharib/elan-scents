@@ -953,7 +953,6 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid,
 .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid {
   box-sizing: border-box;
-  padding-inline: var(--cp, 16px) !important;
   scroll-padding-inline: var(--cp, 16px);
 }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:first-child,

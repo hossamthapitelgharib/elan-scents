@@ -17,7 +17,7 @@ test('art cards have no blanket fade over the uploaded artwork', () => {
 });
 
 test('horizontal perfume rows have scroll-edge insets and no auto-margin crop', () => {
-  assert.match(css, /\.elan-pcards\[data-elan-layout="row"\] \.grid\.section-perfume-grid,[\s\S]*?padding-inline:\s*var\(--cp, 16px\)\s*!important;/);
+  assert.match(css, /\.elan-pcards\[data-elan-layout="row"\] \.grid\.section-perfume-grid,[\s\S]*?scroll-padding-inline:\s*var\(--cp, 16px\);/);
   assert.match(css, /\.elan-pcards\[data-elan-layout="strip"\] \.grid\.section-perfume-grid > \.card\.pf:last-child[\s\S]*?margin-inline:\s*0\s*!important;/);
 });
 
