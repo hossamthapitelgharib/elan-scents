@@ -668,7 +668,7 @@ img,svg{max-width:100%;height:auto}img{display:block}
 button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid #c8962a;outline-offset:2px}
 #hero{height:var(--hero-h)}
-@supports not (backdrop-filter:blur(1px)){header,#sheet{background:rgba(255,255,255,.96)!important}}
+@supports not (backdrop-filter:blur(1px)){#sheet{background:rgba(255,255,255,.96)!important}}
 @supports not (scrollbar-gutter:stable){html{overflow-y:scroll}}
 .orders-list{display:grid;gap:8px}.order-card{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:12px;border:1px solid #e6d9b6;border-radius:12px;background:#fff}.order-card div{display:grid;gap:2px}.order-card small{color:var(--gray);font-size:11px}.order-status{color:var(--gold3);font-size:11px;font-weight:600;align-self:center}
 @media(max-width:680px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid .card{min-width:0}}
@@ -1122,3 +1122,74 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 #view .taxo-occ .card.art h4,
 #view .taxo-occ .card.art small,
 #view .taxo-occ .card.art .st { text-shadow: 0 1px 3px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .35) !important; }
+
+
+/* ---------- Storefront header: one continuous Afnan-style gradient ----------
+   A single fixed, full-width wash sits behind both the announcement strip and the existing Élan header. The header elements and
+   their order/sizing stay untouched; the palette no longer changes with the hero, product cards, scrolling, or inner pages. */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: auto;
+  width: 100vw;
+  z-index: 19;
+  height: 176px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(22, 23, 23, .72) 0%,
+    rgba(63, 63, 61, .57) 43%,
+    rgba(135, 133, 127, .38) 76%,
+    rgba(231, 230, 226, .06) 100%
+  );
+}
+#bar {
+  color: #fff !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html body:is(:not(.hd-over), .inner) header,
+html body.hd-over header {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transition: padding .3s !important;
+}
+html:not(.elan-editing) #bar .gold,
+header .ic button,
+header #lg,
+header .logo b.gold,
+header .logo span,
+header .logo small {
+  background: none !important;
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  filter: none !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+#bar .gold { font-weight: 700; }
+header .ic button {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+header .ic svg { stroke: #fff !important; filter: none !important; }
+header .logo small { -webkit-text-stroke: .5px #fff !important; }
+header button[data-n]:not([data-n="0"])::after {
+  background: none !important;
+  color: #fff !important;
+  text-shadow: none !important;
+}
+
+/* Legacy hero selectors used !important on the old tagline halo; neutralize those exact states after them. */
+html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo small,
+html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo small,
+html body.hd-pic:is(:not(.hd-over), .inner) header .logo small {
+  text-shadow: none !important;
+}

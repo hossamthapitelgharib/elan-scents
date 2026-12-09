@@ -29,7 +29,7 @@ function tone({ heroBottom, headerTop = 40, headerHeight = 54, hero = true, clas
   return { set, changes, ctx };
 }
 
-test('the header turns gold when the hero ends under its middle, the strip when the hero ends under the strip', () => {
+test('the legacy hero-position state still tracks scrolling for layout, while the final header palette is independent', () => {
   // header middle = 40 + 27 = 67
   assert.deepEqual([...tone({ heroBottom: 600 }).set].sort(), ['bar-over', 'hd-over']);
   assert.deepEqual([...tone({ heroBottom: 80 }).set].sort(), ['bar-over', 'hd-over']);
@@ -52,7 +52,7 @@ test('the scroll handler uses the hero position measured once, not a fresh measu
   assert.doesNotMatch(handler, /getBoundingClientRect|offsetHeight|offsetTop/, 'nothing in the scroll handler forces a layout');
 });
 
-test('no hero in the page (inner pages hide it) means gold, and nothing is touched when the state did not change', () => {
+test('hidden or absent hero states refresh cleanly without changing the final header palette', () => {
   assert.deepEqual([...tone({ hero: false, classes: ['hd-over', 'bar-over'] }).set].sort(), ['bar-over', 'hd-over'], 'no hero element at all: left as it was, never thrown');
   assert.deepEqual([...tone({ heroBottom: 0, classes: ['hd-over', 'bar-over'] }).set], [], 'a hidden hero reports 0: gold');
   assert.deepEqual(tone({ heroBottom: 600, classes: ['hd-over', 'bar-over'] }).changes, [], 'same state: no class write, so the observer cannot loop');
@@ -66,18 +66,23 @@ test('the hero position is measured again when the page changes shape: resize, l
   assert.match(core, /function hdSoon\(\)\{if\(!hdUT\)hdUT=setTimeout\(function\(\)\{hdUT=0;hdUnder\(\)\},90\)\}/, 'hdUnder() runs at most once per 90ms, not on every scroll event');
 });
 
-test('header icons, EN and the strip are white only with a hero that has media, and the gold gradient otherwise', () => {
-  assert.match(index, /<linearGradient id="gh" gradientUnits="userSpaceOnUse"/);
-  assert.match(base, /body:has\(#gh\) header \.ic svg\{stroke:url\(#gh\)\}/);
-  assert.match(base, /body\.hd-over:not\(\.inner\):has\(#hero\[data-media\]\) header \.ic svg\{stroke:#fff\}/);
-  assert.match(base, /body\.hd-over:not\(\.inner\):has\(#hero\[data-media\]\) header #lg\{[^}]*-webkit-text-fill-color:#fff/);
-  assert.match(base, /body\.bar-over:not\(\.inner\):has\(#hero\[data-media\]\) #bar \.gold\{[^}]*-webkit-text-fill-color:#fff/);
-  assert.match(base, /#lg\{background:linear-gradient\([^}]*background-clip:text/);
+test('header icons, logo, tagline, language and strip are fixed white in the final stylesheet', () => {
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  assert.match(final, /body::before\s*\{[^}]*position:\s*fixed[^}]*background:\s*linear-gradient/);
+  assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
+  assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
+  const colors = final.slice(final.indexOf('#bar .gold,'), final.indexOf('}', final.indexOf('#bar .gold,')) + 1);
+  assert.match(colors, /header \.logo b\.gold/);
+  assert.match(colors, /header \.logo span/);
+  assert.match(colors, /header \.logo small/);
+  assert.match(colors, /color: #fff !important/);
+  assert.match(colors, /-webkit-text-fill-color: #fff !important/);
+  assert.match(final, /header \.ic svg \{ stroke: #fff !important/);
   const headerHtml = index.slice(index.indexOf('<header>'), index.indexOf('</header>'));
-  assert.doesNotMatch(headerHtml, /url\(#gh\)/, 'the gradient comes from CSS so pages without #gh keep their currentColor icons');
+  assert.doesNotMatch(headerHtml, /url\(#gh\)/, 'the existing header markup and icon order remain intact');
 });
 
-test('the tagline is plain black in the header, the menu page and the About section', () => {
+test('the final header tagline is white while the menu and About taglines keep their own black baseline', () => {
   const rule = base.match(/header \.logo small,#menu \.logo small,\.alogo \.logo small\{[^}]*\}/)[0];
   assert.match(rule, /color:#000!important/);
   assert.match(rule, /-webkit-text-fill-color:#000!important/);
@@ -85,6 +90,10 @@ test('the tagline is plain black in the header, the menu page and the About sect
   assert.match(rule, /filter:none!important/);
   assert.match(rule, /text-shadow:none!important/);
   assert.doesNotMatch(rule, /footer/);
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  assert.match(final, /header \.logo small/);
+  assert.match(final, /color: #fff !important/);
+  assert.match(final, /-webkit-text-stroke: \.5px #fff !important/);
 });
 
 test('no gold hairline before each section and no gold border on top of the footer', () => {

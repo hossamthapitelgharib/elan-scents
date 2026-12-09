@@ -277,23 +277,26 @@ test('hero CSS: no background of its own, the picture whole over a blurred copy,
   assert.doesNotMatch(top + base, /#hero\s*\{[^}]*background:\s*#(?!fff\b)[0-9a-f]{3,6}/i, 'no dark placeholder either');
 });
 
-test('header colours turn white only once the hero picture is in (never white on a bare page)', () => {
-  for (const selector of ['header \\.ic svg\\{stroke:#fff\\}', 'header #lg\\{', '#bar \\.gold\\{', 'header button\\[data-n\\]']) {
-    const found = base.match(new RegExp('html:not\\(\\.hero-pending\\) body\\.(?:hd|bar)-over:not\\(\\.inner\\):has\\(#hero\\[data-media\\]\\) ' + selector));
-    assert.ok(found, selector);
-  }
+test('the header colours are independent of whether a hero picture has loaded', () => {
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  assert.match(final, /body::before\s*\{[^}]*position:\s*fixed[^}]*background:\s*linear-gradient/);
+  assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
+  assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
+  assert.match(final, /color: #fff !important/);
+  assert.match(final, /-webkit-text-fill-color: #fff !important/);
+  assert.match(final, /header \.ic svg \{ stroke: #fff !important/);
 });
 
-test('the veil and the white header colours go with the hero picture hero-early.js knows about, not with the later data-media mark', () => {
+test('hero image readiness still controls only the hero media, not the fixed header palette', () => {
   assert.match(top, /html:not\(\.hero-img\) #hero:not\(\[data-media\]\) \.hero-overlay \{\s*display: none !important;/);
   assert.doesNotMatch(top, /(^|\n)#hero:not\(\[data-media\]\)/, 'every no-media look is switched off when a hero picture is on its way');
-  for (const selector of ['header #lg\\{', '#bar \\.gold\\{', 'header button\\[data-n\\]']) {
-    assert.ok(new RegExp('\\nhtml\\.hero-img:not\\(\\.hero-pending\\) body\\.(?:hd|bar)-over:not\\(\\.inner\\) ' + selector).test(base), selector);
-  }
-  // The icons need body:has(#gh): the gold icon rule carries that id in its specificity, and without it this white state lost to it
-  // until design-layer.js wrote data-media (a beat after the logo's words turned white).
-  assert.ok(base.includes('\nhtml.hero-img:not(.hero-pending) body:has(#gh).hd-over:not(.inner) header .ic svg{stroke:#fff}'));
-  assert.ok(base.includes('\nbody:has(#gh) header .ic svg{stroke:url(#gh)}'), 'the premise: the gold rule it has to beat');
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  assert.match(final, /header \.logo b\.gold/);
+  assert.match(final, /header \.logo span/);
+  assert.match(final, /header \.logo small/);
+  assert.match(final, /#bar \.gold/);
+  const colors = final.slice(final.indexOf('#bar .gold,'), final.indexOf('}', final.indexOf('#bar .gold,')) + 1);
+  assert.doesNotMatch(colors, /hero-img|hero-pending|hd-pic|bar-over|hd-over/);
 });
 
 test('the Cloudflare build sends the hero picture as a Link preload header on the storefront page', () => {
@@ -391,12 +394,11 @@ test('the faces of the logo, the tagline and the strip are preloaded, so the log
   assert.ok(head.indexOf('rel="preload" href="/assets/fonts/') < head.indexOf('<link rel="stylesheet"'), 'before the stylesheets, so the fetch starts first');
 });
 
-test('header counters are only a number: no circle, no fill, gold on the page and white over the hero', () => {
-  const rule = base.match(/header button\[data-n\]:not\(\[data-n="0"\]\):after\{[^}]*\}/)[0];
-  assert.match(rule, /background:none/);
-  assert.match(rule, /border-radius:0/);
-  assert.match(rule, /color:#a37e2c/);
-  assert.doesNotMatch(rule, /#c8962a|box-shadow/);
+test('header counters remain white numbers with no capsule background in every state', () => {
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  assert.match(final, /header button\[data-n\]:not\(\[data-n="0"\]\)::after\s*\{[^}]*background: none !important/);
+  assert.match(final, /header button\[data-n\]:not\(\[data-n="0"\]\)::after\s*\{[^}]*color: #fff !important/);
+  assert.match(final, /header button\[data-n\]:not\(\[data-n="0"\]\)::after\s*\{[^}]*text-shadow: none !important/);
   assert.match(base, /content:attr\(data-n\)/, 'the number still comes from data-n');
 });
 
