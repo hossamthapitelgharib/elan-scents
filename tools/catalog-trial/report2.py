@@ -65,3 +65,7 @@ json.dump([(s,r) for s,r in wait],open('waiting.json','w',encoding='utf-8'),ensu
 import random; random.seed(2)
 print('--- sample rejected unknown-brand titles:',[t for s,t,rs in rej if any('unknown' in x for x in rs)][:12])
 print('--- sample bundle/set:',[t for s,t,rs in rej if any('bundle' in x for x in rs)][:14])
+# every refused product with its reasons, for a diagnostic run on a GitHub runner (scripts/store-feed-probe.js's workflow); silent otherwise
+import os
+if os.environ.get('CATALOG_PRINT_REJECTED'):
+    for s,t,rs in rej: print('REJ|%s|%s|%s' % (s, ' ; '.join(rs), t[:70]))

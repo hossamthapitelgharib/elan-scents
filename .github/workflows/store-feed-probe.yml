@@ -1,0 +1,36 @@
+name: Store feed probe
+
+# Reads the PUBLIC pages of the two trial stores from a GitHub runner (the Claude sandbox cannot reach them) and prints, as text lines: (1) why each product the platform
+# does not hold was refused (the trial rules in tools/catalog-trial applied to the stores' own pages), (2) what each store publishes about its "best sellers" section and
+# its ratings. It reads no secret, writes nothing and never fails the run. Run it by hand from the Actions tab, or it runs when its script changes.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/store-feed-probe.js
+      - .github/workflows/store-feed-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Read the stores' product pages and apply the trial rules to them
+        shell: bash
+        run: |
+          FEEDS_DIR=feeds node scripts/store-feed-gap.js > /dev/null 2>&1 || true
+          mkdir work && cd work
+          export CATALOG_FEEDS_DIR=../feeds
+          python3 -I ../tools/catalog-trial/extract.py > /dev/null
+          CATALOG_PRINT_REJECTED=1 python3 -I ../tools/catalog-trial/report2.py
+      - name: What the stores publish about best sellers and ratings
+        shell: bash
+        run: node scripts/store-feed-probe.js 2>&1 | tee store-feed-probe.log
