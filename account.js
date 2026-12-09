@@ -20,8 +20,19 @@ const shippingBadgeA = status => { const value = shippingA[status] || ['غير �
 const numA = amount => { const n = Number(amount); return (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
 const currencyA = currency => (!currency || currency === 'EGP' ? 'ج.م' : String(currency));
 const moneyA = (amount, currency = 'EGP') => `${numA(amount)} ${escA(currencyA(currency))}`;
-const stateA = request => { const restoration = (request.store_order_cart_restorations || [])[0]; if (restoration && restoration.status === 'restored') return 'restored'; return request.status || 'awaiting_store_confirmation'; };
 const shipmentA = request => (request.store_shipments || [])[0] || null;
+// «وصل» is the carrier's word, never the store's (docs/purchase-flow-final.ar.md, rule 3 and step 10). The status «completed» is what the store's own
+// second notice writes, so on its own it does not tell the customer the parcel arrived: it counts only once the platform holds the carrier's delivery
+// (delivery_verified_at). Until then the order is shown where its shipment really is.
+const deliveryVerifiedA = request => { const shipment = shipmentA(request); return !!(shipment && shipment.delivery_verified_at); };
+const stateA = request => {
+  const restoration = (request.store_order_cart_restorations || [])[0];
+  if (restoration && restoration.status === 'restored') return 'restored';
+  const status = request.status || 'awaiting_store_confirmation';
+  if (status !== 'completed' || deliveryVerifiedA(request)) return status;
+  const shipment = shipmentA(request);
+  return shipment && ['handed_to_carrier', 'in_transit', 'out_for_delivery', 'delayed', 'delivered'].includes(shipment.shipping_status) ? 'shipped' : 'processing';
+};
 // There is no cancel button on this page: the customer never cancels an order from here (docs/purchase-flow-final.ar.md). «طلباتي» only RECORDS what
 // happened. An unpaid order ends only by the store turning it down, the store not answering, or the payment window ending before a payment: closed,
 // cancelled, left untouched for the idle time, or ended at the store. All of those last are the customer's own doing in the platform's words.

@@ -59,14 +59,36 @@ test('an open order shows its sentence, the steps and the total; a finished one 
   assert.equal((open.match(/data-reorder/g) || []).length, 1);
   assert.match(open.slice(open.indexOf('<details')), /data-reorder/, 'for an open order "order again" waits inside the details');
 
-  for (const status of ['delivered', 'completed', 'store_cancelled', 'store_rejected', 'cancelled']) {
-    const done = card(p, order({ status }));
+  // «completed» is what the store's own notice writes, so it joins the finished ones only with the carrier's delivery on record (the test after this one).
+  const carrierDelivered = { store_shipments: [{ shipping_status: 'delivered', carrier_name: 'Test Carrier', tracking_code: 'TC-1', delivery_verified_at: '2026-12-01T10:00:00Z' }] };
+  for (const [status, extra] of [['delivered', {}], ['completed', carrierDelivered], ['store_cancelled', {}], ['store_rejected', {}], ['cancelled', {}]]) {
+    const done = card(p, order({ status, ...extra }));
     assert.match(done, /class="acct-order is-past"/, status);
     assert.equal(done.includes('acct-steps'), false, `${status}: no steps once it is over`);
     assert.match(done, /class="badge/);
     assert.match(done.slice(0, done.indexOf('<details')), /data-reorder/, `${status}: "order again" is visible without opening anything`);
     assert.match(done, /ELN-TEST-0001/, 'the number is on the row (the search by number relies on it)');
   }
+});
+
+test('"arrived" is the carrier\'s word: a store notice that says completed does not tell the customer the parcel arrived until the platform holds the carrier\'s delivery', () => {
+  const p = load();
+  const sent = { shipping_status: 'handed_to_carrier', carrier_name: 'Test Carrier', tracking_code: 'TC-1' };
+  // completed written by the store's notice, the parcel still with the carrier: an open order, on the third step, not a finished one
+  const open = card(p, order({ status: 'completed', store_shipments: [sent] }));
+  assert.match(open, /class="acct-order is-active"/);
+  assert.deepEqual(steps(open), ['done', 'done', 'done', 'current']);
+  assert.match(open, /<h3>طلبك في الطريق إليك<\/h3>/);
+  // completed with no shipment at all: the store is still preparing, nothing is on its way
+  const bare = card(p, order({ status: 'completed' }));
+  assert.match(bare, /class="acct-order is-active"/);
+  assert.deepEqual(steps(bare), ['done', 'done', 'current', 'todo']);
+  // a shipment the store has only prepared does not move the order past the third step either
+  assert.deepEqual(steps(card(p, order({ status: 'completed', store_shipments: [{ ...sent, shipping_status: 'preparing' }] }))), ['done', 'done', 'current', 'todo']);
+  // the carrier's delivery on record: now it is finished and the fourth step is done
+  const done = card(p, order({ status: 'completed', store_shipments: [{ ...sent, shipping_status: 'delivered', delivery_verified_at: '2026-12-01T10:00:00Z' }] }));
+  assert.match(done, /class="acct-order is-past"/);
+  assert.equal(p.run(`stageA(${JSON.stringify(order({ status: 'completed', store_shipments: [{ ...sent, shipping_status: 'delivered', delivery_verified_at: '2026-12-01T10:00:00Z' }] }))})`).join(), 'true,true,true,true');
 });
 
 test('the shipping box: the carrier\'s data when there is a shipment; what to expect while shipping is next; nothing otherwise', () => {
