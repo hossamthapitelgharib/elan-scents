@@ -145,6 +145,8 @@ html:not(.hero-img) #hero:not([data-media]) .hero-overlay {
 .card.art[data-no-media] {
   background: #fff !important;
   box-shadow: inset 0 0 0 1px #eadfc2 !important;
+  transform: none !important;
+  z-index: auto !important;
 }
 .card.art[data-no-media]:after {
   display: none !important;
@@ -782,11 +784,11 @@ html.hero-img #hero::after {
   background-repeat: no-repeat;
   background-position: center;
 }
-/* The blurred copy reaches 80px (about three blur radii) past every edge of the hero, which clips it: a blurred layer fades out over
-   that distance at its own edge, so with a smaller reach the fade fell inside the hero and showed the white page through as a lighter
-   stripe down both sides of the picture. */
-html.hero-img #hero::before { inset: -80px; background-size: cover; filter: blur(26px); }
+/* The uploaded picture is already the complete hero artwork. A second blurred copy and a dark veil changed its apparent sharpness and
+   colour even though the stored file was byte-for-byte identical to the upload, so the hero has one clean source of pixels only. */
+html.hero-img #hero::before { display: none !important; }
 html.hero-img #hero::after { background-size: contain; }
+html.hero-img #hero .hero-overlay { background: transparent !important; }
 /* Until the picture is in, none of it is drawn (a picture arriving in slices is never shown), and the veil and the white header colours
    wait too: when hero-early.js clears hero-pending they all appear in the same frame. On a repeat visit it is cleared before the
    first frame, so the first frame is the finished hero. */
@@ -945,6 +947,21 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 /* A strip with nothing in it (the perfumes under the Masterpieces card while no perfume is flagged for it; it used to hold an «awaiting» sentence 38px tall, the owner's 1 Dec 2026 objection to that
    wording) keeps only its 12px under the card, so the way to the next section is the same 54px, not 10px more for the padding above cards that are not there. */
 #main > section .strip:empty { padding-top: 0; }
+
+/* A horizontal perfume row must keep a real inset at both scroll edges. Auto margins on the first/last flex item made the RTL start
+   item move outside the viewport in the rows below the section cards. */
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid,
+.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid {
+  box-sizing: border-box;
+  padding-inline: var(--cp, 16px) !important;
+  scroll-padding-inline: var(--cp, 16px);
+}
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:first-child,
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:last-child,
+.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:first-child,
+.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:last-child {
+  margin-inline: 0 !important;
+}
 
 /* ---------- The page of Categories, Occasions or Notes: its cards (owner, 2026-11-26) ----------
    «الفئات» in the trail opens a page of the cards of the section, one per category, occasion or note: copies of the cards of the home page as they are drawn there now (app-core.js, homeCardCopy),
@@ -1140,6 +1157,10 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 #view .taxo-occ .card.art h4,
 #view .taxo-occ .card.art small,
 #view .taxo-occ .card.art .st { text-shadow: 0 1px 3px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .35) !important; }
+
+/* Art cards use their uploaded image without a blanket dark fade. Readability comes from the text shadow, while the image remains
+   faithful in section cards and the bundles/offers advertising cards. */
+.card.art::after { display: none !important; }
 
 
 /* ---------- Storefront header: one continuous Afnan-style gradient ----------

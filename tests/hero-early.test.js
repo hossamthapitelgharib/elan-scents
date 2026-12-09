@@ -230,8 +230,9 @@ test('a picture that is already here (repeat visit) clears the waiting state bef
   assert.deepEqual([...t.classes], ['hero-img'], 'the new one was complete too');
 });
 
-test('hero CSS: the blurred copy reaches past the hero so its fade is clipped, nothing is drawn while pending, and --app-vh has a first-frame value', () => {
-  assert.match(top, /html\.hero-img #hero::before \{ inset: -80px; background-size: cover; filter: blur\(26px\); \}/, 'bleed of about three blur radii: no lighter stripe at the page edges');
+test('hero CSS: the uploaded picture is drawn once without a blur or veil, nothing is drawn while pending, and --app-vh has a first-frame value', () => {
+  assert.match(top, /html\.hero-img #hero::before \{ display: none !important; \}/, 'the hero does not draw a blurred duplicate over the uploaded picture');
+  assert.match(top, /html\.hero-img #hero \.hero-overlay \{ background: transparent !important; \}/, 'the hero does not darken the uploaded picture');
   assert.match(top, /html\.hero-pending #hero::before,\s*html\.hero-pending #hero::after \{\s*visibility: hidden;/);
   assert.match(top, /:root \{ --app-vh: 1vh; \}\s*@supports \(height: 1svh\) \{ :root \{ --app-vh: 1svh; \} \}/, 'the hero height is the final one before app-core.js runs');
   assert.doesNotMatch(top + early, /hero-fade|--hero-ratio|mask-image/, 'no edge softening of the picture');
