@@ -11,16 +11,17 @@ const top = read('style.css');
 const headerHtml = index.slice(index.indexOf('<header>'), index.indexOf('</header>'));
 const px = (text, pattern) => Number((text.match(pattern) || [])[1]);
 
-test('the strip text above the header is the logo-like rich gold with no 3D look, and white while it sits over the hero picture', () => {
-  const rule = base.match(/#bar \.gold\{[^}]*\}/)[0];
-  assert.match(rule, /linear-gradient/);
-  assert.match(rule, /background-clip:text/);
-  assert.match(rule, /filter:none/);
-  assert.match(rule, /text-shadow:none/);
-  assert.doesNotMatch(rule, /#f0c04a|#f3c94f|#8a5e0c|#9a6b10/i, 'neither yellow nor brown');
-  const white = base.match(/body\.bar-over:not\(\.inner\):has\(#hero\[data-media\]\) #bar \.gold\{[^}]*\}/)[0];
-  assert.match(white, /-webkit-text-fill-color:#fff/);
-  assert.doesNotMatch(top, /#bar[^{]*\.gold[^{]*\{[^}]*gradient/);
+test('the final storefront override gives the strip words and header one flat white treatment', () => {
+  const i = top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------');
+  assert.ok(i >= 0, 'the final header layer is present');
+  assert.match(top.slice(i), /html:not\(\.elan-editing\) #bar \.gold,/, 'the storefront override leaves the editor free to format its top bar');
+  const rule = top.slice(top.indexOf('#bar .gold,', i), top.indexOf('}', top.indexOf('#bar .gold,', i)) + 1);
+  assert.match(rule, /header \.logo small/);
+  assert.match(rule, /background: none !important/);
+  assert.match(rule, /color: #fff !important/);
+  assert.match(rule, /-webkit-text-fill-color: #fff !important/);
+  assert.match(top.slice(i), /#bar\s*\{[^}]*background: transparent !important/);
+  assert.match(top.slice(i), /header\s*\{[^}]*background: transparent !important/);
 });
 
 test('header icons and the language button are flat: no gradient stroke, shadow or filter', () => {
@@ -31,17 +32,23 @@ test('header icons and the language button are flat: no gradient stroke, shadow 
   assert.match(base, /\.ic button\{[^}]*color:#a37e2c/);
   for (const css of [base, top]) {
     for (const rule of css.match(/[^{}]*(?:header \.ic|\.ic button|#lg)[^{}]*\{[^}]*\}/g) || []) {
-      assert.doesNotMatch(rule, /drop-shadow|text-shadow:\s*[^n\s;]|box-shadow|filter:\s*[^n\s;]/, rule);
+      for (const [, property, value] of rule.matchAll(/(filter|text-shadow|box-shadow)\s*:\s*([^;}]+)/gi)) {
+        assert.equal(value.trim().split(/\s+/)[0], 'none', property + ' is either absent or explicitly reset: ' + rule);
+      }
     }
   }
   const pulse = base.match(/@keyframes cartPulse\{[^@]*\}\}/)[0];
   assert.doesNotMatch(pulse, /drop-shadow|filter/);
 });
 
-test('the logo keeps its own gold effect while the rest of the header is flat', () => {
+test('legacy logo effects are neutralized in the final header layer without changing logo markup', () => {
   assert.match(base, /\.gold\{[^}]*filter:drop-shadow/);
   assert.match(headerHtml, /<b class="gold en">/);
   assert.match(base, /\.logo small\{[^}]*filter:drop-shadow/);
+  const i = top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------');
+  assert.match(top.slice(i), /header \.logo b\.gold/);
+  assert.match(top.slice(i), /filter: none !important/);
+  assert.match(top.slice(i), /text-shadow: none !important/);
 });
 
 test('header icons and the language button are bigger than before and the logo box is not squeezed', () => {

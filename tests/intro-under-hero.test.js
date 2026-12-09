@@ -91,21 +91,16 @@ test('the saved home design carries no white colour or old offset for the moved 
   }
 });
 
-test('header: the word Scents and the tagline are white over the hero and black after it', () => {
-  // Black everywhere by default (header, menu page, About), exactly as before.
-  assert.match(base, /header \.logo small,#menu \.logo small,\.alogo \.logo small\{[^}]*color:#000!important/);
+test('header: Scents and the tagline stay white in the final override, independent of hero state', () => {
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
   assert.match(base, /\.logo span\{font-size:16px;color:#111/);
-  // White only in the same states as the icons: over a hero that has its picture/video and is not still loading.
-  const gates = [
-    'html:not(.hero-pending) body.hd-over:not(.inner):has(#hero[data-media]) header .logo',
-    'html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo',
-  ];
-  for (const gate of gates) {
-    /* with the hair-line shadow of the header counters (owner, 2 Dec 2026: no halo behind the logo, so the white words carry their own thin shadow) */
-    assert.ok(base.includes(gate + ' span{color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}'), gate + ' span');
-    assert.ok(base.includes(gate + ' small{color:#fff!important;-webkit-text-fill-color:#fff!important;-webkit-text-stroke-color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)!important}'), gate + ' small');
-  }
-  assert.doesNotMatch(base, /#menu[^{]*\.logo (?:small|span)[^{]*hd-over/, 'the menu page keeps its black tagline');
+  const colors = final.slice(final.indexOf('#bar .gold,'), final.indexOf('}', final.indexOf('#bar .gold,')) + 1);
+  assert.match(colors, /header \.logo span/);
+  assert.match(colors, /header \.logo small/);
+  assert.match(colors, /color: #fff !important/);
+  assert.match(colors, /-webkit-text-fill-color: #fff !important/);
+  assert.match(final, /header \.logo small \{ -webkit-text-stroke: \.5px #fff !important; \}/);
+  assert.doesNotMatch(colors, /hd-pic|hero-img|hero-pending/);
 });
 
 test('the cart icon in the header is smaller than the others, the heart and the rest stay', () => {

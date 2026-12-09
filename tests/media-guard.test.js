@@ -147,14 +147,19 @@ test('«الرئيسية» of the trail returns to the place the visitor left th
   assert.match(core, /<div class="card wide art" data-go="col\|cats\|'\+i\+'">/, 'and the home Categories cards still link by position, so the ids of the owner\'s saved edits (hashed from that text) do not change');
 });
 
-test('«Élan», the word of the logo, is plain white over the hero and one deeper metallic gold everywhere else, with NO shade behind the logo, and the tagline is bigger and thicker (owner, 2 Dec 2026; header-logo-hero.chromium.js measures it)', () => {
+test('the logo keeps its metallic gold outside the header while the storefront header stays white in every state', () => {
   const s3 = read('style-3.css'), acct = read('account.css'), top = read('style.css');
   const stops = 'linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%)';
-  assert.ok(s3.includes('.logo b.gold{background:' + stops + ';-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 0 rgba(90,55,0,.35))}'), 'the word of the logo (header, menu, About section: all `.logo b.gold`) is the deeper metallic gold with a one-pixel edge, with no condition at all: the pale gold of 27 Nov (#ffe08a…) measured 1.8:1 on white and the owner called it bad on 2 Dec');
+  assert.ok(s3.includes('.logo b.gold{background:' + stops + ';-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 0 rgba(90,55,0,.35))}'), 'the menu and About logo retain their independent deeper metallic gold');
   assert.doesNotMatch(s3, /\.logo b\.gold\{[^}]*#ffe08a/, 'and the pale gold is gone from the word');
   assert.match(acct, /body\.acct \.acct-mark b \{[^}]*background: linear-gradient\(180deg, #e9c46a 0%, #c8962a 48%, #8a5e0c 52%, #b8861b 100%\)[^}]*filter: drop-shadow\(0 1px 0 rgba\(90, 55, 0, \.35\)\)/, 'the orders page carries the same stops');
   assert.doesNotMatch(acct.match(/body\.acct \.acct-mark b \{[^}]*\}/)[0], /#ffe08a|#f3c94f/i, 'and not the pale or the old ones');
-  assert.match(s3, /header \.logo b\.gold\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'over a hero that carries a picture the word is plain white with the hair-line shadow of the header counters (the owner\'s option 2)');
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  const colors = final.slice(final.indexOf('html:not(.elan-editing) #bar .gold,'), final.indexOf('}', final.indexOf('html:not(.elan-editing) #bar .gold,')) + 1);
+  assert.match(colors, /header \.logo b\.gold/);
+  assert.match(colors, /color: #fff !important/);
+  assert.match(colors, /-webkit-text-fill-color: #fff !important/);
+  assert.doesNotMatch(colors, /hd-over|hd-pic|bar-over|hero-img|hero-pending/);
   assert.doesNotMatch(s3, /header::before/, 'no shade behind the logo any more: the owner called it a dark halo (2 Dec)');
   assert.doesNotMatch(s3 + top + read('app-core.js'), /--hcut/, 'and the --hcut that cut it at the hero\'s edge is gone with it');
   assert.doesNotMatch(s3, /header \.logo::before/, 'no shade on .logo itself either');
@@ -263,23 +268,21 @@ test('ملاحظات المالك 7 ديسمبر 2026: كارت العطر بع�
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'logo-proportions.chromium.js')), 'the logo proportions have their browser test');
 });
 
-test('الهيدر فوق صور الكروت، و«Élan» الأكبر في القائمة وفي «عن إيلان»، وذهبي «اكتشف عطرك»، وأسماء إطارات الكروت في المحرر (owner, 2–4 Dec 2026)', () => {
+test('الهيدر فوق الكروت: طبقة تدرج واحدة، أسطح شفافة وعناصر بيضاء مع بقاء تخطيطات العلامة الأخرى', () => {
   const s3 = read('style-3.css');
-  /* the header after the hero is CLEAR GLASS, the one it has over the hero (owner, 2026-12-08, with a picture of the header over the hero: «this is what I want as the header background»; the 34% smoke veil of 6 Dec and the 60% dark veil of 5 Dec were «bad, grey»):
-     a 20% white veil under a strong blur, and the ELEMENTS follow what is under it (hd-pic, app-core.js hdUnder()): white with the hair-line shadow over a picture, the gold and black ones over the white page. No capsules, no solid bar, nothing dark. */
-  assert.doesNotMatch(s3, /header \.ic:before|header \.logo:before|\.86\)/, 'the capsules are gone for good (the owner called them awful)');
-  assert.match(s3, /\nhtml body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(255,255,255,\.2\)!important;-webkit-backdrop-filter:blur\(22px\) saturate\(1\.5\);backdrop-filter:blur\(22px\) saturate\(1\.5\)!important/, 'past the hero and on the inner pages the glass is the clear one (a 20% white veil) under a strong blur');
-  assert.doesNotMatch(s3, /rgba\(40,44,52|rgba\(24,32,44|rgba\(32,47,63,\.85\)|rgba\(32,19,4/, 'no grey veil, no grey-blue bar, no smoked brown');
-  assert.match(s3, /\nheader\{background:rgba\(255,255,255,calc\(var\(--p\)\*\.2\)\)!important;-webkit-backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\);backdrop-filter:blur\(calc\(var\(--p\)\*8px\)\)!important/, 'over the hero the clear glass (20% white, a blur growing with the scroll) is the base rule');
-  assert.match(s3, /html body:is\(:not\(\.bar-over\),\.inner\) #bar\{background:rgba\(255,255,255,\.2\);/, 'the strip above the header has the same glass once it is past the hero');
-  assert.match(core, /function hdUnder\(\)\{/, 'hdUnder() decides, from what is under the header, whether the elements are white (a picture) or gold (the white page)');
-  assert.match(s3, /html body\.hd-pic:is\(:not\(\.bar-over\),\.inner\) #bar \.gold\{background:none;color:#fff;-webkit-text-fill-color:#fff;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'over a picture the words of the strip are white, with the hair-line shadow the words have over the hero');
-  assert.match(s3, /html body\.hd-pic:has\(#gh\):is\(:not\(\.hd-over\),\.inner\) header \.ic svg\{stroke:#fff\}/, 'the icons are white over a picture');
-  assert.match(s3, /header #lg\{background:none;color:#fff;-webkit-text-fill-color:#fff\}/, 'EN is white over a picture');
-  assert.match(s3, /header \.logo b\.gold,\s*html body\.hd-pic:is\(:not\(\.hd-over\),\.inner\) header \.logo span\{background:none;color:#fff;-webkit-text-fill-color:#fff;filter:none;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'Élan and Scents are white over a picture, with the hair-line shadow they have over the hero');
-  assert.match(s3, /html body\.hd-pic:is\(:not\(\.hd-over\),\.inner\) header \.logo small\{color:#fff!important;-webkit-text-fill-color:#fff!important;/, 'and the tagline');
-  assert.match(s3, /html body\.hd-pic:is\(:not\(\.hd-over\),\.inner\) header button\[data-n\]:not\(\[data-n="0"\]\):after\{color:#fff;text-shadow:0 1px 2px rgba\(0,0,0,\.4\)\}/, 'and the counters, with the hair-line shadow');
-  /* the header gold is what is left for the hero that has no picture yet (the pending state), not the new look */
+  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  assert.equal((final.match(/body::before\s*\{/g) || []).length, 1, 'one fixed full-width layer, not a capsule per item');
+  assert.match(final, /body::before\s*\{[^}]*position:\s*fixed[^}]*height:\s*120px[^}]*pointer-events:\s*none[^}]*linear-gradient/);
+  assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important[^}]*backdrop-filter:\s*none !important/);
+  assert.match(final, /header\s*\{[^}]*background:\s*transparent !important[^}]*backdrop-filter:\s*none !important/);
+  assert.match(final, /color: #fff !important/);
+  assert.match(final, /-webkit-text-fill-color: #fff !important/);
+  assert.match(final, /header \.ic svg \{ stroke: #fff !important/);
+  assert.match(final, /header button\[data-n\]:not\(\[data-n="0"\]\)::after\s*\{[^}]*background: none !important/);
+  assert.doesNotMatch(final, /header \.ic:before|header \.logo:before/);
+  assert.match(css, /@supports not \(backdrop-filter:blur\(1px\)\)\{#sheet\{/,'fallback does not create a white panel behind the header');
+  assert.match(core, /function hdUnder\(\)\{/, 'legacy content detection may continue, but the final CSS no longer uses it to recolour the header');
+  /* «Masterpieces» is the gold of Élan (the logo's gold outside the header) */
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), /<linearGradient id="gh"[^>]*><stop offset="0" stop-color="#e6c35c"\/>/, 'the icons\' gold gradient is the original one');
   /* «Masterpieces» is the gold of Élan (the logo's gold for a white page) */
   assert.match(s3, /#master h3\{background:linear-gradient\(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%\);-webkit-background-clip:text;background-clip:text;color:transparent;/, 'the title of the Masterpieces section is the logo\'s gold');
@@ -333,12 +336,17 @@ test('«إنشاء إعلان عطر» (the old single-perfume tool, renamed) an
   assert.match(css, /\[data-elan-layout="strip"\] \.grid\.section-perfume-grid > \.card\.pf[^{]*\{ flex: 0 0 var\(--cw\) !important;/, 'a strip and a single row keep one line of full-size cards and swipe');
   for (const f of ['perfume-cards.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
 });
-test('the header after the hero is CLEAR GLASS with elements that follow what is under it, the counters have their own container under the hero, and the brands come before «سحر الخليج بين يديك» (owner, 5 Dec 2026; header-over-cards, header-logo-hero and storefront browser files run it)', () => {
-  const html = read('index.html'), s3 = read('style-3.css');
+test('the header has one continuous grey gradient in every state, and the counters and brands keep their page order', () => {
+  const html = read('index.html');
   assert.ok(html.indexOf('<div id="hero">') < html.indexOf('<div id="stats">') && html.indexOf('<div id="stats">') < html.indexOf('<div id="intro">'), 'hero, counters, then the title block (the page moves the title after the brands)');
   assert.match(layer, /function placeIntro\(\)/, 'the design layer keeps the title block after the brands whatever order a design saves');
-  assert.match(s3, /html body:is\(:not\(\.hd-over\),\.inner\) header\{background:rgba\(255,255,255,\.2\)!important;/, 'clear glass: a light veil over a strong blur, not a grey bar (owner, 8 Dec: «like the picture»)');
-  assert.match(s3, /backdrop-filter:blur\(22px\) saturate\(1\.5\)/);
+  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  assert.match(final, /body::before\s*\{[^}]*position:\s*fixed[^}]*width:\s*100vw[^}]*background:\s*linear-gradient/);
+  assert.equal((final.match(/body::before\s*\{/g) || []).length, 1, 'one global wash only, not separate header surfaces');
+  assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
+  assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
+  assert.match(final, /header \.ic svg \{ stroke: #fff !important/);
+  assert.doesNotMatch(final, /backdrop-filter:\s*blur\(/, 'no separate frosted-glass panel');
 });
 test('the notes and occasions cards show their picture as uploaded: no fade over it, and the name keeps a shadow of its own (owner, 6 Dec 2026; card-fit.chromium.js measures the pixels)', () => {
   const css = read('style.css');
