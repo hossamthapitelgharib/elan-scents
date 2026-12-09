@@ -51,7 +51,7 @@ test('a layout or a number the design does not know is refused before anything i
   const b = await editor();
   const before = JSON.stringify(design(b));
   await assert.rejects(() => make(b, { layout: 'columns', per: 2 }));
-  await assert.rejects(() => make(b, { layout: 'rows', per: 9 }));
+  await assert.rejects(() => make(b, { layout: 'rows', per: 21 }), 'the most on a line is 20 (it was 6 before 7 Dec 2026)');
   await assert.rejects(() => make(b, { layout: 'rows', per: 0 }));
   assert.equal(JSON.stringify(design(b)), before);
 });
@@ -86,10 +86,11 @@ test('the panel: its perfumes are the ones picked, named after the first, kept b
   assert.throws(() => panel.cardBody({ picks: [] }, false, true), /عطرًا واحدًا/);
 });
 
-test('the panel: the number on a line stays between 1 and 6, an unknown layout falls back to rows', () => {
-  assert.equal(panel.PER_MAX, 6);
+test('the panel: the number on a line stays between 1 and 20 (owner, 7 Dec: it was 6), an unknown layout falls back to rows', () => {
+  assert.equal(panel.PER_MAX, 20);
   assert.deepEqual(panel.displayChoice('strip', 3), { layout: 'strip', per: 3 });
-  assert.deepEqual(panel.displayChoice('nope', 99), { layout: 'rows', per: 6 });
+  assert.deepEqual(panel.displayChoice('nope', 99), { layout: 'rows', per: 20 });
+  assert.deepEqual(panel.displayChoice('strip', 12), { layout: 'strip', per: 12 }, '12 in a strip is fine now');
   assert.deepEqual(panel.displayChoice('row', 0), { layout: 'row', per: 1 });
   assert.equal(ED.PERFUMES_PER_MAX, panel.PER_MAX, 'the panel and the design keep the same limit');
   assert.ok(panel.PICKS_MAX >= 12);

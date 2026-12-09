@@ -4,8 +4,8 @@
    horizontal strip with a number of cards showing. Built here as a design of our own, so nothing depends on what the owner saved.
    What is guarded, on the page:
    - the cards are the real ones (`.card.pf` with a price, a favourites button and a cart button) and pressing one opens the perfume's page;
-   - one row holds every card in a single line, rows hold `per` cards in a line, a strip shows exactly `per` cards and the rest are a swipe away;
-   - the cards keep the platform's width on a wide screen (the block is centred) and share the width on a phone;
+   - one row holds every card in a single line, rows hold `per` cards in a line, a strip shows `per` cards and the rest are a swipe away;
+   - a card is ALWAYS the platform's card width (owner, 7 Dec: blocks came out squeezed, a strip of 6 on a phone gave each card a sixth of the width), whatever the number of cards in a line (up to 20) and the screen;
    - a block with nothing to show is not on a visitor's page. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -67,11 +67,16 @@ async function openHome(size, blocks) {
 }
 /* where the cards of one block are, relative to the block's own box */
 const lay = (page, bid) => page.evaluate((b) => {
+  /* the platform's card width and gap in pixels: a custom property holds `45.5vw`, so it is measured on a box that uses it */
+  const probe = (name) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;visibility:hidden;height:1px;width:var(' + name + ')'; document.body.appendChild(d); const w = d.getBoundingClientRect().width; d.remove(); return w; };
   const root = document.querySelector('[data-elan-id="' + b + '"]'), grid = root.querySelector('.section-perfume-grid'), g = grid.getBoundingClientRect();
   const cards = Array.from(grid.querySelectorAll(':scope > .card.pf')).map((c) => { const r = c.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), w: Math.round(r.width), b: Math.round(r.bottom) }; });
   const rows = Array.from(new Set(cards.map((c) => c.t))).length;
-  return { cards, rows, grid: { l: Math.round(g.left), r: Math.round(g.right), w: Math.round(g.width) }, scrolls: grid.scrollWidth > grid.clientWidth + 2, cols: getComputedStyle(root).getPropertyValue('--cols').trim(), vw: Math.round(document.getElementById('main').getBoundingClientRect().width), cw: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw')) };
+  return { cards, rows, grid: { l: Math.round(g.left), r: Math.round(g.right), w: Math.round(g.width) }, scrolls: grid.scrollWidth > grid.clientWidth + 2, cols: getComputedStyle(root).getPropertyValue('--cols').trim(), vw: Math.round(document.getElementById('main').getBoundingClientRect().width), cw: probe('--cw'), gap: probe('--cg') };
 }, bid);
+
+/* the platform's card width where the block is made of rows: on a phone the platform's own grid gives each of its two columns half the width (not 45.5vw, which counts the scrollbar of a desktop window); a strip and everywhere else it is --cw */
+const want = (l, rowsBlock) => (rowsBlock && l.vw < 680 ? (l.grid.w - l.gap) / 2 : l.cw);
 
 for (const size of H.WIDTHS) {
   test('at ' + size.width + 'px the perfumes the owner picked are the platform\'s own perfume cards, in one row, in rows and in a strip (owner, 5 Dec)', async () => {
@@ -90,26 +95,54 @@ for (const size of H.WIDTHS) {
       const one = await lay(page, 'x-one');
       assert.equal(one.cards.length, 3); assert.equal(one.rows, 1, 'one row holds every card in a single line: ' + JSON.stringify(one));
       assert.ok(Math.max.apply(null, one.cards.map((c) => c.w)) - Math.min.apply(null, one.cards.map((c) => c.w)) <= 1, 'equal widths');
-      assert.ok(!one.scrolls, 'and nothing to swipe');
+      const need = 3 * one.cw + 2 * (one.gap || 0);
+      if (one.grid.w + 2 >= need) assert.ok(!one.scrolls, 'they all fit, so nothing to swipe: ' + JSON.stringify(one)); else assert.ok(one.scrolls, 'they do not all fit (a phone), so the row swipes: ' + JSON.stringify(one));
 
       const strip = await lay(page, 'x-strip');
       assert.equal(strip.cards.length, 7, 'every perfume is in the strip: ' + JSON.stringify(strip)); assert.equal(strip.rows, 1, 'in one line');
       const inside = strip.cards.filter((c) => c.l >= strip.grid.l - 2 && c.r <= strip.grid.r + 2).length;
-      assert.equal(inside, 3, 'exactly three show at once (the number the owner chose), the other four are a swipe away: ' + JSON.stringify(strip));
+      const fit = Math.min(3, Math.floor((strip.grid.w + strip.gap) / (strip.cw + strip.gap) + 0.01));
+      assert.equal(inside, fit, 'as many show at once as the number the owner chose (3) allows at this width, the rest are a swipe away: ' + JSON.stringify(strip));
       assert.ok(strip.scrolls, 'the strip scrolls sideways');
       assert.ok(Math.max.apply(null, strip.cards.map((c) => c.w)) - Math.min.apply(null, strip.cards.map((c) => c.w)) <= 1, 'one width for the cards of the strip');
 
-      /* the cards keep the platform's width where there is room (the block is centred), and share the width on a phone */
-      if (size.width >= 680) {
-        assert.ok(rows.cards[0].w <= rows.cw + 1 && rows.cards[0].w >= rows.cw - 40, 'on a wide screen the card keeps the platform\'s card width (' + rows.cw + 'px): ' + rows.cards[0].w);
-        assert.ok(Math.abs((rows.grid.l + rows.grid.r) / 2 - rows.vw / 2) <= 3, 'and the block is centred: ' + JSON.stringify(rows.grid));
-      } else assert.ok(rows.grid.w >= rows.vw * 0.88, 'on a phone the cards share the width: ' + JSON.stringify(rows.grid));
+      /* a card is the platform's card, always: the same width as every perfume card of the page, in all three ways of laying them out */
+      [rows, one, strip].forEach((l, i) => l.cards.forEach((c) => assert.ok(Math.abs(c.w - want(l, i === 0)) <= 1.5, 'the card is ' + want(l, i === 0) + 'px wide, the platform\'s card width: ' + JSON.stringify(c))));
+
+      /* the block is centred where there is room, and a phone's two cards fill its width */
+      if (size.width >= 680) assert.ok(Math.abs((rows.grid.l + rows.grid.r) / 2 - rows.vw / 2) <= 3, 'on a wide screen the block is centred: ' + JSON.stringify(rows.grid));
+      else assert.ok(rows.grid.w >= rows.vw * 0.88, 'on a phone the two cards share the width: ' + JSON.stringify(rows.grid));
 
       /* pressing a card opens that perfume's own page */
       await page.evaluate(() => document.querySelector('[data-elan-id="x-rows"] .card.pf .pbody').click());
       await page.waitForFunction(() => document.body.classList.contains('inner') && document.querySelector('#view .bc b'), null, { timeout: 5000 });
       const crumb = await page.evaluate(() => document.querySelector('#view .bc b').textContent.trim());
       assert.match(crumb, /^عطر [A-G]{2}$/, 'the perfume page opened: ' + crumb);
+      assert.deepEqual(errors.filter((e) => !/Failed to load resource|net::ERR/.test(String(e))), [], 'no page errors');
+    } finally { await context.close(); }
+  });
+}
+
+/* owner, 7 Dec 2026: «بلوكات كارت العطر نزلت مضغوطة وليس بالأبعاد التلقائية لباقي كروت عطر المنصة» and «الحد الأقصى ٢٠ بدل ٦»: a block saved with a strip of 6 on a phone gave every card a sixth of the width.
+   Now the card is the platform's card whatever the number is (up to 20), and what does not fit on the screen is a swipe away. */
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px a big number of cards in a line never squeezes a card: they stay the platform\'s card, and the line swipes (owner, 7 Dec)', async () => {
+    const { context, page, errors } = await openHome(size, [block('x-s6', 'x-seven1', 'strip', 6), block('x-s20', 'x-seven1', 'strip', 20), block('x-r20', 'x-seven1', 'rows', 20), block('x-o20', 'x-seven1', 'row', 20)]);
+    try {
+      for (const bid of ['x-s6', 'x-s20', 'x-r20', 'x-o20']) {
+        const l = await lay(page, bid);
+        assert.equal(l.cards.length, 7, bid + ' holds every perfume');
+        l.cards.forEach((c) => assert.ok(Math.abs(c.w - want(l, bid === 'x-r20')) <= 1.5, bid + ': a card is ' + want(l, bid === 'x-r20') + 'px wide (the platform\'s), not ' + c.w + ': ' + JSON.stringify(l)));
+        assert.ok(l.grid.r - l.grid.l <= l.vw + 1, bid + ': the block does not run out of the page');
+        if (bid !== 'x-r20') {
+          assert.equal(l.rows, 1, bid + ': one line');
+          const all = 7 * l.cw + 6 * l.gap;
+          assert.equal(l.scrolls, all > l.grid.w + 2, bid + ': swipes exactly when the seven do not fit the width: ' + JSON.stringify(l));
+        } else {
+          const perLine = l.vw < 680 ? 2 : Math.floor((l.grid.w + l.gap) / (l.cw + l.gap) + 0.01);
+          assert.equal(l.cards.filter((c) => c.t === l.cards[0].t).length, Math.min(7, Math.max(1, perLine)), bid + ': as many a line as the width holds');
+        }
+      }
       assert.deepEqual(errors.filter((e) => !/Failed to load resource|net::ERR/.test(String(e))), [], 'no page errors');
     } finally { await context.close(); }
   });

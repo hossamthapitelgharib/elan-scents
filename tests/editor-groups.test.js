@@ -42,6 +42,13 @@ test('a strip is one row that scrolls, whatever rows were sent; rows never excee
   assert.deepEqual(design(b).groups[grid.group], { mode: 'grid', rows: 2 }, 'no shape chosen: none is written, the cards keep the default');
 });
 
+test('a pager is one row like a strip, whatever rows were sent, and the mode is kept (owner, 7 Dec)', async () => {
+  const b = await editor();
+  const pg = plain(await b.mode.execute('group.create', { cards: refs(3), mode: 'pager', rows: 3, size: { ratio: [4, 5] } }));
+  assert.deepEqual(design(b).groups[pg.group], { mode: 'pager', rows: 1, ratio: [4, 5] });
+  assert.equal(ED.normalize(design(b), { strict: true }).ok, true, 'and the design is valid');
+});
+
 test('the cards of a perfume group are perfume cards, each with its picture or video when one was chosen', async () => {
   const b = await editor();
   const made = plain(await b.mode.execute('group.create', { semanticKind: 'perfume', cards: [{ ref: 'p-1', image: '/assets/a.webp' }, { ref: 'p-2', image: '/assets/v.mp4' }, { ref: 'p-3' }], mode: 'strip' }));

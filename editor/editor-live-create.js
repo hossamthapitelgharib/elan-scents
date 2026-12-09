@@ -93,9 +93,9 @@
   /* Several cards at once (owner, 2026-11-30): the same limit the design keeps for one group (design-schema.js GROUP_LIMITS.cards). */
   var GROUP_MAX = 12;
   function clampCount(v) { var n = Math.round(+v); return n >= 1 ? Math.min(GROUP_MAX, n) : 1; }
-  /* «إنشاء كارت عطر» (owner, 2026-12-05): perfumes picked one by one, shown as one row, as rows or as a strip. The same limits the design keeps (design-schema.js PERFUMES_PER_MAX): at most 6 cards on a line
-     (so one row holds 6), and a block holds at most PICKS_MAX perfumes. */
-  var PER_MAX = 6, PICKS_MAX = 24, LAYOUTS = ['rows', 'row', 'strip'];
+  /* «إنشاء كارت عطر» (owner, 2026-12-05): perfumes picked one by one, shown as one row, as rows or as a strip. The same limits the design keeps (design-schema.js PERFUMES_PER_MAX): at most 20 cards on a line
+     (so one row holds 20; the owner raised it from 6 on 2026-12-07), and a block holds at most PICKS_MAX perfumes. */
+  var PER_MAX = 20, PICKS_MAX = 24, LAYOUTS = ['rows', 'row', 'strip'];
   function clampPer(v) { var n = Math.round(+v); return n >= 1 ? Math.min(PER_MAX, n) : 1; }
   /* The way the perfumes are laid out, as the design stores it: { layout, per }. A single row has no per (it holds every card). */
   function displayChoice(layout, per) { var l = LAYOUTS.indexOf(layout) === -1 ? 'rows' : layout; return { layout: l, per: clampPer(per) }; }
@@ -397,7 +397,7 @@
 
     /* how many cards, and how they are shown (.groupField: the part that is not in the original panel; it is only in the panel when cards are being made) */
     var howMany = h('input', { type: 'number', min: '1', max: String(GROUP_MAX), step: '1', value: '1', 'aria-label': 'عدد الكروت' });
-    var howShow = h('select', { 'aria-label': 'طريقة العرض' }, [option('grid', 'شبكة (صفوف)'), option('strip', 'شريط واحد قابل للتمرير')]);
+    var howShow = h('select', { 'aria-label': 'طريقة العرض' }, [option('grid', 'شبكة (صفوف)'), option('strip', 'شريط واحد قابل للتمرير'), option('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم')]);
     var rowsInput = h('input', { type: 'number', min: '1', max: String(GROUP_MAX), step: '1', value: '1', 'aria-label': 'عدد الصفوف' });
     var showLabel = h('label', {}, ['طريقة العرض', howShow]), rowsLabel = h('label', {}, ['عدد الصفوف', rowsInput]);
     var groupHelp = h('div', { class: 'notice' });
@@ -422,7 +422,7 @@
 
     function fail(text) { failure(dlg, actions, text); }
     function count() { return editing || many ? 1 : clampCount(howMany.value); }
-    function showing() { var n = count(); return { mode: n > 1 && howShow.value === 'strip' ? 'strip' : 'grid', rows: Math.min(n, clampCount(rowsInput.value)) }; }
+    function showing() { var n = count(); return { mode: n > 1 && (howShow.value === 'strip' || howShow.value === 'pager') ? howShow.value : 'grid', rows: Math.min(n, clampCount(rowsInput.value)) }; }
     function saveLabel() { var n = count(); return editing ? 'حفظ التعديل' : n > 1 ? 'حفظ ' + n + ' كروت' : (perfume ? 'حفظ إعلان العطر' : many ? 'حفظ كارت العطر' : 'حفظ السيكشن'); }
     function filled(c) { return perfume || many ? c.picks.length > 0 : !!(c.name.trim() && c.purpose.trim() && (c.mode === 'automatic' || c.picks.length)); }
     function currentFilters() {
@@ -451,7 +451,7 @@
     function paintGroup() {
       var n = count(), many = n > 1, s = showing(), words = s.rows === 1 ? 'صف واحد' : s.rows === 2 ? 'صفين' : s.rows + ' صفوف';
       showLabel.hidden = !many; rowsLabel.hidden = !many || howShow.value !== 'grid';
-      groupHelp.textContent = !many ? '' : s.mode === 'strip' ? n + ' كروت في صف واحد يتحرك بالسحب.' : n + ' كروت في ' + words + '، بحد أقصى ' + Math.ceil(n / s.rows) + ' في الصف.';
+      groupHelp.textContent = !many ? '' : s.mode === 'strip' ? n + ' كروت في صف واحد يتحرك بالسحب.' : s.mode === 'pager' ? n + ' كروت، كل كارت في صفحة كاملة تتحرك بالسحب الأفقي، وتحتها نقطة لكل صفحة.' : n + ' كروت في ' + words + '، بحد أقصى ' + Math.ceil(n / s.rows) + ' في الصف.';
       stepper.hidden = editing || !many;
       stepLabel.textContent = 'كارت ' + (idx + 1) + ' من ' + n; prev.disabled = idx === 0; next.disabled = idx >= n - 1;
       chips.textContent = '';

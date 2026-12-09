@@ -146,3 +146,83 @@ test('taking the groups out of the design puts every card back on the page by it
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
+
+/* Owner, 2026-12-07: «صفحات كاملة بتمرير أفقي مع نقاط ترقيم» next to the strip in «إنشاء سيكشن» and «إنشاء إعلان عطر»: a PAGER is one card to a full page, swiped sideways, and a dot under the track for every page.
+   The cards stay the group's members (own block, own place in `order`); the box holds the track (the cards) and the dots; 80px above the box and under its dots like every other row. */
+const PAGER = (extra) => Object.assign({
+  version: 1,
+  blocks: [card('x-e', 'x-p1', 'perfume', 'g-pg'), card('x-f', 'x-p2', 'perfume', 'g-pg'), card('x-g', 'x-p3', 'perfume', 'g-pg')],
+  order: ['brands', 'offers', 'new', 'cats', 'x-e', 'x-f', 'x-g', 'master', 'notes', 'occ', 'soon', 'stores'],
+  groups: { 'g-pg': { mode: 'pager', rows: 1, ratio: [4, 5] } }
+}, extra || {});
+const pager = (page) => page.evaluate(() => {
+  const L = window.ElanDesignLayer, main = document.getElementById('main'), box = main.querySelector('[data-elan-group-box="g-pg"]');
+  if (!box) return { exists: false };
+  const track = box.querySelector(':scope > .elan-pager-track'), dots = box.querySelector(':scope > .elan-pager-dots'), t = track.getBoundingClientRect();
+  const cards = Array.from(track.children).map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-elan-id'), left: r.left - t.left, w: r.width, h: r.height }; });
+  const units = Array.from(main.children).filter((c) => getComputedStyle(c).display !== 'none' && !c.classList.contains('elan-float')), i = units.indexOf(box);
+  const seen = (n) => { const r = n.getBoundingClientRect(); return { top: r.top + scrollY + L.airOf(n, true), bottom: r.bottom + scrollY - L.airOf(n, false) }; };
+  return {
+    exists: true, boxKids: Array.from(box.children).map((c) => c.className), trackW: t.width, cards, dir: getComputedStyle(track).direction, scrollLeft: track.scrollLeft,
+    dots: Array.from(dots.children).map((d) => d.getAttribute('aria-current')), dotsHidden: dots.hidden, labels: Array.from(dots.children).map((d) => d.getAttribute('aria-label')),
+    mine: seen(box), prev: i > 0 ? seen(units[i - 1]) : null, next: units[i + 1] ? seen(units[i + 1]) : null, gapY: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--elan-gap-y')),
+    tops: L.topNodes(main).map((n) => n.getAttribute('data-elan-id')).filter((x) => /^x-[a-g]$/.test(x || ''))
+  };
+});
+
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px a pager group is one card to a full page with a dot for every page, and a tap on a dot brings its page (owner, 7 Dec)', async () => {
+    const { context, page, errors } = await openHome(size, PAGER());
+    try {
+      const m = await pager(page);
+      m.scrollLeft = m.scrollLeft || 0;
+      assert.ok(m.exists, 'the group is one box on the page');
+      assert.deepEqual(m.boxKids, ['elan-pager-track', 'elan-pager-dots'], 'the box holds the track and the dots');
+      assert.deepEqual(m.cards.map((c) => c.id), ['x-e', 'x-f', 'x-g'], 'the cards are in the track, in their order');
+      assert.deepEqual(m.tops, ['x-e', 'x-f', 'x-g'], 'and the editor still lists them one by one');
+      /* a page is as wide as the track: the card is at most 340 wide, in the middle of its page, the 4:5 the group was made with */
+      m.cards.forEach((c) => {
+        near(c.w, Math.min(340, m.trackW), 'the card is the page\'s width up to 340');
+        near(c.h, c.w * 5 / 4, 'the shape the group was made with (4:5)');
+      });
+      const first = m.cards[0], second = m.cards[1];
+      near(Math.abs(second.left - first.left), m.trackW, 'the next card is exactly one page away');
+      near(first.left + first.w / 2, m.trackW / 2, 'a card is in the middle of its page');
+      near(m.scrollLeft, 0, 'and the track starts on the first page');
+      assert.deepEqual(m.dots, ['true', 'false', 'false'], 'three pages, the first one lit');
+      assert.deepEqual(m.labels, ['الصفحة 1 من 3', 'الصفحة 2 من 3', 'الصفحة 3 من 3']);
+      near(m.mine.top - m.prev.bottom, m.gapY, 'the room above the group');
+      near(m.next.top - m.mine.bottom, m.gapY, 'the room under the dots');
+
+      await page.click('[data-elan-group-box="g-pg"] .elan-pager-dot[data-page="2"]');
+      /* the dot lights as soon as the page it is passing is the nearest one, so wait for the swipe to land (it is animated) */
+      await page.waitForFunction(() => { const d = document.querySelectorAll('.elan-pager-dot'), t = document.querySelector('.elan-pager-track'); return d[2] && d[2].getAttribute('aria-current') === 'true' && Math.abs(Math.abs(t.scrollLeft) - 2 * t.clientWidth) < 2; }, null, { timeout: 5000 });
+      const after = await pager(page);
+      assert.deepEqual(after.dots, ['false', 'false', 'true'], 'the third dot is lit');
+      assert.ok(Math.abs(Math.abs(after.scrollLeft) - 2 * after.trackW) <= 3, 'the track is on the third page: ' + after.scrollLeft + ' vs ' + 2 * after.trackW);
+      assert.ok(Math.abs(after.cards[2].left + after.cards[2].w / 2 - after.trackW / 2) <= 3, 'and its card is in the middle of the track (a pixel or two off is the swipe landing on a fraction)');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
+test('a pager loses a dot with the card that leaves, with one card left it has no dots, and taking the group out puts the cards back on the page', async () => {
+  const d = PAGER(); d.blocks.push(card('x-z', 'x-nobody', 'perfume', 'g-pg')); d.order.splice(d.order.indexOf('x-g') + 1, 0, 'x-z');
+  const { context, page, errors } = await openHome(H.WIDTHS[0], d);
+  try {
+    await page.waitForFunction(() => !document.querySelector('[data-elan-id="x-z"]'), null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelectorAll('.elan-pager-dot').length === 3, null, { timeout: 3000 });   // the card with no section is gone, so is its dot
+    assert.equal(await page.locator('.elan-pager-dot').count(), 3);
+    /* the way back: no groups, every card on the page again, no box left */
+    await page.evaluate(() => { const x = JSON.parse(JSON.stringify(ElanDesignLayer.current())); delete x.groups; x.blocks.forEach((b) => delete b.group); ElanDesignLayer.set(x); });
+    await H.quiet(page);
+    assert.equal(await page.locator('[data-elan-group-box]').count(), 0, 'no box left');
+    assert.equal(await page.evaluate(() => Array.from(document.getElementById('main').children).filter((c) => /^x-[e-g]$/.test(c.getAttribute('data-elan-id') || '')).length), 3, 'the cards are on the page again');
+    /* a pager of one card has nothing to page */
+    const one = PAGER(); one.blocks = [card('x-e', 'x-p1', 'perfume', 'g-pg')]; one.order = ['brands', 'x-e', 'offers'];
+    await page.evaluate((x) => ElanDesignLayer.set(x), one);
+    await page.waitForSelector('.elan-pager-dots', { state: 'attached', timeout: 4000 });
+    assert.equal(await page.evaluate(() => document.querySelector('.elan-pager-dots').hidden), true, 'one page: the dots are not shown');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});

@@ -421,7 +421,7 @@
     var all = entries(), dev = device(), list = [];
     layer.topNodes(main).forEach(function (n) {
       var hit = all.filter(function (x) { return x.el === n && (x.kind === 'section' || x.kind === 'block'); })[0];
-      if (hit && boxOf(n) && !(n.parentNode && n.parentNode.hasAttribute && n.parentNode.hasAttribute('data-elan-group-box'))) list.push(hit);   // the cards of a group are laid out by the group, not joined into rows
+      if (hit && boxOf(n) && !(n.parentNode && n.parentNode.hasAttribute && (n.parentNode.hasAttribute('data-elan-group-box') || (n.parentNode.classList && n.parentNode.classList.contains('elan-pager-track'))))) list.push(hit);   // the cards of a group are laid out by the group, not joined into rows
     });
     var mw = main.getBoundingClientRect().width || 0, joins = [], run = 1, i;
     function offset(id) { return ['all', dev].some(function (d) { var b = work.edits && work.edits[d], t = b && b[id]; return !!(t && (t.dx || t.dy)); }); }
@@ -1037,7 +1037,7 @@
   function createGroup(p) {
     var cards = Array.isArray(p.cards) ? p.cards : [], max = ED.GROUP_LIMITS.cards, kind = p.semanticKind === 'perfume' ? 'perfume' : 'section';
     if (cards.length < 1 || cards.length > max) throw new Error('عدد الكروت من 1 إلى ' + max + '.');
-    var mode = p.mode === 'strip' ? 'strip' : 'grid', def = { mode: mode, rows: mode === 'grid' ? Math.min(Math.max(1, Math.round(+p.rows || 1)), cards.length) : 1 };
+    var mode = p.mode === 'strip' || p.mode === 'pager' ? p.mode : 'grid', def = { mode: mode, rows: mode === 'grid' ? Math.min(Math.max(1, Math.round(+p.rows || 1)), cards.length) : 1 };
     var shape = p.size && p.size.ratio, a = Math.round(+(shape && shape[0])), c = Math.round(+(shape && shape[1]));
     if (a >= 1 && c >= 1 && a <= ED.GROUP_LIMITS.ratio && c <= ED.GROUP_LIMITS.ratio) def.ratio = [a, c];
     else if (p.size) throw new Error('أبعاد غير صالحة.');   // one shape for all the cards: a ratio; refused before anything is made

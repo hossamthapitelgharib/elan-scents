@@ -191,17 +191,17 @@ for (const size of H.WIDTHS) {
 }
 
 for (const width of [320, 360, 390, 430, 600, 820, 1366]) {
-  test('at ' + width + 'px «Élan» is larger than before in the menu page and in the About section, and whole inside the room it has (owner, 2 Dec: «make Élan a bit bigger»)', async () => {
+  test('at ' + width + 'px «Élan» in the menu page and in the About section fits the room it has (owner, 2 Dec: «make Élan a bit bigger»; since 7 Dec its size is the header\'s less a little, see logo-proportions.chromium.js)', async () => {
     const { context, page } = await openHome({ width, height: 800 });
     try {
       const about = await page.evaluate(() => { const l = document.querySelector('.alogo .logo'), b = l.querySelector('b'), cs = getComputedStyle(b), t = new DOMMatrix(getComputedStyle(l).transform), p = document.querySelector('.alogo').getBoundingClientRect(), r = l.getBoundingClientRect(); return { size: parseFloat(cs.fontSize) * t.a, room: p.width, logoW: r.width }; });
-      assert.ok(about.size >= 46, 'in the About section the word is drawn at 46px or more (it was 42.5): ' + JSON.stringify(about));
+      assert.ok(about.size >= 30, 'in the About section the word is drawn at 30px or more: ' + JSON.stringify(about));
       assert.ok(about.logoW <= about.room + 0.5, 'and the logo is still inside its section: ' + JSON.stringify(about));
       await page.evaluate(() => document.getElementById('mb').click());
       await page.waitForFunction(() => document.getElementById('menu').classList.contains('open'), null, { timeout: 5000 });
       await page.waitForTimeout(500);   // the panel slides in over .4s; its width is only read once it has stopped
       const menu = await page.evaluate(() => { const m = document.getElementById('menu'), line = m.querySelector('a.mlogo .logo > div'), b = m.querySelector('a.mlogo .logo b'), a = m.querySelector('a.mlogo'), pr = m.getBoundingClientRect(); return { size: parseFloat(getComputedStyle(b).fontSize), lineW: line.scrollWidth, room: a.clientWidth, panel: Math.round(pr.width), items: Array.from(m.querySelectorAll('a:not(.mlogo)')).every((x) => x.scrollWidth <= x.clientWidth + 1) }; });
-      assert.ok(menu.size >= 34, 'in the menu the word is 34px or more (it was 32): ' + JSON.stringify(menu));
+      assert.ok(menu.size >= 28, 'in the menu the word is 28px or more: ' + JSON.stringify(menu));
       assert.ok(menu.lineW <= menu.room + 1, 'the words «Élan Scents» fit the room the logo has in the panel, nothing is cut: ' + JSON.stringify(menu));
       assert.ok(menu.items, 'and the items under it still fit the panel: ' + JSON.stringify(menu));
       if (width > 480) assert.ok(menu.panel >= 150, 'above 480px the panel is wide enough for the larger word (it was a 135px strip with 107px for the logo, no room to grow): ' + JSON.stringify(menu));

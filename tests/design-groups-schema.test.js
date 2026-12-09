@@ -20,6 +20,12 @@ test('a strip needs no shape, and a group with no mode is a grid of one row', ()
   assert.equal(ok({ blocks: [card('x-a', 'x-r1', 'g-1')], groups: { 'g-1': {} } }).design.groups['g-1'].mode, 'grid');
 });
 
+test('a pager is a group mode: one card to a full page with dots (owner, 7 Dec); it keeps one row like a strip and survives saving', () => {
+  const n = ok({ blocks: [card('x-a', 'x-r1', 'g-1'), card('x-b', 'x-r2', 'g-1')], groups: { 'g-1': { mode: 'pager', rows: 4, ratio: [4, 5] } } });
+  assert.equal(n.ok, true); assert.equal(n.design.groups['g-1'].mode, 'pager');
+  assert.equal(ED.normalize(JSON.parse(ED.serialize(n.design)), { strict: true }).design.groups['g-1'].mode, 'pager');
+});
+
 test('bad groups are refused: another mode, rows or shape out of range, a bad id, a card naming a group that is not there', () => {
   const one = (g) => ok({ blocks: [card('x-a', 'x-r1', 'g-1')], groups: { 'g-1': g } });
   assert.equal(one({ mode: 'carousel' }).ok, false);

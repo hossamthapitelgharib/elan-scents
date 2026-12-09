@@ -464,6 +464,21 @@ header .logo i{display:none!important}
 #menu a.mlogo .logo>div span{font-size:min(18.5px,12.4cqw)!important}
 .alogo .logo b{font-size:40px!important}
 .alogo .logo span{font-size:19px!important}
+/* Owner, 2026-12-07: «the ratio of the sizes of Élan, Scents and the tagline in the menu page is the ratio they have in the header, in عن إيلان سينتس and in اكتشف عطرك مع إيلان سينتس, with the header's size overall the larger».
+   This block replaces the sizes above. «Élan» of the menu and of the About logo is .95 of the header's (--hd-le, style.css), «Scents» and the tagline are the header's own parts of «Élan» (--lg-s and --lg-t, style.css), so the three
+   words are in the header's proportions in every place and at every width, and no other logo is as large as the header's (on a phone it was the other way round: About 50px against the header's 40px).
+   The menu's «Élan» is also held to the room the logo has in the 190px panel (container units), the tagline being the widest line there. The About logo is drawn 1.25 times its size (its own scale, above), so its words are 1/1.25 of the
+   sizes that are meant. In «اكتشف عطرك مع Élan Scents» the words «Élan» and «Scents» are two spans (app-core.js): «Élan» at the size of the heading and «Scents» its part of it. */
+#menu a.mlogo .logo{--le:calc(var(--hd-le)*.95)}
+@supports (width:1cqw){#menu a.mlogo .logo{--le:min(calc(var(--hd-le)*.95),22cqw)}}
+#menu a.mlogo .logo>div b{font-size:var(--le)!important}
+#menu a.mlogo .logo>div span{font-size:calc(var(--le)*var(--lg-s))!important}
+#menu a.mlogo .logo small{font-size:calc(var(--le)*var(--lg-t))!important}
+.alogo .logo{--le:calc(var(--hd-le)*.95/1.25)}
+.alogo .logo b{font-size:var(--le)!important}
+.alogo .logo span{font-size:calc(var(--le)*var(--lg-s))!important}
+.alogo .logo small{font-size:calc(var(--le)*var(--lg-t))!important}
+.disc h4.gold .sc{font-size:calc(1em*var(--lg-s))}
 /* The cart icon in the header is a little smaller than the other icons (the heart and the rest stay as they were). */
 header .ic button[data-sheet="cart"] svg{width:20px!important;height:20px!important}
 /* Owner, 2026-11-23: the menu, the search and the notification icons are the same size as the cart and the heart. The heart and the cart are drawn about 16px

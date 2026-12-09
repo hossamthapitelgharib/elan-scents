@@ -765,6 +765,38 @@ test('a strip is one row: the rows field goes away and the group is saved as a s
   } finally { await context.close(); }
 });
 
+test('the way to show several cards has «صفحات كاملة بتمرير أفقي مع نقاط ترقيم» right under the horizontal strip, in «إنشاء سيكشن» and «إنشاء إعلان عطر», and it is saved as a pager (owner, 7 Dec)', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [] };
+  const { context, page, frame, errors } = await openEditor(null, lib);
+  try {
+    for (const tool of [/إنشاء سيكشن/, /إنشاء إعلان عطر/]) {
+      await chooseTool(page, frame, tool);
+      await setNumber(page, COUNT, 3);
+      const opts = await page.locator(SHOW + ' option').evaluateAll((os) => os.map((o) => [o.value, o.textContent.trim()]));
+      assert.deepEqual(opts, [['grid', 'شبكة (صفوف)'], ['strip', 'شريط واحد قابل للتمرير'], ['pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم']], 'the page choice is written in Arabic, under the strip');
+      await page.locator(SHOW).selectOption('pager');
+      assert.equal(await page.locator(ROWS).isVisible(), false, 'a pager has no rows to choose');
+      assert.match(await page.locator('dialog.sectionPanelClean .groupField .notice').first().textContent(), /3 كروت، كل كارت في صفحة كاملة تتحرك بالسحب الأفقي، وتحتها نقطة لكل صفحة/);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog.sectionPanelClean', { state: 'detached', timeout: 3000 }).catch(() => {});
+    }
+    const known = await idsNow(frame);
+    await chooseTool(page, frame, /إنشاء إعلان عطر/);
+    await setNumber(page, COUNT, 2);
+    await page.locator(SHOW).selectOption('pager');
+    for (let i = 0; i < 2; i++) {
+      if (i) await page.locator('dialog.sectionPanelClean .cardStepper button', { hasText: 'التالي' }).click();
+      await page.locator('dialog.sectionPanelClean [data-per-perfume]').nth(i).locator('button').click();
+    }
+    await page.locator('dialog.sectionPanelClean .actions .primary').click();
+    await page.waitForTimeout(1500);
+    const g = await groupOf(frame, known);
+    assert.deepEqual(g.cards.map((c) => c.kind), ['perfume', 'perfume']);
+    assert.deepEqual(g.groups[g.cards[0].group], { mode: 'pager', rows: 1 }, 'saved as a pager of one row');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
 test('«تعديل المحتوى» opens the same panel filled with what the card holds, without the cards\' count, and saves into the same record', async () => {
   const saved = { ref: 'x-old1', name: 'عروض الأسبوع', purpose: 'عروض', selection_mode: 'auto', filters: { brand: 'براند أ', min: 100 },
     timer: { mode: 'duration', duration_hours: 48 }, items: [] };
@@ -802,7 +834,7 @@ test('«تعديل المحتوى» opens the same panel filled with what the ca
 
 /* «إنشاء كارت عطر» (owner, 2026-12-05): a NEW panel that picks perfumes from the filters (as many as wanted) and says how they are laid out: rows with N cards each, one row, or a strip with N cards showing.
    The platform draws them as its own perfume cards (perfume-cards.chromium.js measures that); here the panel and what it sends are checked. */
-const MANY = Array.from({ length: 8 }, (_, i) => ({ product_id: 'pid' + (i + 1), product_size_id: 'ps' + (i + 1), name: 'عطر ' + (i + 1), size_label: '50 مل' }));
+const MANY = Array.from({ length: 24 }, (_, i) => ({ product_id: 'pid' + (i + 1), product_size_id: 'ps' + (i + 1), name: 'عطر ' + (i + 1), size_label: '50 مل' }));
 const PDLG = 'dialog.sectionPanelClean[open]', PSHOW = PDLG + ' select[aria-label="طريقة العرض"]', PPER = PDLG + ' input[aria-label="عدد العطور"]';
 const addPerfume = (page, n) => page.locator(PDLG + ' [data-per-perfume]').nth(n).locator('button').click();
 const perfumeBlocks = (frame) => frame.evaluate(() => window.ElanEditMode.state().design.blocks.filter((b) => b.kind === 'perfumes' && (window.__basePerfumeIds || []).indexOf(b.id) === -1).map((b) => ({ ref: b.ref, layout: b.layout, per: b.per, group: b.group || null })));
@@ -898,17 +930,17 @@ test('perfume cards panel: nothing picked asks for a perfume; a single row holds
     await dlg.locator('.actions .primary').click();
     assert.match(await dlg.locator('[data-error]').textContent(), /اختر عطرًا واحدًا على الأقل/);
     await page.locator(PSHOW).selectOption('row');
-    for (const n of [0, 1, 2, 3, 4, 5]) await addPerfume(page, n);
-    await addPerfume(page, 6);
-    assert.match(await dlg.locator('[data-error]').textContent(), /الصف الواحد يتسع لـ 6 عطور فقط/);
-    assert.equal(await dlg.locator('.chosenPerfume').count(), 6, 'the seventh was not added');
+    for (let n = 0; n < 20; n++) await addPerfume(page, n);   // a single row holds up to 20 (owner, 7 Dec: it was 6)
+    await addPerfume(page, 20);
+    assert.match(await dlg.locator('[data-error]').textContent(), /الصف الواحد يتسع لـ 20 عطور فقط/);
+    assert.equal(await dlg.locator('.chosenPerfume').count(), 20, 'the twenty-first was not added');
     await page.locator(PSHOW).selectOption('rows');
-    await addPerfume(page, 6); await addPerfume(page, 7);
-    assert.equal(await dlg.locator('.chosenPerfume').count(), 8, 'rows take more');
+    await addPerfume(page, 20); await addPerfume(page, 21);
+    assert.equal(await dlg.locator('.chosenPerfume').count(), 22, 'rows take more');
     await page.locator(PSHOW).selectOption('row');
-    assert.match(await dlg.locator('[data-picked-count]').textContent(), /الصف الواحد يتسع لـ 6 عطور فقط/);
+    assert.match(await dlg.locator('[data-picked-count]').textContent(), /الصف الواحد يتسع لـ 20 عطور فقط/);
     await dlg.locator('.actions .primary').click();
-    assert.match(await dlg.locator('[data-error]').textContent(), /الصف الواحد يتسع لـ 6 عطور فقط/, 'saving 8 perfumes in a single row is refused before anything is made');
+    assert.match(await dlg.locator('[data-error]').textContent(), /الصف الواحد يتسع لـ 20 عطور فقط/, 'saving 22 perfumes in a single row is refused before anything is made');
     assert.ok(!calls.includes('section.create'));
     assert.deepEqual(errors, []);
   } finally { await context.close(); }

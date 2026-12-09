@@ -21,8 +21,15 @@
 }
 
 /* ---------- Header logo + tagline (large final sizes) ---------- */
-header .logo b { font-size: 48px !important; }
-header .logo span { font-size: 27px !important; }
+/* The size of «Élan» in the header is --hd-le, and «Scents» and the tagline are a part of it (--lg-s, --lg-t): the same parts are used by the logo of the menu page, of «عن إيلان» and by «Élan Scents» of
+   «اكتشف عطرك مع Élan Scents» (style-3.css, owner 2026-12-07: the three words keep the header's proportions everywhere). The lengths in the header are what they were; the parts are those lengths over «Élan»'s. */
+:root { --hd-le: 48px; --lg-s: calc(27 / 48); --lg-t: calc(10 / 48); }
+@media (max-width: 960px) { :root { --lg-s: calc(26 / 48); } }
+@media (max-width: 480px) { :root { --hd-le: 40px; --lg-s: calc(22 / 40); --lg-t: calc(9.5 / 40); } }
+@media (max-width: 360px) { :root { --hd-le: 34px; --lg-s: calc(19 / 34); --lg-t: calc(8.5 / 34); } }
+@media (max-width: 340px) { :root { --lg-s: calc(17.5 / 34); --lg-t: calc(7 / 34); } }
+header .logo b { font-size: var(--hd-le) !important; }
+header .logo span { font-size: calc(var(--hd-le) * var(--lg-s)) !important; }
 header .logo small {
   font-size: 10px !important;
   letter-spacing: 1px !important;
@@ -413,8 +420,8 @@ body.sheet-open {
   header .ic svg { width: 24px !important; height: 24px !important; }
   header .logo { min-width: 0 !important; overflow: hidden !important; }
   header .logo > div { white-space: nowrap !important; }
-  header .logo b { font-size: 48px !important; }
-  header .logo span { font-size: 26px !important; }
+  header .logo b { font-size: var(--hd-le) !important; }
+  header .logo span { font-size: calc(var(--hd-le) * var(--lg-s)) !important; }
   header .logo small {
     font-size: 10px !important;
     letter-spacing: 1px !important;
@@ -489,8 +496,8 @@ body.sheet-open {
     font-size: 13.5px !important;
     padding: 5px 0 !important;
   }
-  header .logo b { font-size: 40px !important; }
-  header .logo span { font-size: 22px !important; }
+  header .logo b { font-size: var(--hd-le) !important; }
+  header .logo span { font-size: calc(var(--hd-le) * var(--lg-s)) !important; }
   header .logo small {
     font-size: clamp(8.5px, 2.45vw, 9.75px) !important;
     letter-spacing: .5px !important;
@@ -612,8 +619,8 @@ body.sheet-open {
 }
 
 @media (max-width: 360px) {
-  header .logo b { font-size: 34px !important; }
-  header .logo span { font-size: 19px !important; }
+  header .logo b { font-size: var(--hd-le) !important; }
+  header .logo span { font-size: calc(var(--hd-le) * var(--lg-s)) !important; }
   header .logo small {
     font-size: 8.5px !important;
     letter-spacing: .4px !important;
@@ -631,7 +638,6 @@ body.sheet-open {
     font-size: 7px !important;
     letter-spacing: .2px !important;
   }
-  header .logo span { font-size: 17.5px !important; }   /* «Scents» is bigger since 4 Dec 2026; here the column is ~130px and the word must still fit it beside «Élan» */
 }
 
 @media (min-width: 961px) {
@@ -1079,18 +1085,30 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 .elan-block.elan-smart.elan-smartcard.elan-unavail { display: none; }
 .elan-block.elan-smart.elan-smartcard.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
 
-/* «إنشاء كارت عطر» (owner, 2026-12-05): the perfumes the owner picked, as the platform's own perfume cards, in one row, in rows with a number of cards in each, or in a strip with a number of cards showing
-   (design-layer.js, fillSmartPerfumes: --cols is how many cards one line holds). The block is at most that many cards wide, at the platform's card width, and centred: on a wide screen the cards keep their size,
-   on a phone they share the width. A strip shows exactly --cols cards at once and the rest are a swipe away. */
+/* «إنشاء كارت عطر» (owner, 2026-12-05, sizes 2026-12-07): the perfumes the owner picked, as the platform's own perfume cards, in rows, in one row, or in a strip with a number of cards showing
+   (design-layer.js, fillSmartPerfumes: --cols is how many cards one line holds, up to 20). A card is ALWAYS the platform's card (--cw wide, the width every perfume card on the page has): the owner saw his
+   blocks come out squeezed (a strip of 6 on a phone made each card a sixth of the width), so the number never narrows a card. What it decides is how wide the block may get: that many cards and their gaps, centred.
+   Rows drop the cards that do not fit to the next line; the single row and the strip keep one line and swipe sideways, centred while they all fit. */
 .elan-block.elan-pcards { width: 100%; max-width: none; padding-inline: var(--cp, 16px); box-sizing: border-box; }
 .elan-pcards .grid.section-perfume-grid {
   width: 100%; max-width: calc(var(--cols, 2) * var(--cw) + (var(--cols, 2) - 1) * var(--cg)); margin-inline: auto; padding: 8px 0; gap: var(--cg);
-  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); justify-content: stretch;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--cw) - 1px), var(--cw))); justify-content: center;
 }
-.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
-.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid { display: flex; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid::-webkit-scrollbar { display: none; }
-.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf { flex: 0 0 calc((100% - (var(--cols, 2) - 1) * var(--cg)) / var(--cols, 2)) !important; width: auto; min-width: 0; scroll-snap-align: start; }
+.elan-pcards .grid.section-perfume-grid > .card.pf { width: var(--cw); min-width: 0; }
+/* on a phone the platform's own perfume grid is two columns of equal share (style-3.css: repeat(2, minmax(0, 1fr)), so it never depends on the width of the scrollbar), and so is a block of rows here: at most two
+   to a line whatever the number, one card is half the width. */
+@media (max-width: 679px) {
+  .elan-pcards[data-elan-layout="rows"] .grid.section-perfume-grid {
+    max-width: calc(min(var(--cols, 2), 2) * ((100% - var(--cg)) / 2) + (min(var(--cols, 2), 2) - 1) * var(--cg));
+    grid-template-columns: repeat(min(var(--cols, 2), 2), minmax(0, 1fr));
+  }
+  .elan-pcards[data-elan-layout="rows"] .grid.section-perfume-grid > .card.pf { width: auto; }
+}
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid { display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid::-webkit-scrollbar, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid::-webkit-scrollbar { display: none; }
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf { flex: 0 0 var(--cw) !important; scroll-snap-align: start; }
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:first-child, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:first-child { margin-inline-start: auto; }
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:last-child, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:last-child { margin-inline-end: auto; }
 .elan-block.elan-pcards.elan-unavail { display: none; }
 .elan-block.elan-pcards.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
 /* «قريبًا» / «إصدارات مرتقب وصولها» (owner, 30 Nov 2026): the section exists only while at least one store announces a NEW perfume (one no store sells now and the platform never showed before). With none, a visitor

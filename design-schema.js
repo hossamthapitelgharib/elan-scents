@@ -11,7 +11,7 @@
   var BUILTIN = ['brands', 'offers', 'new', 'cats', 'master', 'occ', 'notes', 'soon', 'stores'];
   var TEXT_KEYS = ['magic', 'view', 'explore', 'contactT', 'send'];
   var TYPES = ['text', 'banner', 'image', 'smart'];
-  var PERFUMES_LAYOUTS = ['row', 'rows', 'strip'], PERFUMES_PER_MAX = 6;
+  var PERFUMES_LAYOUTS = ['row', 'rows', 'strip'], PERFUMES_PER_MAX = 20;
   var SIZES = ['sm', 'md', 'lg', 'xl'];
   var ALIGNS = ['start', 'center', 'end'];
   var LIMITS = { bytes: 200000, blocks: 60, order: 100, text: 600, title: 160, url: 500 };
@@ -30,7 +30,7 @@
   /* A group of cards made together («إنشاء سيكشن» / «إنشاء كارت عطر» with more than one card, owner 2026-11-30): its cards stay separate blocks (each with its own picture, its own size, its own place in
      `order`) and name the group in `group`; the layout (a grid of `rows` rows, or one strip) and the shape all of them take unless one is resized on its own live once in `groups`. */
   var GROUP_ID_RE = /^g-[a-z0-9_-]{1,36}$/;
-  var GROUP_MODES = ['grid', 'strip'];
+  var GROUP_MODES = ['grid', 'strip', 'pager'];
   var GROUP_LIMITS = { cards: 12, rows: 12, ratio: 64 };
   var COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
   var HREF_RE = /^(?:\/(?!\/)|#|https:\/\/)[^\s"'<>\\]*$/;
@@ -261,7 +261,7 @@
     return out;
   }
 
-  /* groups: { "g-abc": { mode: 'grid' | 'strip', rows: 1..12, ratio: [w, h] } }; the ratio is optional (without it the cards keep the card's own 4:3) */
+  /* groups: { "g-abc": { mode: 'grid' | 'strip' | 'pager', rows: 1..12, ratio: [w, h] } } (a pager is one card to a full page, swiped sideways, with a dot for each page); the ratio is optional (without it the cards keep the card's own 4:3) */
   function groupsOf(raw, errors) {
     var out = {};
     if (raw === undefined) return out;

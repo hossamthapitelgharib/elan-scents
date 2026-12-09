@@ -254,6 +254,15 @@ test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes u
   assert.match(layer, /if \(bare\) root\.classList\.add\(window\.ELAN_EDITOR_PREVIEW \? 'elan-empty-edit' : 'elan-empty'\)/, 'a card with neither picture nor video starts blank until it is known what it holds');
 });
 
+test('ملاحظات المالك 7 ديسمبر 2026: كارت العطر بعرض كارت المنصة وحد 20 وصفحات بنقاط ترقيم ونسب الشعار موحدة', () => {
+  const schema = read('design-schema.js'), layer = read('design-layer.js'), panel = read('editor/editor-live-create.js');
+  assert.match(schema, /GROUP_MODES = \['grid', 'strip', 'pager'\]/, 'a group can be shown as a pager');
+  assert.match(layer, /function wirePager\(track, dots\)/, 'the dots of a pager');
+  assert.match(layer, /\.elan-pager-track>\*\{[^}]*scroll-snap-align:center/, 'a page snaps by its centre (a start snap would take the side margin off every page)');
+  assert.match(panel, /option\('strip', 'شريط واحد قابل للتمرير'\), option\('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم'\)/, 'the Arabic option is right under the strip');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'logo-proportions.chromium.js')), 'the logo proportions have their browser test');
+});
+
 test('الهيدر فوق صور الكروت، و«Élan» الأكبر في القائمة وفي «عن إيلان»، وذهبي «اكتشف عطرك»، وأسماء إطارات الكروت في المحرر (owner, 2–4 Dec 2026)', () => {
   const s3 = read('style-3.css');
   /* the header after the hero is CLEAR GLASS, the one it has over the hero (owner, 2026-12-08, with a picture of the header over the hero: «this is what I want as the header background»; the 34% smoke veil of 6 Dec and the 60% dark veil of 5 Dec were «bad, grey»):
@@ -275,11 +284,18 @@ test('الهيدر فوق صور الكروت، و«Élan» الأكبر في ا
   /* «Masterpieces» is the gold of Élan (the logo's gold for a white page) */
   assert.match(s3, /#master h3\{background:linear-gradient\(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%\);-webkit-background-clip:text;background-clip:text;color:transparent;/, 'the title of the Masterpieces section is the logo\'s gold');
   /* «Scents» is bigger in the header (owner, 2026-12-04), and still fits the logo column beside «Élan» on the narrowest phone */
-  assert.match(css, /header \.logo span \{ font-size: 27px !important; \}/); assert.match(css, /header \.logo span \{ font-size: 22px !important; \}/); assert.match(css, /header \.logo span \{ font-size: 17\.5px !important; \}/);
+  /* …and since 2026-12-07 the header's words are one set of variables that the menu, About and the discovery card share: «Élan» --hd-le, «Scents» and the tagline its parts (the lengths are the same: 48/27, 48/26, 40/22, 34/19, 34/17.5) */
+  assert.match(css, /:root \{ --hd-le: 48px; --lg-s: calc\(27 \/ 48\); --lg-t: calc\(10 \/ 48\); \}/); assert.match(css, /--hd-le: 40px; --lg-s: calc\(22 \/ 40\)/); assert.match(css, /--hd-le: 34px; --lg-s: calc\(19 \/ 34\)/); assert.match(css, /--lg-s: calc\(17\.5 \/ 34\); --lg-t: calc\(7 \/ 34\)/);
+  assert.match(css, /header \.logo b \{ font-size: var\(--hd-le\) !important; \}\s*header \.logo span \{ font-size: calc\(var\(--hd-le\) \* var\(--lg-s\)\) !important; \}/);
   /* «Élan» a bit bigger: the menu panel is no longer a 135px strip above 480px, the word grows with its room, the About words are 40px and 19px */
   assert.match(css, /#menu \{\s*padding-top: 64px !important;\s*width: 32% !important;\s*max-width: 190px !important;/, 'the menu panel is 190px at most, as on a phone, so the larger word has room');
-  assert.match(s3, /#menu a\.mlogo\{container-type:inline-size\}\s*#menu a\.mlogo \.logo>div b\{font-size:min\(40px,26\.5cqw\)!important\}/, 'the word in the menu grows with the room the logo has');
-  assert.match(s3, /\.alogo \.logo b\{font-size:40px!important\}\s*\.alogo \.logo span\{font-size:19px!important\}/, 'and in the About section');
+  assert.match(s3, /#menu a\.mlogo\{container-type:inline-size\}/, 'the logo of the menu has the room of its panel to measure against');
+  /* owner 2026-12-07: «Élan» of the menu and of About is .95 of the header's, «Scents» and the tagline are the HEADER's parts of «Élan» (--lg-s, --lg-t), so the proportions are the same everywhere and the header is the largest */
+  assert.match(s3, /#menu a\.mlogo \.logo\{--le:calc\(var\(--hd-le\)\*\.95\)\}\s*@supports \(width:1cqw\)\{#menu a\.mlogo \.logo\{--le:min\(calc\(var\(--hd-le\)\*\.95\),22cqw\)\}\}/, 'the word in the menu is the header\'s, a little less, and never wider than the room the logo has');
+  assert.match(s3, /#menu a\.mlogo \.logo>div span\{font-size:calc\(var\(--le\)\*var\(--lg-s\)\)!important\}\s*#menu a\.mlogo \.logo small\{font-size:calc\(var\(--le\)\*var\(--lg-t\)\)!important\}/, 'in the menu: «Scents» and the tagline in the header\'s parts of «Élan»');
+  assert.match(s3, /\.alogo \.logo\{--le:calc\(var\(--hd-le\)\*\.95\/1\.25\)\}\s*\.alogo \.logo b\{font-size:var\(--le\)!important\}\s*\.alogo \.logo span\{font-size:calc\(var\(--le\)\*var\(--lg-s\)\)!important\}\s*\.alogo \.logo small\{font-size:calc\(var\(--le\)\*var\(--lg-t\)\)!important\}/, 'and in the About section (drawn 1.25 times, so its words are 1/1.25 of what is meant)');
+  assert.match(s3, /\.disc h4\.gold \.sc\{font-size:calc\(1em\*var\(--lg-s\)\)\}/, 'and «Scents» of «اكتشف عطرك مع Élan Scents» is the same part of its «Élan»');
+  assert.match(fs.readFileSync(path.join(root, 'app-core.js'), 'utf8'), /<h4 class="gold"><span class="el">Élan<\/span> <span class="sc">Scents<\/span><\/h4>/, 'two spans, so the two words can have two sizes');
   /* «اكتشف عطرك مع Élan Scents» has the logo's gold */
   assert.match(s3, /\.disc h4\.gold\{background:linear-gradient\(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%\);-webkit-background-clip:text;background-clip:text;filter:drop-shadow\(0 1px 0 rgba\(90,55,0,\.35\)\)\}/, 'the heading of the discovery card is the metallic gold of the logo');
   /* in the editor the frame of a card is called by what it holds (the owner only found out the name of a section by opening «تعديل المحتوى»), and the two cards of «باقات وعروض» have no writing on them */
@@ -309,10 +325,12 @@ test('«إنشاء إعلان عطر» (the old single-perfume tool, renamed) an
   assert.match(mode, /'create_section', 'create_perfume', 'create_perfumes', 'create_brand'/, 'right after the old one in the menu');
   assert.match(layer, /else if \(b\.kind === 'perfumes'\) fillSmartPerfumes\(root, b\);/);
   assert.match(layer, /g\.innerHTML = list\.map\(function \(x\) \{ return pc\(x\); \}\)\.join\(''\);/, 'its cards are the platform\'s own perfume cards (price, cart, favourites, picture, a click opens the perfume), not a copy of them');
-  assert.match(schema, /PERFUMES_LAYOUTS = \['row', 'rows', 'strip'\], PERFUMES_PER_MAX = 6/, 'a single row, rows with N cards each, or a strip with N showing');
+  assert.match(schema, /PERFUMES_LAYOUTS = \['row', 'rows', 'strip'\], PERFUMES_PER_MAX = 20/, 'a single row, rows with N cards each, or a strip with N showing: up to 20 on a line (owner 7 Dec 2026, it was 6)');
   assert.match(panel, /'عدد العطور في كل صف'/); assert.match(panel, /'عدد العطور الظاهرة في الشريط'/); assert.match(panel, /'عدد العطور المختارة: '/);
   assert.match(panel, /showInPage\('perfumes\.layout'/, '«تعديل المحتوى» changes the layout of the same block');
   assert.match(css, /\.elan-pcards \.grid\.section-perfume-grid \{[^}]*max-width: calc\(var\(--cols, 2\) \* var\(--cw\)/, 'the block is as wide as its cards need and is centred: the cards keep the platform\'s size');
+  assert.match(css, /\.elan-pcards \.grid\.section-perfume-grid > \.card\.pf \{ width: var\(--cw\); min-width: 0; \}/, 'a card of these blocks is ALWAYS the platform\'s card width (owner 7 Dec: they came out squeezed): the number on a line never narrows it');
+  assert.match(css, /\[data-elan-layout="strip"\] \.grid\.section-perfume-grid > \.card\.pf[^{]*\{ flex: 0 0 var\(--cw\) !important;/, 'a strip and a single row keep one line of full-size cards and swipe');
   for (const f of ['perfume-cards.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
 });
 test('the header after the hero is CLEAR GLASS with elements that follow what is under it, the counters have their own container under the hero, and the brands come before «سحر الخليج بين يديك» (owner, 5 Dec 2026; header-over-cards, header-logo-hero and storefront browser files run it)', () => {

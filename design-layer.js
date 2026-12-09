@@ -48,6 +48,15 @@
     '.elan-group-grid>*{width:auto!important}',
     '.elan-group-strip{--elan-strip-w:min(340px,45.5vw);display:flex;flex-wrap:nowrap;gap:var(--cg,16px);overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-block:6px}',
     '.elan-group-strip>*{flex:0 0 auto!important;scroll-snap-align:start}',
+    /* A pager (owner, 2026-12-07: «صفحات كاملة بتمرير أفقي مع نقاط ترقيم»): one card to a full page, swiped sideways, a dot under it for every page. Each card's slot is exactly the track's width (the card is at most 340 wide
+       and sits in the middle of its slot by its own side margins, so it snaps by its centre: a snap by the start edge would take the side margin off every page), so the page snaps whole and the dot that is lit is the page that shows. */
+    '.elan-pager-track{display:flex;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:6px}',
+    '.elan-pager-track::-webkit-scrollbar{display:none}',
+    '.elan-pager-track>*{flex:0 0 auto!important;scroll-snap-align:center;scroll-snap-stop:always;margin-block:0!important;margin-inline:max(0px,calc((100% - 340px) / 2))!important}',
+    '.elan-pager-dots{display:flex;justify-content:center;align-items:center;gap:8px;padding-top:12px}',
+    '.elan-pager-dots[hidden]{display:none}',
+    '.elan-pager-dot{width:8px;height:8px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(138,94,12,.28);cursor:pointer;transition:background-color .2s,width .2s,border-radius .2s}',
+    '.elan-pager-dot[aria-current="true"]{width:22px;border-radius:4px;background:#c8962a}',
     '.elan-float{position:relative;height:0;max-width:none;margin:0;padding:0;overflow:visible;z-index:100}',
     '.elan-float p{position:absolute;top:0;inset-inline-start:16px;width:320px;min-height:90px;max-width:calc(100% - 32px);margin:0;padding:8px;box-sizing:border-box}'
   ].join('\n');
@@ -185,8 +194,13 @@
        340px square) would land on the page right after. It goes the moment it is on the page. */
     if (!root.parentNode) { Promise.resolve().then(function () { if (root.parentNode) dropCard(root); }); return; }
     var row = root.parentNode;
+    if (row && row.classList && row.classList.contains('elan-pager-track')) row = row.parentNode;   // a pager's cards are in its track, inside the group's box
     root.remove();
-    if (row && row.hasAttribute && (row.hasAttribute('data-elan-row') || row.hasAttribute('data-elan-group-box'))) { if (!row.children.length && row.parentNode) row.parentNode.removeChild(row); respace(); }
+    if (row && row.hasAttribute && (row.hasAttribute('data-elan-row') || row.hasAttribute('data-elan-group-box'))) {
+      if (!membersOf(row).length && row.parentNode) row.parentNode.removeChild(row);
+      else { var dots = row.querySelector && row.querySelector('.elan-pager-dots'); if (dots && dots.__elanPaint) dots.__elanPaint(); }   // one page fewer: one dot fewer
+      respace();
+    }
   }
   function fillSmart(root, ref) {
     loadSection(ref, function (hit) { if (hit) paintSmart(root, hit.def.name, hit.list()); else dropCard(root); });
@@ -237,7 +251,7 @@
      them by the editor. `--cols` is how many cards one line holds (the single row: all of them), and what it holds decides the widest the block gets: that many cards at the platform's card width, so on a wide
      screen the cards keep their size and the block is centred, and on a phone they share the width. A block with nothing to show leaves a visitor's page (the editor shows it faded). */
   function fillSmartPerfumes(root, b) {
-    var layout = b.layout === 'row' || b.layout === 'strip' ? b.layout : 'rows', per = Math.max(1, Math.min(6, Math.round(+b.per) || 2)), shown = -1;
+    var layout = b.layout === 'row' || b.layout === 'strip' ? b.layout : 'rows', per = Math.max(1, Math.min(20, Math.round(+b.per) || 2)), shown = -1;
     root.classList.add('elan-pcards'); root.setAttribute('data-elan-kind', 'perfumes'); root.setAttribute('data-elan-layout', layout);
     function ready() { try { return typeof DATA_READY !== 'undefined' && !!DATA_READY; } catch (e) { return false; } }
     loadSection(b.ref, function (hit) {
@@ -499,10 +513,15 @@
     rowUndo.push(function () { delete el.__elanRowStyle; if (was === null) el.removeAttribute('style'); else el.setAttribute('style', was); });
   }
   /* The page's top-level things in the order they are read, a row's (or a group's) members in place of the row. */
+  /* The things a row or a group box holds: its children, except in a pager, where they are the cards in its track (the box also holds the dots). */
+  function membersOf(box) {
+    var kids = Array.prototype.slice.call(box.children), track = kids.filter(function (k) { return k.classList && k.classList.contains('elan-pager-track'); })[0];
+    return track ? Array.prototype.slice.call(track.children) : kids;
+  }
   function topNodes(main) {
     var out = [];
     Array.prototype.forEach.call(main.children, function (c) {
-      if (c.hasAttribute && (c.hasAttribute('data-elan-row') || c.hasAttribute('data-elan-group-box'))) Array.prototype.forEach.call(c.children, function (m) { out.push(m); });
+      if (c.hasAttribute && (c.hasAttribute('data-elan-row') || c.hasAttribute('data-elan-group-box'))) membersOf(c).forEach(function (m) { out.push(m); });
       else out.push(c);
     });
     return out;
@@ -569,6 +588,29 @@
       rowKeep(u.el); u.el.style.setProperty('margin-top', Math.round(want * 100) / 100 + 'px', 'important');
     });
   }
+  /* The dots of a pager: one for every card that shows, the one of the page in view lit; a tap on a dot brings its page. Pages are as wide as the track, so the page in view is the scroll position over that width
+     (a right-to-left track scrolls into negative numbers, hence the absolute value). */
+  function wirePager(track, dots) {
+    var raf = 0;
+    function pages() { return Array.prototype.filter.call(track.children, shown); }
+    function paint() {
+      var n = pages().length, w = track.clientWidth || 1, now = Math.max(0, Math.min(n - 1, Math.round(Math.abs(track.scrollLeft) / w)));
+      if (dots.children.length !== n) {
+        dots.textContent = '';
+        for (var i = 0; i < n; i++) (function (at) {
+          var d = document.createElement('button'); d.type = 'button'; d.className = 'elan-pager-dot'; d.setAttribute('data-page', String(at));
+          d.setAttribute('aria-label', 'الصفحة ' + (at + 1) + ' من ' + n);
+          d.addEventListener('click', function () { var dir = getComputedStyle(track).direction === 'rtl' ? -1 : 1; try { track.scrollTo({ left: dir * at * track.clientWidth, behavior: 'smooth' }); } catch (_) { track.scrollLeft = dir * at * track.clientWidth; } });
+          dots.appendChild(d);
+        })(i);
+      }
+      dots.hidden = n < 2;
+      Array.prototype.forEach.call(dots.children, function (d, i) { d.setAttribute('aria-current', i === now ? 'true' : 'false'); });
+    }
+    dots.__elanPaint = paint;
+    track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
+    paint();
+  }
   /* A group of cards made together: the cards that name a group in `group` are gathered, in the order they have on the page, into one box at the place of the first of them. A grid is `rows` rows
      (so ceil(cards / rows) columns), a strip one row that scrolls. Each card keeps its own picture and its own place in the page's order; the width is the box's and the shape is the card's own
      saved size if it has one, else the one the group was made with, else the card's usual 4:3. Everything done here is undone with the rows (unrows), and a card that leaves the page takes an empty box with it. */
@@ -578,17 +620,20 @@
     Object.keys(defs).forEach(function (gid) {
       var def = defs[gid], list = Array.prototype.filter.call(main.children, function (c) { return c.getAttribute && c.getAttribute('data-elan-group') === gid && c.hasAttribute('data-elan-id') && shown(c); });   // a card the owner archived takes no place in the grid
       if (!list.length) return;
-      var strip = def.mode === 'strip', rows = Math.min(Math.max(1, def.rows || 1), list.length), box = document.createElement('div');
-      box.className = 'elan-group elan-group-' + (strip ? 'strip' : 'grid'); box.setAttribute('data-elan-group-box', gid);
-      if (!strip) box.style.setProperty('--gcols', String(Math.ceil(list.length / rows)));
+      var strip = def.mode === 'strip', pager = def.mode === 'pager', rows = Math.min(Math.max(1, def.rows || 1), list.length), box = document.createElement('div'), host = box;
+      box.className = 'elan-group elan-group-' + (pager ? 'pager' : strip ? 'strip' : 'grid'); box.setAttribute('data-elan-group-box', gid);
+      if (!strip && !pager) box.style.setProperty('--gcols', String(Math.ceil(list.length / rows)));
+      if (pager) { host = document.createElement('div'); host.className = 'elan-pager-track'; box.appendChild(host); }
       main.insertBefore(box, list[0]);
-      var moved = list.map(function (el) { var ph = document.createComment('elan-group'); main.replaceChild(ph, el); box.appendChild(el); return { el: el, ph: ph }; });
-      rowUndo.push(function () { moved.forEach(function (m) { if (!m.ph.parentNode) return; if (m.el.parentNode === box) m.ph.parentNode.replaceChild(m.el, m.ph); else m.ph.parentNode.removeChild(m.ph); }); if (box.parentNode) box.parentNode.removeChild(box); });
+      var moved = list.map(function (el) { var ph = document.createComment('elan-group'); main.replaceChild(ph, el); host.appendChild(el); return { el: el, ph: ph }; });
+      if (pager) { var dots = document.createElement('div'); dots.className = 'elan-pager-dots'; box.appendChild(dots); wirePager(host, dots); }
+      rowUndo.push(function () { moved.forEach(function (m) { if (!m.ph.parentNode) return; if (box.contains(m.el)) m.ph.parentNode.replaceChild(m.el, m.ph); else m.ph.parentNode.removeChild(m.ph); }); if (box.parentNode) box.parentNode.removeChild(box); });
       list.forEach(function (el) {
         rowKeep(el); el.style.transform = '';
         var rw = parseFloat(el.style.getPropertyValue('width')), rh = parseFloat(el.style.getPropertyValue('height'));
         var shape = rw > 0 && rh > 0 ? rw + ' / ' + rh : def.ratio ? def.ratio[0] + ' / ' + def.ratio[1] : '';
         if (strip) el.style.setProperty('width', 'var(--elan-strip-w)', 'important');
+        else if (pager) el.style.setProperty('width', 'min(340px, 100%)', 'important');
         else if (el.style.getPropertyValue('width')) el.style.setProperty('width', 'auto', 'important');
         if (el.style.getPropertyValue('height')) el.style.setProperty('height', 'auto', 'important');
         if (shape) el.style.setProperty('aspect-ratio', shape, 'important');
@@ -638,7 +683,7 @@
     spaceRows();
   }
   var spaceTimer = null;
-  function respace() { clearTimeout(spaceTimer); spaceTimer = setTimeout(function () { try { if (design) spaceRows(); } catch (_) { /* keep the page usable */ } }, 120); }
+  function respace() { clearTimeout(spaceTimer); spaceTimer = setTimeout(function () { try { if (design) spaceRows(); Array.prototype.forEach.call(document.querySelectorAll('.elan-pager-dots'), function (d) { if (d.__elanPaint) d.__elanPaint(); }); } catch (_) { /* keep the page usable */ } }, 120); }
 
   /* A card's own artwork (a picture or a drawing) sits over the card; to show anything else, or to leave the white base, it is hidden.
      style.css gives the card its own !important rules, so only an inline !important wins. */
