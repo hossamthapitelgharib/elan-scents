@@ -955,6 +955,9 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
   box-sizing: border-box;
   scroll-padding-inline: var(--cp, 16px);
 }
+.elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid {
+  padding-inline: var(--cp, 16px);
+}
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:first-child,
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:last-child,
 .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:first-child,

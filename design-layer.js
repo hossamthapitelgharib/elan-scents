@@ -618,7 +618,7 @@
     var main = document.getElementById('main'), defs = (design && design.groups) || {};
     if (!main || document.body.classList.contains('inner') || !Object.keys(defs).length) return;
     Object.keys(defs).forEach(function (gid) {
-      var def = defs[gid], list = Array.prototype.filter.call(main.children, function (c) { return c.getAttribute && c.getAttribute('data-elan-group') === gid && c.hasAttribute('data-elan-id') && shown(c); });   // a card the owner archived takes no place in the grid
+      var def = defs[gid], list = Array.prototype.filter.call(main.children, function (c) { return c.getAttribute && c.getAttribute('data-elan-group') === gid && c.hasAttribute('data-elan-id') && (shown(c) || c.classList.contains('elan-plain')); });   // a visible plain card must stay in its group while its media/display state settles
       if (!list.length) return;
       var strip = def.mode === 'strip', pager = def.mode === 'pager', rows = Math.min(Math.max(1, def.rows || 1), list.length), box = document.createElement('div'), host = box;
       box.className = 'elan-group elan-group-' + (pager ? 'pager' : strip ? 'strip' : 'grid'); box.setAttribute('data-elan-group-box', gid);
