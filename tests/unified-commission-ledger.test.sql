@@ -20,8 +20,7 @@ declare
 begin
   assert not has_function_privilege('anon', 'public.platform_set_store_commercial_terms(uuid,integer,uuid)', 'execute'), 'anon cannot set merchant terms';
   assert not has_function_privilege('authenticated', 'public.platform_mark_commission_paid(uuid,text,uuid)', 'execute'), 'authenticated cannot settle commissions directly';
-  assert not has_function_privilege('authenticated', 'public.platform_verify_store_delivery(uuid,timestamp with time zone,text,uuid)', 'execute'), 'authenticated cannot verify delivery directly';
-  assert has_function_privilege('service_role', 'public.platform_verify_store_delivery(uuid,timestamp with time zone,text,uuid)', 'execute'), 'server may perform delivery verification';
+  assert to_regprocedure('public.platform_verify_store_delivery(uuid,timestamp with time zone,text,uuid)') is null, 'no manual delivery verification exists: only the carrier proves a delivery (stage 4)';
   assert not has_function_privilege('authenticated', 'public.platform_request_commission_settlement(uuid,uuid)', 'execute'), 'authenticated cannot request settlement directly';
   assert has_function_privilege('service_role', 'public.platform_mark_commission_settlement_paid(uuid,text,uuid)', 'execute'), 'server may finalize a verified settlement';
 
@@ -80,16 +79,20 @@ begin
   select merchant_order_reference into v_platform_number from public.store_order_request_items where request_id=v_request limit 1;
   assert v_platform_number='MERCHANT-LINE-TEST', 'merchant line reference is saved for later claim';
 
-  update public.store_shipments set shipping_status='delivered', delivered_at=now() where request_id=v_request;
+  update public.store_shipments set shipping_status='delivered', delivered_at=v_delivered_at where request_id=v_request;
   select * into v_commission from public.commissions where id=v_commission.id limit 1;
   assert v_commission.return_deadline_at is null, 'store-reported delivery alone does not start the return window';
 
-  v_result := public.platform_verify_store_delivery(v_request,v_delivered_at,'carrier portal TEST-SHIP-001',v_user);
-  assert v_result->>'shippingStatus'='delivered' and not (v_result->>'alreadyVerified')::boolean, 'platform verification records delivery';
+  perform private.apply_delivery_proof(v_request,'manual:typed by a staff member');
+  select * into v_commission from public.commissions where id=v_commission.id limit 1;
+  assert v_commission.return_deadline_at is null, 'a reference a person typed does not start the return window either';
+
+  perform private.apply_delivery_proof(v_request,'carrier:test-event-ledger-1');
+  assert (select delivery_verification_source from public.store_shipments where request_id=v_request)='carrier_api', 'only the carrier notice verifies the delivery';
   select * into v_commission from public.commissions where id=v_commission.id limit 1;
   assert v_commission.return_deadline_at=v_delivered_at+interval '14 days', 'return window starts from carrier-verified delivery time';
-  v_result := public.platform_verify_store_delivery(v_request,v_delivered_at,'carrier portal TEST-SHIP-001',v_user);
-  assert (v_result->>'alreadyVerified')::boolean, 'repeating the same evidence is idempotent';
+  perform private.apply_delivery_proof(v_request,'carrier:test-event-ledger-1');
+  assert (select count(*) from public.store_shipments where request_id=v_request and delivery_verified_at is not null)=1, 'repeating the same carrier proof is idempotent';
 
   insert into public.store_order_item_adjustments(request_id,request_item_id,adjustment_type,status,quantity,amount,currency,reason)
   select v_request,id,'return','completed',1,0,'EGP','Synthetic partial return' from public.store_order_request_items where request_id=v_request limit 1;

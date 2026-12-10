@@ -326,7 +326,7 @@ begin
   assert not exists (
     select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private') and p.prokind = 'f'
-      and p.proname in ('accrue_store_order_commission', 'shipment_signals', 'receive_store_order_notification', 'platform_verify_store_delivery',
+      and p.proname in ('accrue_store_order_commission', 'shipment_signals', 'receive_store_order_notification',
                         'set_verified_delivery_commission_deadlines', 'place_store_order', 'create_store_order_request')
       and pg_get_functiondef(p.oid) ilike '%customer_confirmed%'),
     'no sale or commission function reads the customer''s confirmation';

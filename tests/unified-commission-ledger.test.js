@@ -67,8 +67,10 @@ test('platform dashboard and Worker expose one commissions tab and protected API
   assert.match(html, /data-store-section="commissions"/);
   assert.doesNotMatch(html, /store-order-commissions/);
   assert.match(js, /data-settle-commission/);
-  assert.match(js, /data-verify-delivery/);
+  // التحقق اليدوي من التسليم أُلغي (المرحلة 4، قرار المالك 10 ديسمبر 2026): التسليم من إشعار شركة الشحن وحده.
+  assert.doesNotMatch(js, /data-verify-delivery|verifyShipmentDelivery|platform-verify-delivery/);
   assert.match(registry, /platform-store-terms/);
   assert.match(registry, /platform-commission-payment/);
-  assert.match(registry, /platform-verify-delivery/);
+  assert.doesNotMatch(registry, /platform-verify-delivery/);
+  assert.equal(fs.existsSync(path.join(root, 'api/platform-verify-delivery.js')), false);
 });

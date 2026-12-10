@@ -45,7 +45,6 @@ module.exports = {
     'platform-store-terms': () => require('../api/platform-store-terms.js'),
     'platform-store-unlinked': () => require('../api/platform-store-unlinked.js'),
     'platform-stores': () => require('../api/platform-stores.js'),
-    'platform-verify-delivery': () => require('../api/platform-verify-delivery.js'),
     'provider-payment-kashier': () => require('../api/provider-payment-kashier.js'),
     'provider-payment-paymob': () => require('../api/provider-payment-paymob.js'),
     'restore-store-order': () => require('../api/restore-store-order.js'),

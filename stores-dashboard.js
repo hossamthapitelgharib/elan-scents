@@ -187,10 +187,10 @@ function renderOrderRows(rows) {
 }
 function renderShipmentRows(rows) {
   return (rows || []).map(row => {
-    const canVerify = !row.delivery_verified_at && ['handed_to_carrier', 'in_transit', 'out_for_delivery', 'delayed', 'delivered'].includes(row.shipping_status);
+    // التسليم يثبته إشعار شركة الشحن وحده (قرار المالك 10 ديسمبر 2026): لا زر ولا إدخال يدوي هنا.
     const verification = row.delivery_verified_at
-      ? `موثق من المنصة<small>${escStore(dateStore(row.delivery_verified_at))}</small><small>مرجع التحقق: ${escStore(row.delivery_verification_reference || '—')}</small>`
-      : canVerify ? `<button class="ghost" type="button" data-verify-delivery="${escStore(row.request_id)}" data-delivered-at="${escStore(row.delivered_at || '')}">تحقق من التسليم</button><small>بعد مراجعة بوابة الناقل فقط</small>` : 'بانتظار تحديث الشحن';
+      ? `موثّق من شركة الشحن<small>${escStore(dateStore(row.delivery_verified_at))}</small>`
+      : 'بانتظار إشعار شركة الشحن';
     return `<tr><td dir="ltr">${escStore(row.order && row.order.tracking_number || row.request_id)}<small>${escStore(row.request_id)}</small></td><td>${labelValue(row.order && row.order.status)}</td><td>${escStore(row.carrier_name || '—')}</td><td dir="ltr">${escStore(row.tracking_code || '—')}</td><td>${labelValue(row.shipping_status)}</td><td>${escStore(dateStore(row.estimated_delivery_at))}</td><td>${escStore(dateStore(row.delivered_at))}</td><td>${verification}</td><td>${escStore(row.status_note || '—')}</td><td>${escStore(dateStore(row.created_at))}<small>آخر تحديث: ${escStore(dateStore(row.updated_at))}</small></td></tr>`;
   }).join('');
 }
@@ -384,29 +384,6 @@ async function settleCommission(button) {
     Portal.toast(Portal.errorText(failure.message, 'تعذر تسجيل التسوية.'), 'error');
   }
 }
-async function verifyShipmentDelivery(button) {
-  const requestId = button.dataset.verifyDelivery;
-  const defaultTime = button.dataset.deliveredAt ? new Date(button.dataset.deliveredAt).toISOString() : new Date().toISOString();
-  const deliveredAtText = window.prompt('بعد مراجعة بوابة شركة الشحن، أدخل وقت التسليم المثبت بصيغة ISO 8601 (مثال: 2026-11-04T14:30:00+02:00):', defaultTime);
-  if (deliveredAtText === null) return;
-  const deliveredAt = new Date(deliveredAtText.trim());
-  if (Number.isNaN(deliveredAt.getTime()) || deliveredAt.getTime() > Date.now() + 5 * 60 * 1000) return Portal.toast('وقت التسليم غير صحيح أو يقع في المستقبل.', 'error');
-  const evidenceReference = window.prompt('أدخل مرجعًا يمكن الرجوع إليه لإثبات التحقق من بوابة الناقل (رقم بوليصة/مرجع صفحة/ملاحظة):');
-  if (evidenceReference === null) return;
-  const evidence = evidenceReference.trim();
-  if (evidence.length < 3 || evidence.length > 200) return Portal.toast('مرجع التحقق مطلوب وبحد أقصى 200 حرف.', 'error');
-  button.disabled = true;
-  try {
-    const response = await fetch('/api/platform-verify-delivery', { method: 'POST', headers: { ...Portal.auth(), 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId, deliveredAt: deliveredAt.toISOString(), evidenceReference: evidence }) });
-    const data = await response.json();
-    if (!response.ok || !data.ok) throw new Error(data.error || 'delivery_verification_failed');
-    Portal.toast('تم توثيق التسليم وبدأ احتساب مهلة الإرجاع لهذا الطلب.', 'info');
-    await loadStoreSection('shipments');
-  } catch (failure) {
-    button.disabled = false;
-    Portal.toast(Portal.errorText(failure.message, 'تعذر توثيق التسليم.'), 'error');
-  }
-}
 async function loadStoreAccounts() {
   const store = stateStore.selected;
   const body = document.querySelector('#storeAccountsBody');
@@ -489,8 +466,6 @@ document.addEventListener('click', event => {
   if (unlink) return removeStoreAccount(unlink);
   const settle = event.target.closest('[data-settle-commission]');
   if (settle) return settleCommission(settle);
-  const verify = event.target.closest('[data-verify-delivery]');
-  if (verify) return verifyShipmentDelivery(verify);
   if (event.target.closest('#closeStoreDetail')) document.querySelector('#storeDetail').hidden = true;
 });
 document.addEventListener('submit', event => {
