@@ -67,8 +67,8 @@ test('the hero position is measured again when the page changes shape: resize, l
 });
 
 test('header icons, logo, tagline, language and strip are fixed white in the final stylesheet', () => {
-  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
-  assert.match(final, /body::before\s*\{[^}]*position:\s*fixed[^}]*background:\s*linear-gradient/);
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
+  assert.doesNotMatch(top, /body::before\s*\{/, 'the page has no fixed wash behind the header');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
   const colors = final.slice(final.indexOf('#bar .gold,'), final.indexOf('}', final.indexOf('#bar .gold,')) + 1);
@@ -90,7 +90,7 @@ test('the final header tagline is white while the menu and About taglines keep t
   assert.match(rule, /filter:none!important/);
   assert.match(rule, /text-shadow:none!important/);
   assert.doesNotMatch(rule, /footer/);
-  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
   assert.match(final, /header \.logo small/);
   assert.match(final, /color: #fff !important/);
   assert.match(final, /-webkit-text-stroke: \.5px #fff !important/);

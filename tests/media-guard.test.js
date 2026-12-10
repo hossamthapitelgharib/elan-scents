@@ -154,7 +154,7 @@ test('the logo keeps its metallic gold outside the header while the storefront h
   assert.doesNotMatch(s3, /\.logo b\.gold\{[^}]*#ffe08a/, 'and the pale gold is gone from the word');
   assert.match(acct, /body\.acct \.acct-mark b \{[^}]*background: linear-gradient\(180deg, #e9c46a 0%, #c8962a 48%, #8a5e0c 52%, #b8861b 100%\)[^}]*filter: drop-shadow\(0 1px 0 rgba\(90, 55, 0, \.35\)\)/, 'the orders page carries the same stops');
   assert.doesNotMatch(acct.match(/body\.acct \.acct-mark b \{[^}]*\}/)[0], /#ffe08a|#f3c94f/i, 'and not the pale or the old ones');
-  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
   const colors = final.slice(final.indexOf('html:not(.elan-editing) #bar .gold,'), final.indexOf('}', final.indexOf('html:not(.elan-editing) #bar .gold,')) + 1);
   assert.match(colors, /header \.logo b\.gold/);
   assert.match(colors, /color: #fff !important/);
@@ -215,7 +215,7 @@ test('cards made together are ONE group: --cg inside, 80px around, every card it
   assert.match(css, /\.elan-group-grid\{[^}]*gap:var\(--cg,16px\)/, 'the cards of a grid are a platform gap apart');
   assert.match(css, /\.elan-group-strip\{[^}]*gap:var\(--cg,16px\);overflow-x:auto/, 'a strip scrolls with the same gap');
   assert.match(css, /\.elan-group>\*\{margin:0!important/, 'no margin between the cards of a group: only the platform gap');
-  assert.match(layer, /&& shown\(c\); \}\);   \/\/ a card the owner archived takes no place in the grid/, 'an archived card leaves the grid');
+  assert.match(layer, /&& \(shown\(c\) \|\| c\.classList\.contains\('elan-plain'\)\); \}\);   \/\/ a visible plain card must stay in its group while its media\/display state settles/, 'visible plain cards stay grouped while media settles; archived cards stay out');
   assert.match(schema, /GROUP_LIMITS = \{ cards: 12,/, 'twelve cards at most in a group');
   assert.match(mode, /case 'group\.create': return createGroup\(p\);/);
   assert.match(mode, /mutate\(function \(d\) \{ made\.forEach\(function \(b\) \{ d\.blocks\.push\(b\); \}\); d\.order = order; d\.groups = d\.groups \|\| \{\}; d\.groups\[gid\] = def; \}\);/, 'all the blocks and the group in ONE mutation (one undo step)');
@@ -268,11 +268,11 @@ test('ملاحظات المالك 7 ديسمبر 2026: كارت العطر بع�
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'logo-proportions.chromium.js')), 'the logo proportions have their browser test');
 });
 
-test('الهيدر فوق الكروت: طبقة تدرج واحدة، أسطح شفافة وعناصر بيضاء مع بقاء تخطيطات العلامة الأخرى', () => {
+test('الهيدر فوق الكروت: لا توجد غمامة عامة، والأسطح شفافة والعناصر بيضاء مع بقاء تخطيطات العلامة الأخرى', () => {
   const s3 = read('style-3.css');
-  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
-  assert.equal((final.match(/body::before\s*\{/g) || []).length, 1, 'one fixed full-width layer, not a capsule per item');
-  assert.match(final, /body::before\s*\{[^}]*position:\s*fixed[^}]*height:\s*120px[^}]*pointer-events:\s*none[^}]*linear-gradient/);
+  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
+  assert.doesNotMatch(css, /body::before\s*\{/, 'no full-width wash is placed over the hero or product cards');
+  assert.doesNotMatch(final, /linear-gradient\([^)]*rgba\(22, 23, 23/, 'the old dark-to-pale header wash stays removed');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important[^}]*backdrop-filter:\s*none !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important[^}]*backdrop-filter:\s*none !important/);
   assert.match(final, /color: #fff !important/);
@@ -336,13 +336,12 @@ test('«إنشاء إعلان عطر» (the old single-perfume tool, renamed) an
   assert.match(css, /\[data-elan-layout="strip"\] \.grid\.section-perfume-grid > \.card\.pf[^{]*\{ flex: 0 0 var\(--cw\) !important;/, 'a strip and a single row keep one line of full-size cards and swipe');
   for (const f of ['perfume-cards.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
 });
-test('the header has one continuous grey gradient in every state, and the counters and brands keep their page order', () => {
+test('the header adds no global grey wash, and the counters and brands keep their page order', () => {
   const html = read('index.html');
   assert.ok(html.indexOf('<div id="hero">') < html.indexOf('<div id="stats">') && html.indexOf('<div id="stats">') < html.indexOf('<div id="intro">'), 'hero, counters, then the title block (the page moves the title after the brands)');
   assert.match(layer, /function placeIntro\(\)/, 'the design layer keeps the title block after the brands whatever order a design saves');
-  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: one continuous Afnan-style gradient ----------'));
-  assert.match(final, /body::before\s*\{[^}]*position:\s*fixed[^}]*width:\s*100vw[^}]*background:\s*linear-gradient/);
-  assert.equal((final.match(/body::before\s*\{/g) || []).length, 1, 'one global wash only, not separate header surfaces');
+  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
+  assert.doesNotMatch(css, /body::before\s*\{/, 'no pseudo-element adds a global wash');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header \.ic svg \{ stroke: #fff !important/);

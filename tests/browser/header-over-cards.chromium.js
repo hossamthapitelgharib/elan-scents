@@ -1,5 +1,5 @@
 'use strict';
-/* Guards the storefront header's single full-width gradient, transparent shared surfaces, fixed white elements and unchanged logo fit. */
+/* Guards transparent header surfaces, no global wash, fixed white elements and unchanged logo fit. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
@@ -45,7 +45,7 @@ async function verifyHeader(page, where) {
       barBg: getComputedStyle(bar).backgroundColor,
       barFilter: getComputedStyle(bar).backdropFilter || getComputedStyle(bar).webkitBackdropFilter,
       barZ: getComputedStyle(bar).zIndex,
-      wash: { image: wash.backgroundImage, position: wash.position, height: parseFloat(wash.height), width: parseFloat(wash.width), top: wash.top, z: wash.zIndex, pointer: wash.pointerEvents },
+      wash: { image: wash.backgroundImage, content: wash.content },
       headerWidth: hr.width,
       headerBottom: hr.bottom,
       text: pieces.map((q) => { const cs = getComputedStyle(document.querySelector(q)); return { q, color: cs.color, fill: cs.webkitTextFillColor, image: cs.backgroundImage, shadow: cs.textShadow }; }),
@@ -61,15 +61,8 @@ async function verifyHeader(page, where) {
   assert.equal(s.barBg, TRANSPARENT, where + ': the announcement strip is transparent');
   assert.equal(s.headerFilter, 'none', where + ': no separate frosted-glass surface');
   assert.equal(s.barFilter, 'none', where + ': the strip uses the same single layer');
-  assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': one continuous gradient is present');
-  assert.equal(s.wash.position, 'fixed', where + ': it remains fixed while scrolling');
-  assert.equal(s.wash.top, '0px', where + ': gradient begins at the top of the viewport');
-  assert.equal(s.wash.width, s.width, where + ': gradient reaches the full viewport edge, including the scrollbar gutter');
-  assert.ok(s.wash.width >= s.headerWidth, where + ': gradient covers the full existing header');
-  assert.ok(s.wash.height >= s.headerBottom, where + ': gradient extends behind the full header');
-  assert.equal(s.wash.z, '19', where + ': layer sits below the header');
-  assert.equal(s.wash.pointer, 'none', where + ': it does not intercept clicks');
-  assert.ok(Number(s.headerZ) > 19 && Number(s.barZ) > 19, where + ': both existing header rows remain above the gradient');
+  assert.equal(s.wash.image, 'none', where + ': no page-wide gradient washes the hero or product cards');
+  assert.equal(s.wash.content, 'none', where + ': body has no decorative before layer');
   for (const item of s.text) {
     assert.equal(item.color, WHITE, where + ': ' + item.q + ' color stays white');
     assert.equal(item.fill, WHITE, where + ': ' + item.q + ' text fill stays white');
@@ -91,7 +84,7 @@ async function verifyHeader(page, where) {
 }
 
 for (const size of [{ width: 390, height: 844 }, { width: 820, height: 1024 }, { width: 1366, height: 900 }]) {
-  test(size.width + 'px: one gradient and white header elements stay fixed over hero, cards, white content and an inner page', async () => {
+  test(size.width + 'px: no global wash, transparent surfaces and white header elements over hero, cards, white content and an inner page', async () => {
     const { context, page } = await openHome(size);
     try {
       await heroWithPicture(page);

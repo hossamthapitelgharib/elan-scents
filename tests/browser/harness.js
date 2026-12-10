@@ -50,7 +50,7 @@ const FORWARDED = { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'elan.test
 
 /* A browser context whose https://elan.test goes to the local server and whose Supabase answers with empty lists. */
 async function openContext(browser, server, size) {
-  const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, locale: 'ar-EG', deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, locale: 'ar-EG', deviceScaleFactor: size.deviceScaleFactor || 1, isMobile: !!size.isMobile, hasTouch: !!size.hasTouch });
   const problems = [];
   await context.route('**/*', async (route) => {
     const request = route.request(), url = new URL(request.url());

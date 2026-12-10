@@ -1,5 +1,5 @@
 'use strict';
-/* Guards the existing Élan logo geometry while the storefront header palette stays white in every page/scroll state. */
+/* Guards the existing Élan logo geometry while the header stays white, transparent and wash-free in every page/scroll state. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
@@ -39,7 +39,7 @@ async function headerLook(page, where) {
       headerBlur: getComputedStyle(h).backdropFilter || getComputedStyle(h).webkitBackdropFilter,
       barBg: getComputedStyle(bar).backgroundColor,
       barBlur: getComputedStyle(bar).backdropFilter || getComputedStyle(bar).webkitBackdropFilter,
-      wash: { image: wash.backgroundImage, pos: wash.position, width: parseFloat(wash.width), viewport: window.innerWidth, headerWidth: h.getBoundingClientRect().width, z: wash.zIndex },
+      wash: { image: wash.backgroundImage, content: wash.content },
       pieces: pieces.map((q) => { const e = document.querySelector(q), cs = getComputedStyle(e); return { q, color: cs.color, fill: cs.webkitTextFillColor, bg: cs.backgroundImage, shadow: cs.textShadow }; }),
       icons: Array.from(h.querySelectorAll('.ic svg')).map((e) => getComputedStyle(e).stroke),
       badge: getComputedStyle(h.querySelector('button[data-sheet="cart"]'), '::after').color,
@@ -49,12 +49,9 @@ async function headerLook(page, where) {
   assert.equal(s.headerBg, 'rgba(0, 0, 0, 0)', where + ': header surface stays transparent');
   assert.equal(s.headerBlur, 'none', where + ': no separate blur surface');
   assert.equal(s.barBg, 'rgba(0, 0, 0, 0)', where + ': strip surface stays transparent');
-  assert.equal(s.barBlur, 'none', where + ': strip shares the same gradient layer');
-  assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': global gradient exists');
-  assert.equal(s.wash.pos, 'fixed', where + ': gradient stays fixed');
-  assert.equal(s.wash.width, s.wash.viewport, where + ': gradient reaches the full viewport edge');
-  assert.ok(s.wash.width >= s.wash.headerWidth, where + ': gradient covers the full existing header width');
-  assert.equal(s.wash.z, '19', where + ': gradient sits behind the original header');
+  assert.equal(s.barBlur, 'none', where + ': the strip has no separate blur surface');
+  assert.equal(s.wash.image, 'none', where + ': no global gradient washes the hero and cards');
+  assert.equal(s.wash.content, 'none', where + ': body has no decorative before layer');
   for (const p of s.pieces) {
     assert.equal(p.color, WHITE, where + ': ' + p.q + ' stays white');
     assert.equal(p.fill, WHITE, where + ': ' + p.q + ' text is white');

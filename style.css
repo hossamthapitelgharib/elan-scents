@@ -1165,27 +1165,8 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 .card.art::after { display: none !important; }
 
 
-/* ---------- Storefront header: one continuous Afnan-style gradient ----------
-   A single fixed, full-width wash sits behind both the announcement strip and the existing Élan header. The header elements and
-   their order/sizing stay untouched; the palette no longer changes with the hero, product cards, scrolling, or inner pages. */
-body::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: auto;
-  width: 100vw;
-  z-index: 19;
-  height: 120px;
-  pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(22, 23, 23, .72) 0%,
-    rgba(63, 63, 61, .57) 43%,
-    rgba(135, 133, 127, .38) 76%,
-    rgba(231, 230, 226, .06) 100%
-  );
-}
+/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------
+   Keep the existing white Élan header elements and transparent surfaces; let hero and product-card imagery show through unfiltered. */
 #bar {
   color: #fff !important;
   background: transparent !important;
