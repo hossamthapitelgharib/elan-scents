@@ -62,7 +62,7 @@ async function verifyHeader(page, where) {
   assert.equal(s.headerFilter, 'none', where + ': no separate frosted-glass surface');
   assert.equal(s.barFilter, 'none', where + ': the strip uses the same single layer');
   assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': the previous wash remains a single gradient');
-  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.58)') && s.wash.image.includes('rgba(63, 63, 61, 0.46)'), where + ': the wash has reduced opacity');
+  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.46)') && s.wash.image.includes('rgba(63, 63, 61, 0.37)') && s.wash.image.includes('rgba(135, 133, 127, 0.24)') && s.wash.image.includes('rgba(231, 230, 226, 0.04)'), where + ': all wash stops have lower opacity');
   assert.equal(s.wash.position, 'fixed', where + ': the wash stays at the viewport top as before');
   assert.equal(s.wash.height, '120px', where + ': only the original header-height region is covered');
   assert.notEqual(s.wash.content, 'none', where + ': the single background layer is present');

@@ -271,8 +271,8 @@ test('ملاحظات المالك 7 ديسمبر 2026: كارت العطر بع�
 test('الهيدر فوق الكروت: الغمامة السابقة أخف والعناصر البيضاء والكروت بلا كبسولات', () => {
   const s3 = read('style-3.css');
   const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
-  assert.match(css, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.58\)[\s\S]*?rgba\(63, 63, 61, \.46\)[\s\S]*?rgba\(135, 133, 127, \.30\)/, 'yesterday’s fixed wash remains with reduced opacity');
-  assert.doesNotMatch(css, /rgba\(22, 23, 23, \.72\)|rgba\(63, 63, 61, \.57\)|rgba\(135, 133, 127, \.38\)/, 'the heavier opacity values do not return');
+  assert.match(css, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.46\)[\s\S]*?rgba\(63, 63, 61, \.37\)[\s\S]*?rgba\(135, 133, 127, \.24\)[\s\S]*?rgba\(231, 230, 226, \.04\)/, 'the same fixed wash remains at the further-reduced opacity');
+  assert.doesNotMatch(css, /rgba\(22, 23, 23, \.58\)|rgba\(63, 63, 61, \.46\)|rgba\(135, 133, 127, \.30\)|rgba\(231, 230, 226, \.05\)|rgba\(22, 23, 23, \.72\)|rgba\(63, 63, 61, \.57\)|rgba\(135, 133, 127, \.38\)/, 'neither earlier opacity set returns');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important[^}]*backdrop-filter:\s*none !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important[^}]*backdrop-filter:\s*none !important/);
   assert.match(final, /header\s*\{[^}]*backdrop-filter:\s*none !important/);
@@ -342,7 +342,7 @@ test('the softened header wash does not change the counters and brands page orde
   assert.ok(html.indexOf('<div id="hero">') < html.indexOf('<div id="stats">') && html.indexOf('<div id="stats">') < html.indexOf('<div id="intro">'), 'hero, counters, then the title block (the page moves the title after the brands)');
   assert.match(layer, /function placeIntro\(\)/, 'the design layer keeps the title block after the brands whatever order a design saves');
   const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
-  assert.match(css, /body::before\s*\{[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.58\)/, 'the existing single wash is retained at lower opacity');
+  assert.match(css, /body::before\s*\{[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.46\)/, 'the existing single wash is retained at the new opacity');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header \.ic svg \{ stroke: #fff !important/);

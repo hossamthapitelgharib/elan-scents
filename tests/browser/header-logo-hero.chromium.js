@@ -51,7 +51,7 @@ async function headerLook(page, where) {
   assert.equal(s.barBg, 'rgba(0, 0, 0, 0)', where + ': strip surface stays transparent');
   assert.equal(s.barBlur, 'none', where + ': the strip has no separate blur surface');
   assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': the single wash remains');
-  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.58)') && s.wash.image.includes('rgba(63, 63, 61, 0.46)'), where + ': the previous wash is lighter');
+  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.46)') && s.wash.image.includes('rgba(63, 63, 61, 0.37)') && s.wash.image.includes('rgba(135, 133, 127, 0.24)') && s.wash.image.includes('rgba(231, 230, 226, 0.04)'), where + ': the wash is reduced one more step');
   assert.equal(s.wash.position, 'fixed', where + ': the wash stays at the viewport top');
   assert.equal(s.wash.height, '120px', where + ': the old header region stays the same size');
   assert.notEqual(s.wash.content, 'none', where + ': one background layer is present');

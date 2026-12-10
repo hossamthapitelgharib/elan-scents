@@ -280,7 +280,7 @@ test('hero CSS: no background of its own, the picture whole over a blurred copy,
 
 test('the header colours are independent of whether a hero picture has loaded', () => {
   const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
-  assert.match(top, /body::before\s*\{[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.58\)/, 'the previous wash remains at reduced opacity');
+  assert.match(top, /body::before\s*\{[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.46\)[\s\S]*?rgba\(63, 63, 61, \.37\)[\s\S]*?rgba\(135, 133, 127, \.24\)[\s\S]*?rgba\(231, 230, 226, \.04\)/, 'the same wash remains at the further-reduced opacity');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /color: #fff !important/);

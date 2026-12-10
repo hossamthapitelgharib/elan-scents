@@ -68,7 +68,7 @@ test('the hero position is measured again when the page changes shape: resize, l
 
 test('header icons, logo, tagline and strip stay white over yesterday’s softened single wash', () => {
   const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
-  assert.match(top, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.58\)/, 'one fixed wash remains and its opacity is reduced');
+  assert.match(top, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.46\)[\s\S]*?rgba\(63, 63, 61, \.37\)[\s\S]*?rgba\(135, 133, 127, \.24\)[\s\S]*?rgba\(231, 230, 226, \.04\)/, 'one fixed wash remains at the newly reduced opacity');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
   assert.doesNotMatch(final, /backdrop-filter:\s*blur\(/, 'no frosted-glass surface');

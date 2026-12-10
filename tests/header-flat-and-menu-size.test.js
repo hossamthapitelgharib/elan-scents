@@ -22,7 +22,7 @@ test('the final storefront override keeps white header elements flat over yester
   assert.match(rule, /-webkit-text-fill-color: #fff !important/);
   assert.match(top.slice(i), /#bar\s*\{[^}]*background: transparent !important/);
   assert.match(top.slice(i), /header\s*\{[^}]*background: transparent !important/);
-  assert.match(top, /body::before\s*\{[\s\S]*?rgba\(22, 23, 23, \.58\)[\s\S]*?rgba\(63, 63, 61, \.46\)/);
+  assert.match(top, /body::before\s*\{[\s\S]*?rgba\(22, 23, 23, \.46\)[\s\S]*?rgba\(63, 63, 61, \.37\)[\s\S]*?rgba\(135, 133, 127, \.24\)[\s\S]*?rgba\(231, 230, 226, \.04\)/);
   assert.doesNotMatch(top.slice(i), /backdrop-filter: blur\(/);
 });
 

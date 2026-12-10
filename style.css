@@ -1166,7 +1166,7 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 
 
 /* ---------- Storefront header: softened continuous Afnan-style wash ----------
-   Keep yesterday's one fixed layer behind the announcement strip and header; only its opacity is reduced by about one fifth. */
+   Keep the same fixed layer behind the announcement strip and header; reduce opacity again without changing its layout. */
 body::before {
   content: "";
   position: fixed;
@@ -1179,10 +1179,10 @@ body::before {
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(22, 23, 23, .58) 0%,
-    rgba(63, 63, 61, .46) 43%,
-    rgba(135, 133, 127, .30) 76%,
-    rgba(231, 230, 226, .05) 100%
+    rgba(22, 23, 23, .46) 0%,
+    rgba(63, 63, 61, .37) 43%,
+    rgba(135, 133, 127, .24) 76%,
+    rgba(231, 230, 226, .04) 100%
   );
 }
 #bar {
