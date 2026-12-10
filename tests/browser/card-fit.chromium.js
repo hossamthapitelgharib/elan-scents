@@ -137,12 +137,46 @@ test('product cards keep their own photo frame, and a banner keeps its own frame
       return { pfShape: pf.style.getPropertyValue('--cr'), pfFit: getComputedStyle(pf.querySelector('.pim img')).objectFit, w: br.width, h: br.height, bgs: cs.backgroundSize, rep: cs.backgroundRepeat, shape: b.style.getPropertyValue('--cr') };
     });
     const first = await read();
-    assert.equal(first.pfShape, '', 'a product card is not touched'); assert.equal(first.pfFit, 'cover', 'and its photo keeps the way it is shown');
+    assert.equal(first.pfShape, '', 'a product card is not touched'); assert.equal(first.pfFit, 'contain', 'and its photo is shown whole (owner 9 Dec 2026), see the test below');
     assert.equal(first.bgs, '100% 100%'); assert.equal(first.rep, 'no-repeat'); assert.equal(first.shape, '');
     await page.evaluate(() => { document.querySelector('#main > .elan-banner').style.backgroundImage = 'url("' + __pic(100, 400) + '")'; });
     await settle(page);
     const second = await read();
     assert.ok(Math.abs(second.w - first.w) < 1 && Math.abs(second.h - first.h) < 1, 'the banner\'s frame does not change with its picture: ' + JSON.stringify([box({ width: first.w, height: first.h }), box({ width: second.w, height: second.h })]));
+  } finally { await context.close(); }
+});
+
+test('a perfume card shows its WHOLE picture whatever its shape (owner, 9 Dec 2026): a square, a wide and a tall picture are never cut, they sit centred on the frame\'s white', async () => {
+  const { context, page } = await visit(H.WIDTHS[2]);
+  try {
+    const shapes = [[300, 300], [600, 200], [200, 300]];   // four in five store pictures are square; the frame is 541:674
+    await page.evaluate((list) => {
+      list.forEach((s, i) => {
+        const pf = document.createElement('div'); pf.className = 'card pf'; pf.id = 'pfx' + i;
+        pf.style.cssText = 'position:fixed;top:10px;left:' + (10 + i * 260) + 'px;z-index:99999;width:240px';
+        pf.innerHTML = '<div class="pim"><img alt="" src="' + __pic(s[0], s[1]) + '"></div>';
+        document.body.appendChild(pf);
+      });
+    }, shapes);
+    await settle(page);
+    // the frame's own pixels: __pic is blue with a yellow 6px rim all round, the frame behind it is white
+    const sample = async (i) => {
+      const png = (await page.locator('#pfx' + i + ' .pim').screenshot()).toString('base64');
+      return page.evaluate(async ({ b64, cssW }) => {
+        const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = (c.getContext('2d')); x.drawImage(im, 0, 0);
+        const sc = im.width / cssW, at = (fx, fy) => Array.from(x.getImageData(Math.round(Math.min(im.width - 1, fx * sc)), Math.round(Math.min(im.height - 1, fy * sc)), 1, 1).data).slice(0, 3);
+        const kind = (p) => (p[0] > 240 && p[1] > 240 && p[2] > 240) ? 'white' : (p[0] > 200 && p[1] > 170 && p[2] < 110) ? 'yellow' : (p[2] > 110 && p[0] < 110) ? 'blue' : 'other:' + p.join(',');
+        const w = im.width / sc, h = im.height / sc;
+        return { left: kind(at(1, h / 2)), top: kind(at(w / 2, 1.5)), centre: kind(at(w / 2, h / 2)) };
+      }, { b64: png, cssW: 240 });
+    };
+    const square = await sample(0), wide = await sample(1), tall = await sample(2);
+    // width-limited pictures (square, wide): the rim is on the frame's left edge (nothing cut off the sides) and the bands above/below are white
+    assert.deepEqual(square, { left: 'yellow', top: 'white', centre: 'blue' }, 'a square picture: whole, bands above and below are the frame\'s white');
+    assert.deepEqual(wide, { left: 'yellow', top: 'white', centre: 'blue' }, 'a wide picture: whole, bands above and below are white');
+    // height-limited (tall): the rim is on the top edge and the bands are at the sides
+    assert.deepEqual(tall, { left: 'white', top: 'yellow', centre: 'blue' }, 'a tall picture: whole, bands at the sides are white');
   } finally { await context.close(); }
 });
 

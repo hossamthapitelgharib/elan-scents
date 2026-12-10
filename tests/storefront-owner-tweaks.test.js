@@ -79,7 +79,7 @@ test('perfume card: same width and same picture frame as before, only the body i
   assert.doesNotMatch(card, /1169/);
   assert.match(base, /:root\{--cw:45\.5vw;/, 'two cards per row, 45.5% wide, as before');
   assert.match(rule(base, '.card.pf .pim'), /aspect-ratio:541\/674;flex:none/, 'the bottle picture frame keeps its 541:674 ratio');
-  assert.match(rule(base, '.card.pf .pim img'), /width:100%;height:100%;object-fit:cover/);
+  assert.match(rule(base, '.card.pf .pim img'), /width:100%;height:100%;object-fit:contain/, 'the whole picture shows inside the fixed frame (owner, 9 Dec 2026; it was cover before)');
   assert.match(rule(base, '.card.pf .pbody'), /gap:2px;padding:6px 9px 6px/);
   assert.match(top, /\.card\.pf \{ flex: 0 0 var\(--cw\) !important; \}/, 'the phone rule still keeps the width');
 });

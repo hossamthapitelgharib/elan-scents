@@ -380,7 +380,7 @@ test('card picture: one fixed frame for every image, no inner frame, a quiet bot
   assert.match(pim, /aspect-ratio:541\/674;flex:none;background:#fff/);
   assert.doesNotMatch(pim, /border|padding/, 'the frame itself has no border or padding of its own');
   const img = css.match(/\.card\.pf \.pim img\{[^}]*\}/)[0];
-  assert.match(img, /width:100%;height:100%;object-fit:cover/, 'any catalogue image is brought to the same size');
+  assert.match(img, /width:100%;height:100%;object-fit:contain/, 'any catalogue image sits whole inside the same frame (owner, 9 Dec 2026: no cut; it was cover before)');
   assert.match(img, /border:0/);
   assert.match(css, /\.card\.pf \.pim \.phb,\.pdi \.phb\{width:52%;height:auto;color:#e3d6b8\}/);
 });

@@ -363,3 +363,11 @@ test('store product pictures are shown on one white backdrop by a script that re
   for (const f of ['img-white.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
   assert.ok(fs.existsSync(path.join(__dirname, 'img-white.test.js')));
 });
+test('a perfume card shows the WHOLE picture, never a cut one (owner, 9 Dec 2026: «الكارت يحتوي مقاس صورة العطر بدون قص»): the photo frame stays fixed and the picture is fitted inside it with object-fit:contain on the frame\'s white; card-fit.chromium.js samples real pixels for a square, a wide and a tall picture', () => {
+  const s3 = read('style-3.css');
+  assert.match(s3, /\.card\.pf \.pim img\{[^}]*object-fit:contain;/, 'the perfume card picture is contained, not covered: four out of five store pictures are square and the frame is 541:674');
+  assert.doesNotMatch(s3, /\.card\.pf \.pim img\{[^}]*object-fit:(cover|fill)/, 'no cover/fill on the perfume card picture (it cut a fifth off each side of the bottle)');
+  assert.match(s3, /\.card\.pf \.pim\{[^}]*aspect-ratio:541\/674;[^}]*background:#fff;/, 'the frame itself is fixed and white, so the cards of one row stay identical and the bands beside a picture are not seen');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'card-fit.chromium.js')));
+  assert.match(read('tests/browser/card-fit.chromium.js'), /a perfume card shows its WHOLE picture/, 'the pixel test exists');
+});
