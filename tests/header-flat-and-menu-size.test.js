@@ -11,8 +11,8 @@ const top = read('style.css');
 const headerHtml = index.slice(index.indexOf('<header>'), index.indexOf('</header>'));
 const px = (text, pattern) => Number((text.match(pattern) || [])[1]);
 
-test('the final storefront override gives the strip words and header one flat white treatment', () => {
-  const i = top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------');
+test('the final storefront override keeps white header elements flat over yesterday’s softened wash', () => {
+  const i = top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------');
   assert.ok(i >= 0, 'the final header layer is present');
   assert.match(top.slice(i), /html:not\(\.elan-editing\) #bar \.gold,/, 'the storefront override leaves the editor free to format its top bar');
   const rule = top.slice(top.indexOf('#bar .gold,', i), top.indexOf('}', top.indexOf('#bar .gold,', i)) + 1);
@@ -22,6 +22,8 @@ test('the final storefront override gives the strip words and header one flat wh
   assert.match(rule, /-webkit-text-fill-color: #fff !important/);
   assert.match(top.slice(i), /#bar\s*\{[^}]*background: transparent !important/);
   assert.match(top.slice(i), /header\s*\{[^}]*background: transparent !important/);
+  assert.match(top, /body::before\s*\{[\s\S]*?rgba\(22, 23, 23, \.58\)[\s\S]*?rgba\(63, 63, 61, \.46\)/);
+  assert.doesNotMatch(top.slice(i), /backdrop-filter: blur\(/);
 });
 
 test('header icons and the language button are flat: no gradient stroke, shadow or filter', () => {
@@ -45,7 +47,7 @@ test('legacy logo effects are neutralized in the final header layer without chan
   assert.match(base, /\.gold\{[^}]*filter:drop-shadow/);
   assert.match(headerHtml, /<b class="gold en">/);
   assert.match(base, /\.logo small\{[^}]*filter:drop-shadow/);
-  const i = top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------');
+  const i = top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------');
   assert.match(top.slice(i), /header \.logo b\.gold/);
   assert.match(top.slice(i), /filter: none !important/);
   assert.match(top.slice(i), /text-shadow: none !important/);

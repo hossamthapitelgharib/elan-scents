@@ -1,5 +1,5 @@
 'use strict';
-/* Guards the existing Élan logo geometry while the header stays white, transparent and wash-free in every page/scroll state. */
+/* Guards the existing Élan logo geometry and the softened fixed wash in every page/scroll state. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
@@ -39,7 +39,7 @@ async function headerLook(page, where) {
       headerBlur: getComputedStyle(h).backdropFilter || getComputedStyle(h).webkitBackdropFilter,
       barBg: getComputedStyle(bar).backgroundColor,
       barBlur: getComputedStyle(bar).backdropFilter || getComputedStyle(bar).webkitBackdropFilter,
-      wash: { image: wash.backgroundImage, content: wash.content },
+      wash: { image: wash.backgroundImage, content: wash.content, position: wash.position, height: wash.height },
       pieces: pieces.map((q) => { const e = document.querySelector(q), cs = getComputedStyle(e); return { q, color: cs.color, fill: cs.webkitTextFillColor, bg: cs.backgroundImage, shadow: cs.textShadow }; }),
       icons: Array.from(h.querySelectorAll('.ic svg')).map((e) => getComputedStyle(e).stroke),
       badge: getComputedStyle(h.querySelector('button[data-sheet="cart"]'), '::after').color,
@@ -50,8 +50,11 @@ async function headerLook(page, where) {
   assert.equal(s.headerBlur, 'none', where + ': no separate blur surface');
   assert.equal(s.barBg, 'rgba(0, 0, 0, 0)', where + ': strip surface stays transparent');
   assert.equal(s.barBlur, 'none', where + ': the strip has no separate blur surface');
-  assert.equal(s.wash.image, 'none', where + ': no global gradient washes the hero and cards');
-  assert.equal(s.wash.content, 'none', where + ': body has no decorative before layer');
+  assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': the single wash remains');
+  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.58)') && s.wash.image.includes('rgba(63, 63, 61, 0.46)'), where + ': the previous wash is lighter');
+  assert.equal(s.wash.position, 'fixed', where + ': the wash stays at the viewport top');
+  assert.equal(s.wash.height, '120px', where + ': the old header region stays the same size');
+  assert.notEqual(s.wash.content, 'none', where + ': one background layer is present');
   for (const p of s.pieces) {
     assert.equal(p.color, WHITE, where + ': ' + p.q + ' stays white');
     assert.equal(p.fill, WHITE, where + ': ' + p.q + ' text is white');

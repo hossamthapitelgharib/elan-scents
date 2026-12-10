@@ -92,7 +92,7 @@ test('the saved home design carries no white colour or old offset for the moved 
 });
 
 test('header: Scents and the tagline stay white in the final override, independent of hero state', () => {
-  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
   assert.match(base, /\.logo span\{font-size:16px;color:#111/);
   const colors = final.slice(final.indexOf('#bar .gold,'), final.indexOf('}', final.indexOf('#bar .gold,')) + 1);
   assert.match(colors, /header \.logo span/);

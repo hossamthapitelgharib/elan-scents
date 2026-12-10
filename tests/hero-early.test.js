@@ -279,8 +279,8 @@ test('hero CSS: no background of its own, the picture whole over a blurred copy,
 });
 
 test('the header colours are independent of whether a hero picture has loaded', () => {
-  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
-  assert.doesNotMatch(top, /body::before\s*\{/, 'no page-wide wash remains behind the header');
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
+  assert.match(top, /body::before\s*\{[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.58\)/, 'the previous wash remains at reduced opacity');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /color: #fff !important/);
@@ -291,7 +291,7 @@ test('the header colours are independent of whether a hero picture has loaded', 
 test('hero image readiness still controls only the hero media, not the fixed header palette', () => {
   assert.match(top, /html:not\(\.hero-img\) #hero:not\(\[data-media\]\) \.hero-overlay \{\s*display: none !important;/);
   assert.doesNotMatch(top, /(^|\n)#hero:not\(\[data-media\]\)/, 'every no-media look is switched off when a hero picture is on its way');
-  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
   assert.match(final, /header \.logo b\.gold/);
   assert.match(final, /header \.logo span/);
   assert.match(final, /header \.logo small/);
@@ -396,7 +396,7 @@ test('the faces of the logo, the tagline and the strip are preloaded, so the log
 });
 
 test('header counters remain white numbers with no capsule background in every state', () => {
-  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
   assert.match(final, /header button\[data-n\]:not\(\[data-n="0"\]\)::after\s*\{[^}]*background: none !important/);
   assert.match(final, /header button\[data-n\]:not\(\[data-n="0"\]\)::after\s*\{[^}]*color: #fff !important/);
   assert.match(final, /header button\[data-n\]:not\(\[data-n="0"\]\)::after\s*\{[^}]*text-shadow: none !important/);

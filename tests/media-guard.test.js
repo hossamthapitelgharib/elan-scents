@@ -154,7 +154,7 @@ test('the logo keeps its metallic gold outside the header while the storefront h
   assert.doesNotMatch(s3, /\.logo b\.gold\{[^}]*#ffe08a/, 'and the pale gold is gone from the word');
   assert.match(acct, /body\.acct \.acct-mark b \{[^}]*background: linear-gradient\(180deg, #e9c46a 0%, #c8962a 48%, #8a5e0c 52%, #b8861b 100%\)[^}]*filter: drop-shadow\(0 1px 0 rgba\(90, 55, 0, \.35\)\)/, 'the orders page carries the same stops');
   assert.doesNotMatch(acct.match(/body\.acct \.acct-mark b \{[^}]*\}/)[0], /#ffe08a|#f3c94f/i, 'and not the pale or the old ones');
-  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
+  const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
   const colors = final.slice(final.indexOf('html:not(.elan-editing) #bar .gold,'), final.indexOf('}', final.indexOf('html:not(.elan-editing) #bar .gold,')) + 1);
   assert.match(colors, /header \.logo b\.gold/);
   assert.match(colors, /color: #fff !important/);
@@ -268,13 +268,14 @@ test('ملاحظات المالك 7 ديسمبر 2026: كارت العطر بع�
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'logo-proportions.chromium.js')), 'the logo proportions have their browser test');
 });
 
-test('الهيدر فوق الكروت: لا توجد غمامة عامة، والأسطح شفافة والعناصر بيضاء مع بقاء تخطيطات العلامة الأخرى', () => {
+test('الهيدر فوق الكروت: الغمامة السابقة أخف والعناصر البيضاء والكروت بلا كبسولات', () => {
   const s3 = read('style-3.css');
-  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
-  assert.doesNotMatch(css, /body::before\s*\{/, 'no full-width wash is placed over the hero or product cards');
-  assert.doesNotMatch(final, /linear-gradient\([^)]*rgba\(22, 23, 23/, 'the old dark-to-pale header wash stays removed');
+  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
+  assert.match(css, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.58\)[\s\S]*?rgba\(63, 63, 61, \.46\)[\s\S]*?rgba\(135, 133, 127, \.30\)/, 'yesterday’s fixed wash remains with reduced opacity');
+  assert.doesNotMatch(css, /rgba\(22, 23, 23, \.72\)|rgba\(63, 63, 61, \.57\)|rgba\(135, 133, 127, \.38\)/, 'the heavier opacity values do not return');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important[^}]*backdrop-filter:\s*none !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important[^}]*backdrop-filter:\s*none !important/);
+  assert.match(final, /header\s*\{[^}]*backdrop-filter:\s*none !important/);
   assert.match(final, /color: #fff !important/);
   assert.match(final, /-webkit-text-fill-color: #fff !important/);
   assert.match(final, /header \.ic svg \{ stroke: #fff !important/);
@@ -336,12 +337,12 @@ test('«إنشاء إعلان عطر» (the old single-perfume tool, renamed) an
   assert.match(css, /\[data-elan-layout="strip"\] \.grid\.section-perfume-grid > \.card\.pf[^{]*\{ flex: 0 0 var\(--cw\) !important;/, 'a strip and a single row keep one line of full-size cards and swipe');
   for (const f of ['perfume-cards.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
 });
-test('the header adds no global grey wash, and the counters and brands keep their page order', () => {
+test('the softened header wash does not change the counters and brands page order', () => {
   const html = read('index.html');
   assert.ok(html.indexOf('<div id="hero">') < html.indexOf('<div id="stats">') && html.indexOf('<div id="stats">') < html.indexOf('<div id="intro">'), 'hero, counters, then the title block (the page moves the title after the brands)');
   assert.match(layer, /function placeIntro\(\)/, 'the design layer keeps the title block after the brands whatever order a design saves');
-  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: Afnan-style transparent surfaces, no global wash ----------'));
-  assert.doesNotMatch(css, /body::before\s*\{/, 'no pseudo-element adds a global wash');
+  const final = css.slice(css.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
+  assert.match(css, /body::before\s*\{[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.58\)/, 'the existing single wash is retained at lower opacity');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header \.ic svg \{ stroke: #fff !important/);

@@ -1,5 +1,5 @@
 'use strict';
-/* Guards transparent header surfaces, no global wash, fixed white elements and unchanged logo fit. */
+/* Guards yesterday's single fixed wash at reduced opacity, fixed white elements and unchanged logo fit. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
@@ -45,7 +45,7 @@ async function verifyHeader(page, where) {
       barBg: getComputedStyle(bar).backgroundColor,
       barFilter: getComputedStyle(bar).backdropFilter || getComputedStyle(bar).webkitBackdropFilter,
       barZ: getComputedStyle(bar).zIndex,
-      wash: { image: wash.backgroundImage, content: wash.content },
+      wash: { image: wash.backgroundImage, content: wash.content, position: wash.position, height: wash.height },
       headerWidth: hr.width,
       headerBottom: hr.bottom,
       text: pieces.map((q) => { const cs = getComputedStyle(document.querySelector(q)); return { q, color: cs.color, fill: cs.webkitTextFillColor, image: cs.backgroundImage, shadow: cs.textShadow }; }),
@@ -57,12 +57,15 @@ async function verifyHeader(page, where) {
       }),
     };
   });
-  assert.equal(s.headerBg, TRANSPARENT, where + ': the header surface itself is transparent');
+  assert.equal(s.headerBg, TRANSPARENT, where + ': the header surface remains transparent');
   assert.equal(s.barBg, TRANSPARENT, where + ': the announcement strip is transparent');
   assert.equal(s.headerFilter, 'none', where + ': no separate frosted-glass surface');
   assert.equal(s.barFilter, 'none', where + ': the strip uses the same single layer');
-  assert.equal(s.wash.image, 'none', where + ': no page-wide gradient washes the hero or product cards');
-  assert.equal(s.wash.content, 'none', where + ': body has no decorative before layer');
+  assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': the previous wash remains a single gradient');
+  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.58)') && s.wash.image.includes('rgba(63, 63, 61, 0.46)'), where + ': the wash has reduced opacity');
+  assert.equal(s.wash.position, 'fixed', where + ': the wash stays at the viewport top as before');
+  assert.equal(s.wash.height, '120px', where + ': only the original header-height region is covered');
+  assert.notEqual(s.wash.content, 'none', where + ': the single background layer is present');
   for (const item of s.text) {
     assert.equal(item.color, WHITE, where + ': ' + item.q + ' color stays white');
     assert.equal(item.fill, WHITE, where + ': ' + item.q + ' text fill stays white');
@@ -84,7 +87,7 @@ async function verifyHeader(page, where) {
 }
 
 for (const size of [{ width: 390, height: 844 }, { width: 820, height: 1024 }, { width: 1366, height: 900 }]) {
-  test(size.width + 'px: no global wash, transparent surfaces and white header elements over hero, cards, white content and an inner page', async () => {
+  test(size.width + 'px: softened wash and white header elements over hero, cards, white content and an inner page', async () => {
     const { context, page } = await openHome(size);
     try {
       await heroWithPicture(page);
