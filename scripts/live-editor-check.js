@@ -127,6 +127,10 @@ async function check({ context, base, login, accessKey, shots, loginWaitMs }) {
   /* the library window */
   try {
     await page.click('#library'); await page.waitForTimeout(1800);
+    /* the original's golden is an EMPTY section (its «لا توجد عناصر في هذا القسم بعد.» line), so the check looks at an empty folder: the one the window opens on is «سيكشن», and since the owner's archived
+       elements are sorted into their folders by what they are (2026-12-09) it holds his archived section cards, so what it shows depends on what he has deleted, not on how the window is drawn */
+    await page.evaluate(() => { const b = Array.from(document.querySelectorAll('#libraryDialog [data-lib-cat]')).find((x) => /\(0\)\s*$/.test(x.textContent)); if (b) b.click(); });
+    await page.waitForTimeout(500);
     const live = await page.evaluate(F.describePanel, { selector: '#libraryDialog', props: F.PROPS });
     await shot(page, 'library');
     /* the original's row under «إغلاق» (load, sync, the connection line) was removed on the owner's order: it did nothing the window does not do itself */
