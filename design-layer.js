@@ -189,6 +189,20 @@
   }
   /* A card whose section is gone leaves the page. If it stood in a row, the row it leaves empty goes with it (an empty row kept its fixed gap above it: a hole of 28–54px on the page, and the
      editor's row tools found a «row» with nobody in it), and what is left is spaced again. */
+  /* A card with no picture is hidden until the page knows what it holds (fillSmartCard), and buildGroups gathers only the cards that can be seen. So the cards of a group that were all blank when the
+     page was painted were never gathered, and once each was shown (plain) they stood one under the other, full width (owner, 2026-12-06: «الأربع كروت أحيانًا بتنزل فوق بعض»). A card that comes
+     into view while it is still a loose child of the page repaints the layout once, so it joins its group; a card already in its box, or one whose group is gone from the design, repaints nothing. */
+  var regroupTimer = 0;
+  function regroupSoon() {
+    if (regroupTimer) return;
+    regroupTimer = setTimeout(function () {
+      regroupTimer = 0;
+      var main = document.getElementById('main'), defs = design && design.groups;
+      if (!main || !defs || document.body.classList.contains('inner')) return;
+      var loose = Array.prototype.some.call(main.children, function (c) { return c.getAttribute && defs[c.getAttribute('data-elan-group')] && c.hasAttribute('data-elan-id') && (shown(c) || c.classList.contains('elan-plain')); });
+      if (loose) { try { applyEdits(); } catch (e) { /* the cards stay where they are */ } }
+    }, 0);
+  }
   function dropCard(root) {
     /* The answer "no such section" can come from the cache at once, while the card is still being built and is not on the page yet: taking it off then does nothing, and the empty card (a dead
        340px square) would land on the page right after. It goes the moment it is on the page. */
@@ -241,7 +255,7 @@
         if (root.__elanFill !== token || (tries > 0 && !document.contains(root))) return;   // a newer filling of this card, or the card left the page
         var list = hit.list(), first = perfume ? (list[0] ? list[0].p : perfumeBy(hit.ids[0])) : null, count = ready() ? list.length : undefined;
         say(hit.def.name, perfume ? (first && first.brand ? String(first.brand) : '') : (count ? String(count) : ''), perfume ? (first && list.length ? 'prod|' + first.id : '') : 'sx|' + b.ref, count);
-        if (bare && count > 0) { root.classList.remove('elan-empty', 'elan-empty-edit'); root.classList.add('elan-plain'); }
+        if (bare && count > 0) { var was = root.classList.contains('elan-plain'); root.classList.remove('elan-empty', 'elan-empty-edit'); root.classList.add('elan-plain'); if (!was) regroupSoon(); }   // it was hidden when the groups were built, so it is not in its box yet
         if (count === undefined && tries < 120) setTimeout(function () { show(tries + 1); }, 250);
       })(0);
     });

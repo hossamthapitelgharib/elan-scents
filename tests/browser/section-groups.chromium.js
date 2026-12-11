@@ -226,3 +226,32 @@ test('a pager loses a dot with the card that leaves, with one card left it has n
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
+
+/* Owner, 2026-12-06/11: «الكروت الأربعة (g-sections) أحيانًا بتظهر فوق بعض لما أفتح». His four section cards have no picture yet: each starts blank (hidden) until the page knows the section holds perfumes,
+   then it is shown plain. The group was built only from cards that were visible at that moment, so when the page was painted before the sections were read the box was never made and the cards
+   stood one under the other, full width, until something repainted the page. The grid must be there as soon as the cards are shown, however late the sections arrive. */
+const BARE = () => { const d = DESIGN(); d.blocks.forEach((b) => { delete b.image; }); return d; };
+for (const size of [H.WIDTHS[0], H.WIDTHS[H.WIDTHS.length - 1]]) {
+  test('at ' + size.width + 'px four cards with no picture yet still end up as two rows of two, not one under the other, even when their sections arrive late', async () => {
+    const { context } = await H.openContext(browser, server, size);
+    await withCatalog(context);
+    /* the sections are answered late, after the page has been painted with the saved design */
+    await context.route('**/rest/v1/editor_sections*', async (route) => { await new Promise((r) => setTimeout(r, 700)); return route.fallback(); });
+    const page = await context.newPage();
+    const errors = []; H.watchErrors(page, errors);
+    try {
+      await page.goto(H.SITE + '/', { waitUntil: 'load' });
+      await page.waitForFunction(() => window.ElanDesignLayer && ElanDesignLayer.current() !== null && typeof PERFUMES !== 'undefined' && PERFUMES.length === 3 && DATA_READY, null, { timeout: 15000 });
+      await page.evaluate((d) => ElanDesignLayer.set(d), BARE());
+      await page.waitForFunction(() => document.querySelectorAll('.elan-smartcard.elan-plain').length === 7, null, { timeout: 10000 });
+      await H.quiet(page);
+      const m = await measure(page, 'g-grid');
+      assert.ok(m.exists, 'the four plain cards are one group box, not four blocks one under the other');
+      assert.deepEqual(m.cards.map((c) => c.id), ['x-a', 'x-b', 'x-c', 'x-d']);
+      const [a, b, c] = m.cards;
+      assert.ok(Math.abs(a.top - b.top) <= 1, 'two cards in the first row');
+      assert.ok(c.top > a.top, 'and the second row under it');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
