@@ -148,12 +148,17 @@
       var skipLibrary = opts.library === false;   // a card face: uploaded, but not recorded in the library
       function showUpload() {
         var f = el('input', '', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm' });
-        note.textContent = 'صور (JPG, PNG, WebP, GIF, AVIF) أو فيديو (MP4, WebM) لحد 50 ميجا، وبتترفع بحجمها وجودتها الأصلية.' + (skipLibrary ? ' والملف ده بيتحط على الكارت بس ومش بيتسجّل في المكتبة.' : ''); put(f);
+        note.textContent = 'صور (JPG, PNG, WebP, GIF, AVIF) أو فيديو (MP4, WebM) لحد 50 ميجا، وبتترفع بحجمها وجودتها الأصلية.' + (skipLibrary ? ' والملف ده بيتحط على العنصر ده بس ومش بيتسجّل في المكتبة.' : ''); put(f);
         f.onchange = async function () {
           var file = f.files[0]; if (!file) return;
           var isVideo = /^video\//.test(file.type), limit = 50 * 1024 * 1024;
           if (file.size > limit) { note.textContent = isVideo ? 'الفيديو أكبر من 50 ميجا. قصّه أو صغّر حجمه.' : 'الصورة أكبر من 50 ميجا. صدّرها JPG أو WebP بجودة عالية وارفعيها.'; return; }
-          var mb = (file.size / 1048576).toFixed(1), told = function (pct) { note.textContent = pct >= 100 ? (skipLibrary ? 'وصلت، بتتحط على الكارت...' : 'وصلت، بيتحفظ في المكتبة...') : 'بيترفع... ' + pct + '% (' + mb + ' ميجا)'; };
+          /* the time left, worked out from what has gone so far: a big original on a slow line takes a while, and a bare percentage looks like a hang (owner, 2026-12-11: «زمن الرفع طويل جدًا») */
+          var mb = (file.size / 1048576).toFixed(1), t0 = Date.now(), told = function (pct) {
+            if (pct >= 100) { note.textContent = skipLibrary ? 'وصلت، بتتحط على العنصر...' : 'وصلت، بيتحفظ في المكتبة...'; return; }
+            var secs = pct >= 3 ? Math.round((Date.now() - t0) / 1000 * (100 - pct) / pct) : 0, left = secs >= 3 ? (secs >= 90 ? '، باقي حوالي ' + Math.round(secs / 60) + ' دقيقة' : '، باقي حوالي ' + secs + ' ثانية') : '';
+            note.textContent = 'بيترفع... ' + pct + '% (' + mb + ' ميجا)' + left;
+          };
           note.textContent = 'بيترفع... 0% (' + mb + ' ميجا)';
           try { finish(isVideo ? await uploadDirect(file, told, undefined, skipLibrary) : await uploadPicture(file, undefined, told, skipLibrary)); }
           catch (e) { note.textContent = messages(isVideo)[e.code] || 'الرفع فشل.'; }
@@ -181,10 +186,13 @@
      Used by the library to move the old browser-only media into the cloud library. */
   window.elanUploadMediaFile = function (file, onProgress, folder) { return /^video\//.test(file.type) ? uploadDirect(file, onProgress || function () {}, folder) : uploadPicture(file, folder, onProgress); };
   // Menu tool: put a picked image into the selected element.
+  var KEEPS_IN_LIBRARY = ['banner', 'image', 'video'];
   window.elanLiveMedia = async function (element, tool) {
     if (element && element.hasMedia) { busyNotice(element); return; }
-    /* the face of a section card or a perfume card: the file is not kept in the media library (see uploadPicture) */
-    var url = await window.elanPickMedia(element && element.sectionCard ? { library: false } : undefined);
+    /* The picture or video put on the hero, on a section, on a card or on a perfume ad is that element's own face: the file is not kept in the media library (owner, 2026-12-11: «لسه رفع الصور
+       على الهيرو أو السكاشن أو إعلان العطر بتتحفظ في المكتبة»; on 2026-12-09 only the section card and the perfume card were left out). A banner, a picture or a video of his own (type banner, image,
+       video) is what the library is for, so those keep being recorded. See uploadPicture. */
+    var url = await window.elanPickMedia(element && KEEPS_IN_LIBRARY.indexOf(element.type) === -1 ? { library: false } : undefined);
     if (url && typeof runLive === 'function') runLive('element.setMedia', { elementId: element && element.id, src: url });
   };
   /* The dimensions (common shapes: 1:1, 4:3, 16:9, 9:16…, shown as examples) chosen in the editor window; the list comes from the page's own list

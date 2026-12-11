@@ -81,15 +81,17 @@ test('the server routes read the flag: the header on an upload, and the field of
   assert.match(host, /media\.finishDirectUpload\(s, body\.path, type, String\(body\.name \|\| ''\), String\(body\.category \|\| ''\), body\.library === 'skip'\)/);
 });
 
-test('the editor sends it for the face of a section card or a perfume card, and only for those', () => {
+test('the editor sends it for the face of the hero, a section, a card or a perfume ad, and not for a banner, a picture or a video of his own', () => {
   const client = fs.readFileSync(path.join(root, 'editor', 'editor-media.js'), 'utf8');
   assert.match(client, /headers\['X-Media-Library'\] = 'skip'/, 'a picture through the server');
   assert.match(client, /done\.library = 'skip'/, 'a direct upload');
   assert.match(client, /uploadDirect\(file, told, undefined, skipLibrary\) : await uploadPicture\(file, undefined, told, skipLibrary\)/, 'the picker passes it on for a video and for a picture');
   assert.match(client, /uploadDirect\(file, onProgress \|\| function \(\) \{\}, folder, skipLibrary\)/, 'a picture over 10 MB keeps it too');
-  assert.match(client, /elanPickMedia\(element && element\.sectionCard \? \{ library: false \} : undefined\)/, 'only an element that is a section / perfume card turns it on');
+  assert.match(client, /elanPickMedia\(element && KEEPS_IN_LIBRARY\.indexOf\(element\.type\) === -1 \? \{ library: false \} : undefined\)/, 'every element but a banner / picture / video block turns it on (owner, 2026-12-11: the hero and the sections were still recorded)');
   assert.match(client, /var skipLibrary = opts\.library === false/, 'and the picker\'s own default records the file');
   assert.match(client, /ومش بيتسجّل في المكتبة/, 'the picker tells the owner the file is not kept in the library');
+  assert.match(client, /var KEEPS_IN_LIBRARY = \['banner', 'image', 'video'\];/, 'the three kinds of his own media keep being recorded');
+  assert.match(client, /باقي حوالي/, 'the picker says how long is left');
   // the library window's upload goes through a different function and never sets it
   const library = fs.readFileSync(path.join(root, 'editor', 'editor-live-library.js'), 'utf8');
   assert.doesNotMatch(library, /skipLibrary|X-Media-Library/);

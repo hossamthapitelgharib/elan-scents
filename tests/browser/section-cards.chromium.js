@@ -387,3 +387,44 @@ for (const size of H.WIDTHS) {
     } finally { await context.close(); }
   });
 }
+
+/* Owner, 2026-12-11: «لسه رفع الصور على الهيرو أو السكاشن أو إعلان العطر بتتحفظ في المكتبة وزمن الرفع طويل جدًا». What goes up for the face of the hero, a section, a card or a perfume ad is not recorded in the
+   library (the upload says so in X-Media-Library); a banner, a picture or a video of his own still is. The picker also says how long is left once the upload is under way. */
+test('a picture uploaded for the hero, a section or a card says «skip the library», a banner or a picture of his own does not, and the picker tells the time left', async () => {
+  const { context, page, errors } = await openEditor({ width: 1366, height: 860 });
+  try {
+    const UP = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/eeeeeeeeeeeeeeeeeeee.png';
+    const sent = [];
+    await page.route('**/api/editor-upload', async (route) => { sent.push(route.request().headers()['x-media-library'] || ''); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, url: UP }) }); });
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const upload = async (element) => {
+      await page.evaluate((e) => { window.elanLiveMedia(e, {}); }, element);
+      await page.waitForSelector('#elanMediaDlg');
+      await page.click('#elanMediaDlg button:has-text("من الجهاز")');
+      await page.setInputFiles('#elanMediaDlg input[type=file]', { name: 'p.png', mimeType: 'image/png', buffer: PNG });
+      await page.waitForSelector('#elanMediaDlg', { state: 'detached', timeout: 15000 });
+    };
+    for (const type of ['section', 'card', 'block']) await upload({ id: 'nobody-' + type, hasMedia: false, type });
+    for (const type of ['banner', 'image', 'video']) await upload({ id: 'nobody-' + type, hasMedia: false, type });
+    assert.deepEqual(sent, ['skip', 'skip', 'skip', '', '', ''], 'the hero / section / card faces are not recorded; his own banner, picture and video are');
+    /* the time left: an upload that has sent a tenth of the file after one second has about nine seconds to go, and the picker says so (a stand-in for the request, so the clock is the only thing measured) */
+    await page.unroute('**/api/editor-upload');
+    await page.evaluate((url) => {
+      window.XMLHttpRequest = function () {
+        const x = { upload: {}, open() {}, setRequestHeader() {}, withCredentials: false, send() {
+          setTimeout(() => x.upload.onprogress({ lengthComputable: true, loaded: 10, total: 100 }), 1000);
+          setTimeout(() => { x.status = 200; x.responseText = JSON.stringify({ ok: true, url }); x.onload(); }, 3500);
+        } };
+        return x;
+      };
+    }, UP);
+    await page.evaluate(() => { window.elanLiveMedia({ id: 'nobody-eta', hasMedia: false, type: 'section' }, {}); });
+    await page.waitForSelector('#elanMediaDlg');
+    await page.click('#elanMediaDlg button:has-text("من الجهاز")');
+    await page.setInputFiles('#elanMediaDlg input[type=file]', { name: 'slow.png', mimeType: 'image/png', buffer: PNG });
+    const said = await page.waitForFunction(() => { const n = document.querySelector('#elanMediaDlg .note'), m = n && /بيترفع\.\.\. 10% \([\d.]+ ميجا\)، باقي حوالي (\d+) ثانية/.exec(n.textContent); return m ? Number(m[1]) : false; }, null, { timeout: 8000 });
+    const secs = await said.jsonValue();
+    assert.ok(secs >= 7 && secs <= 10, 'a tenth in one second leaves about nine seconds: ' + secs);
+    await page.waitForSelector('#elanMediaDlg', { state: 'detached', timeout: 8000 });
+  } finally { await context.close(); }
+});
