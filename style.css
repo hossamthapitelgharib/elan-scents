@@ -1128,6 +1128,8 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf { flex: 0 0 var(--cw) !important; scroll-snap-align: start; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:first-child, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:first-child { margin-inline-start: auto; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:last-child, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:last-child { margin-inline-end: auto; }
+/* Centering an overflowing flex line creates inaccessible blank space before its logical start. flex-start puts the first RTL card at the visible right edge; remove the inherited 18px horizontal grid padding so the chosen cards fit. Auto margins still center a group when it fits. */
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid { justify-content: flex-start; padding-inline: 0 !important; }
 .elan-block.elan-pcards.elan-unavail { display: none; }
 .elan-block.elan-pcards.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
 /* «قريبًا» / «إصدارات مرتقب وصولها» (owner, 30 Nov 2026): the section exists only while at least one store announces a NEW perfume (one no store sells now and the platform never showed before). With none, a visitor
@@ -1166,7 +1168,7 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 
 
 /* ---------- Storefront header: softened continuous Afnan-style wash ----------
-   Keep the same fixed layer behind the announcement strip and header; reduce opacity again without changing its layout. */
+   Keep one fixed layer behind the strip and header; app-core.js sizes it to the tagline's bottom edge. */
 body::before {
   content: "";
   position: fixed;
@@ -1175,14 +1177,14 @@ body::before {
   right: auto;
   width: 100vw;
   z-index: 19;
-  height: 120px;
+  height: var(--header-wash-height, 120px);
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(22, 23, 23, .46) 0%,
-    rgba(63, 63, 61, .37) 43%,
-    rgba(135, 133, 127, .24) 76%,
-    rgba(231, 230, 226, .04) 100%
+    rgba(22, 23, 23, .506) 0%,
+    rgba(63, 63, 61, .407) 43%,
+    rgba(135, 133, 127, .264) 76%,
+    rgba(231, 230, 226, .044) 100%
   );
 }
 #bar {

@@ -35,6 +35,7 @@ async function verifyHeader(page, where) {
   const s = await page.evaluate(() => {
     const header = document.querySelector('header'), bar = document.getElementById('bar');
     const wash = getComputedStyle(document.body, '::before'), hr = header.getBoundingClientRect();
+    const tagline = header.querySelector('.logo small').getBoundingClientRect();
     const pieces = ['header .logo b', 'header .logo span', 'header .logo small', 'header #lg', '#bar .gold'];
     return {
       width: window.innerWidth,
@@ -45,7 +46,7 @@ async function verifyHeader(page, where) {
       barBg: getComputedStyle(bar).backgroundColor,
       barFilter: getComputedStyle(bar).backdropFilter || getComputedStyle(bar).webkitBackdropFilter,
       barZ: getComputedStyle(bar).zIndex,
-      wash: { image: wash.backgroundImage, content: wash.content, position: wash.position, height: wash.height },
+      wash: { image: wash.backgroundImage, content: wash.content, position: wash.position, height: wash.height, taglineBottom: tagline.bottom },
       headerWidth: hr.width,
       headerBottom: hr.bottom,
       text: pieces.map((q) => { const cs = getComputedStyle(document.querySelector(q)); return { q, color: cs.color, fill: cs.webkitTextFillColor, image: cs.backgroundImage, shadow: cs.textShadow }; }),
@@ -62,9 +63,9 @@ async function verifyHeader(page, where) {
   assert.equal(s.headerFilter, 'none', where + ': no separate frosted-glass surface');
   assert.equal(s.barFilter, 'none', where + ': the strip uses the same single layer');
   assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': the previous wash remains a single gradient');
-  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.46)') && s.wash.image.includes('rgba(63, 63, 61, 0.37)') && s.wash.image.includes('rgba(135, 133, 127, 0.24)') && s.wash.image.includes('rgba(231, 230, 226, 0.04)'), where + ': all wash stops have lower opacity');
+  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.506)') && s.wash.image.includes('rgba(63, 63, 61, 0.408)') && s.wash.image.includes('rgba(135, 133, 127, 0.263)') && s.wash.image.includes('rgba(231, 230, 226, 0.043)'), where + ': computed alpha is quantized to 8-bit channels after a 10% source increase');
   assert.equal(s.wash.position, 'fixed', where + ': the wash stays at the viewport top as before');
-  assert.equal(s.wash.height, '120px', where + ': only the original header-height region is covered');
+  assert.ok(Math.abs(parseFloat(s.wash.height) - s.wash.taglineBottom) <= 0.5, where + ': the wash ends at the bottom of the tagline (' + s.wash.height + ' vs ' + s.wash.taglineBottom + 'px)');
   assert.notEqual(s.wash.content, 'none', where + ': the single background layer is present');
   for (const item of s.text) {
     assert.equal(item.color, WHITE, where + ': ' + item.q + ' color stays white');

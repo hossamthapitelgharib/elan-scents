@@ -22,7 +22,11 @@ test('the final storefront override keeps white header elements flat over yester
   assert.match(rule, /-webkit-text-fill-color: #fff !important/);
   assert.match(top.slice(i), /#bar\s*\{[^}]*background: transparent !important/);
   assert.match(top.slice(i), /header\s*\{[^}]*background: transparent !important/);
-  assert.match(top, /body::before\s*\{[\s\S]*?rgba\(22, 23, 23, \.46\)[\s\S]*?rgba\(63, 63, 61, \.37\)[\s\S]*?rgba\(135, 133, 127, \.24\)[\s\S]*?rgba\(231, 230, 226, \.04\)/);
+  assert.match(top, /body::before\s*\{[^}]*height:\s*var\(--header-wash-height,\s*120px\);/);
+  assert.match(top, /body::before\s*\{[\s\S]*?rgba\(22, 23, 23, \.506\)[\s\S]*?rgba\(63, 63, 61, \.407\)[\s\S]*?rgba\(135, 133, 127, \.264\)[\s\S]*?rgba\(231, 230, 226, \.044\)/);
+  const core = read('app-core.js');
+  assert.match(core, /function hdWashMeasure\(\)\{[^}]*querySelector\('header \.logo small'\)[^}]*getBoundingClientRect\(\)\.bottom[^}]*setProperty\('--header-wash-height'/, 'wash height follows the live tagline bottom edge');
+  assert.match(core, /function hdRefresh\(\)\{hdMeasure\(\);hdTone\(\);hdWashMeasure\(\);hdSoon\(\)\}/, 'wash is remeasured with the other responsive header geometry');
   assert.doesNotMatch(top.slice(i), /backdrop-filter: blur\(/);
 });
 
@@ -73,6 +77,7 @@ test('menu items are slightly larger than the old 13px, and the menu logo word i
   assert.ok(px(base, /#menu a\.mlogo \.logo>div b\{font-size:(\d+)px!important\}/) >= 36, 'the word of the menu logo is larger than the 32px it had');
   /* the menu's tagline was 6.5px; the owner (2 Dec 2026) found the tagline small everywhere, so it is 7.5px or more (header-logo-hero.chromium.js checks it fits) */
   assert.ok(px(base, /#menu a\.mlogo \.logo small\{[^}]*font-size:([\d.]+)px!important/) >= 7.5);
+  assert.match(base, /body\.sc header \.logo\{transform:none\}/, 'scrolling does not scale the main header logo');
 });
 
 test('the strip above the header is a little larger than the first flat version', () => {

@@ -62,13 +62,14 @@ test('the hero position is measured again when the page changes shape: resize, l
   assert.match(core, /addEventListener\('resize',hdRefresh\);addEventListener\('load',hdRefresh\);/);
   assert.match(core, /new MutationObserver\(hdRefresh\)\.observe\(document\.body,\{attributes:true,attributeFilter:\['class'\]\}\)/);
   assert.match(core, /new ResizeObserver\(hdRefresh\)/);
-  assert.match(core, /function hdRefresh\(\)\{hdMeasure\(\);hdTone\(\);hdSoon\(\)\}/, 'and it also asks hdUnder() (the picture-or-page tone of the header) once, a moment later');
+  assert.match(core, /function hdRefresh\(\)\{hdMeasure\(\);hdTone\(\);hdWashMeasure\(\);hdSoon\(\)\}/, 'the tagline edge is remeasured with the responsive header');
+  assert.match(core, /document\.addEventListener\('transitionend',[^;]*hdWashMeasure\(\)/, 'the wash follows the end of the compact-header transition');
   assert.match(core, /function hdSoon\(\)\{if\(!hdUT\)hdUT=setTimeout\(function\(\)\{hdUT=0;hdUnder\(\)\},90\)\}/, 'hdUnder() runs at most once per 90ms, not on every scroll event');
 });
 
-test('header icons, logo, tagline and strip stay white over yesterday’s softened single wash', () => {
+test('header icons, logo, tagline and strip stay white over the darker single wash ending with the tagline', () => {
   const final = top.slice(top.lastIndexOf('/* ---------- Storefront header: softened continuous Afnan-style wash ----------'));
-  assert.match(top, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?height:\s*120px;[\s\S]*?rgba\(22, 23, 23, \.46\)[\s\S]*?rgba\(63, 63, 61, \.37\)[\s\S]*?rgba\(135, 133, 127, \.24\)[\s\S]*?rgba\(231, 230, 226, \.04\)/, 'one fixed wash remains at the newly reduced opacity');
+  assert.match(top, /body::before\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?height:\s*var\(--header-wash-height, 120px\);[\s\S]*?rgba\(22, 23, 23, \.506\)[\s\S]*?rgba\(63, 63, 61, \.407\)[\s\S]*?rgba\(135, 133, 127, \.264\)[\s\S]*?rgba\(231, 230, 226, \.044\)/, 'one fixed wash ends with the tagline; each stop is 10% above its original opacity');
   assert.match(final, /#bar\s*\{[^}]*background:\s*transparent !important/);
   assert.match(final, /header\s*\{[^}]*background:\s*transparent !important/);
   assert.doesNotMatch(final, /backdrop-filter:\s*blur\(/, 'no frosted-glass surface');

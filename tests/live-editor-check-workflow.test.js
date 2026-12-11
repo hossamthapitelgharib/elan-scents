@@ -25,3 +25,12 @@ test('the live editor check never saves, never changes anything and does not pho
   assert.match(afterLogin, /shot\(page, 'editor'\)/);
   assert.ok(script.indexOf("shot(page, 'editor')") > script.indexOf('await login(page)'), 'the first screenshot is taken after signing in');
 });
+
+test('the live editor check treats the empty-library paragraph as conditional on it being visible', () => {
+  const { libraryDrop } = require('../scripts/live-editor-check.js');
+  const empty = { tag: 'p', text: 'لا توجد عناصر في هذا القسم بعد.' };
+  const close = { tag: 'button', text: 'إغلاق' };
+  const rows = [empty, close];
+  assert.equal(libraryDrop([{ tag: 'span', text: 'كارت سيكشن' }, close], rows)(empty), true, 'a populated library need not draw the empty-state paragraph');
+  assert.equal(libraryDrop([empty, close], rows)(empty), false, 'when the empty-state paragraph is actually drawn, its original appearance remains checked');
+});

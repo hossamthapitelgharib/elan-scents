@@ -72,7 +72,8 @@ const lay = (page, bid) => page.evaluate((b) => {
   const root = document.querySelector('[data-elan-id="' + b + '"]'), grid = root.querySelector('.section-perfume-grid'), g = grid.getBoundingClientRect();
   const cards = Array.from(grid.querySelectorAll(':scope > .card.pf')).map((c) => { const r = c.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), w: Math.round(r.width), b: Math.round(r.bottom) }; });
   const rows = Array.from(new Set(cards.map((c) => c.t))).length;
-  return { cards, rows, grid: { l: Math.round(g.left), r: Math.round(g.right), w: Math.round(g.width) }, scrolls: grid.scrollWidth > grid.clientWidth + 2, cols: getComputedStyle(root).getPropertyValue('--cols').trim(), vw: Math.round(document.getElementById('main').getBoundingClientRect().width), cw: probe('--cw'), gap: probe('--cg') };
+  const cs = getComputedStyle(grid), first = grid.firstElementChild, last = grid.lastElementChild;
+  return { cards, rows, grid: { l: Math.round(g.left), r: Math.round(g.right), w: Math.round(g.width) }, scrolls: grid.scrollWidth > grid.clientWidth + 2, scrollLeft: grid.scrollLeft, dir: cs.direction, justify: cs.justifyContent, snap: cs.scrollSnapType, padding: cs.padding, margins: { firstStart: getComputedStyle(first).marginInlineStart, firstEnd: getComputedStyle(first).marginInlineEnd, lastStart: getComputedStyle(last).marginInlineStart, lastEnd: getComputedStyle(last).marginInlineEnd }, cols: getComputedStyle(root).getPropertyValue('--cols').trim(), vw: Math.round(document.getElementById('main').getBoundingClientRect().width), cw: probe('--cw'), gap: probe('--cg') };
 }, bid);
 
 /* the platform's card width where the block is made of rows: on a phone the platform's own grid gives each of its two columns half the width (not 45.5vw, which counts the scrollbar of a desktop window); a strip and everywhere else it is --cw */
@@ -100,6 +101,7 @@ for (const size of H.WIDTHS) {
 
       const strip = await lay(page, 'x-strip');
       assert.equal(strip.cards.length, 7, 'every perfume is in the strip: ' + JSON.stringify(strip)); assert.equal(strip.rows, 1, 'in one line');
+      assert.ok(strip.cards[0].l >= strip.grid.l - 2 && strip.cards[0].r <= strip.grid.r + 2, 'at the initial RTL scroll position the first card is visible at the logical start, not clipped beyond the right edge: ' + JSON.stringify({ first: strip.cards[0], grid: strip.grid }));
       const inside = strip.cards.filter((c) => c.l >= strip.grid.l - 2 && c.r <= strip.grid.r + 2).length;
       const fit = Math.min(3, Math.floor((strip.grid.w + strip.gap) / (strip.cw + strip.gap) + 0.01));
       assert.equal(inside, fit, 'as many show at once as the number the owner chose (3) allows at this width, the rest are a swipe away: ' + JSON.stringify(strip));

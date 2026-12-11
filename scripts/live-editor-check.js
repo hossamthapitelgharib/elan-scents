@@ -11,6 +11,12 @@ const F = require('../tests/browser/panel-fidelity.js');
 const golden = require('../tests/fixtures/elan-original-panels-golden.json');
 
 const isAi = (e) => /الذكاء الاصطناعي/.test(e.text);
+const EMPTY_LIBRARY_NOTE = 'لا توجد عناصر في هذا القسم بعد.';
+function libraryDrop(live, rows) {
+  const close = rows.findIndex((e) => e.tag === 'button' && e.text === 'إغلاق');
+  const emptyNoteVisible = live.some((e) => e.tag === 'p' && e.text === EMPTY_LIBRARY_NOTE);
+  return (e) => isAi(e) || (close > 0 && rows.indexOf(e) > close) || (!emptyNoteVisible && e.tag === 'p' && e.text === EMPTY_LIBRARY_NOTE);
+}
 const PANELS = [
   { name: 'section', tool: /إنشاء سيكشن/, selector: 'dialog.sectionPanelClean[open]', key: 'section-manual' },
   { name: 'perfume ad', tool: /إنشاء إعلان عطر/, selector: 'dialog.sectionPanelClean[open]', key: 'perfume-manual' },
@@ -124,8 +130,8 @@ async function check({ context, base, login, accessKey, shots, loginWaitMs }) {
     const live = await page.evaluate(F.describePanel, { selector: '#libraryDialog', props: F.PROPS });
     await shot(page, 'library');
     /* the original's row under «إغلاق» (load, sync, the connection line) was removed on the owner's order: it did nothing the window does not do itself */
-    const rows = golden.panels['library-archive-section'], close = rows.findIndex((e) => e.tag === 'button' && e.text === 'إغلاق');
-    const missing = live ? F.missingLooks(live, rows, (e) => isAi(e) || (close > 0 && rows.indexOf(e) > close)) : ['the library window did not open'];
+    const rows = golden.panels['library-archive-section'];
+    const missing = live ? F.missingLooks(live, rows, libraryDrop(live, rows)) : ['the library window did not open'];
     if (missing.length) bad('library: differs from the original in ' + missing.length + ' looks: ' + missing.slice(0, 6).join(' ; ')); else say('ok   library: every colour, type size and border of the original is there');
     await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   } catch (e) { bad('library: ' + e.message); }
@@ -138,7 +144,7 @@ async function check({ context, base, login, accessKey, shots, loginWaitMs }) {
   return { lines, problems };
 }
 
-module.exports = { check, PANELS };
+module.exports = { check, PANELS, libraryDrop };
 
 if (require.main === module) {
   (async () => {

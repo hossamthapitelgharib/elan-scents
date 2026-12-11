@@ -101,7 +101,7 @@ footer{background:linear-gradient(180deg,#1a1610,#0f0d09)}
 .counters div{background:transparent!important;border:0;backdrop-filter:none}
 header{background:rgba(255,255,255,calc(var(--p)*.2))!important;-webkit-backdrop-filter:blur(calc(var(--p)*8px));backdrop-filter:blur(calc(var(--p)*8px))!important;transition:padding .3s}
 .logo{transition:transform .3s}.logo small{background:linear-gradient(135deg,#f0c04a,#c8962a 50%,#8a5e0c);-webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent;text-shadow:none;font-weight:700;font-size:8.5px;filter:drop-shadow(0 1px 0 #6b4708) drop-shadow(0 2px 2px rgba(90,55,0,.35))}
-body.sc header{padding-top:6px;padding-bottom:6px}body.sc .logo{transform:scale(.9)}
+body.sc header{padding-top:6px;padding-bottom:6px}body.sc header .logo{transform:none}
 html{--p:0}
 .magic p.sub{background:#fff;color:#8a5e0c;font-size:0;margin:10px auto 0;padding:0}
 #mov{display:none;position:fixed;inset:0;background:rgba(20,15,5,.28);z-index:35}#menu.open+#mov{display:block}

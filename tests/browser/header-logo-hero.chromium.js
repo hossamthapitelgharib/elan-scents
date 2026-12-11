@@ -32,6 +32,7 @@ async function setHero(page, withMedia) {
 async function headerLook(page, where) {
   const s = await page.evaluate(() => {
     const h = document.querySelector('header'), bar = document.getElementById('bar'), wash = getComputedStyle(document.body, '::before');
+    const tagline = h.querySelector('.logo small').getBoundingClientRect();
     const pieces = ['.logo b', '.logo span', '.logo small', '#lg', '#bar .gold'];
     return {
       classes: document.body.className,
@@ -39,7 +40,7 @@ async function headerLook(page, where) {
       headerBlur: getComputedStyle(h).backdropFilter || getComputedStyle(h).webkitBackdropFilter,
       barBg: getComputedStyle(bar).backgroundColor,
       barBlur: getComputedStyle(bar).backdropFilter || getComputedStyle(bar).webkitBackdropFilter,
-      wash: { image: wash.backgroundImage, content: wash.content, position: wash.position, height: wash.height },
+      wash: { image: wash.backgroundImage, content: wash.content, position: wash.position, height: wash.height, taglineBottom: tagline.bottom },
       pieces: pieces.map((q) => { const e = document.querySelector(q), cs = getComputedStyle(e); return { q, color: cs.color, fill: cs.webkitTextFillColor, bg: cs.backgroundImage, shadow: cs.textShadow }; }),
       icons: Array.from(h.querySelectorAll('.ic svg')).map((e) => getComputedStyle(e).stroke),
       badge: getComputedStyle(h.querySelector('button[data-sheet="cart"]'), '::after').color,
@@ -51,9 +52,9 @@ async function headerLook(page, where) {
   assert.equal(s.barBg, 'rgba(0, 0, 0, 0)', where + ': strip surface stays transparent');
   assert.equal(s.barBlur, 'none', where + ': the strip has no separate blur surface');
   assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': the single wash remains');
-  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.46)') && s.wash.image.includes('rgba(63, 63, 61, 0.37)') && s.wash.image.includes('rgba(135, 133, 127, 0.24)') && s.wash.image.includes('rgba(231, 230, 226, 0.04)'), where + ': the wash is reduced one more step');
+  assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.506)') && s.wash.image.includes('rgba(63, 63, 61, 0.408)') && s.wash.image.includes('rgba(135, 133, 127, 0.263)') && s.wash.image.includes('rgba(231, 230, 226, 0.043)'), where + ': computed alpha is quantized to 8-bit channels after a 10% source increase');
   assert.equal(s.wash.position, 'fixed', where + ': the wash stays at the viewport top');
-  assert.equal(s.wash.height, '120px', where + ': the old header region stays the same size');
+  assert.ok(Math.abs(parseFloat(s.wash.height) - s.wash.taglineBottom) <= 0.5, where + ': the wash ends with the tagline (' + s.wash.height + ' vs ' + s.wash.taglineBottom + 'px)');
   assert.notEqual(s.wash.content, 'none', where + ': one background layer is present');
   for (const p of s.pieces) {
     assert.equal(p.color, WHITE, where + ': ' + p.q + ' stays white');
@@ -148,6 +149,33 @@ test('the header keeps its old shimmer line disabled, and About and menu keep th
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#menu a.mlogo .logo i')).display), 'block');
   } finally { await context.close(); }
 });
+
+for (const size of [{ width: 320, height: 780 }, { width: 390, height: 844 }, { width: 820, height: 1024 }, { width: 1366, height: 900 }]) {
+  test('at ' + size.width + 'px the header logo stays the same size on scroll and the open menu does not shrink its logo/tagline', async () => {
+    const { context, page } = await openHome(size);
+    try {
+      const measure = () => page.evaluate(() => {
+        const parts = (root) => ['b', 'span', 'small'].map((s) => { const e = root.querySelector('.logo ' + s), r = e.getBoundingClientRect(); return { font: parseFloat(getComputedStyle(e).fontSize), width: r.width, height: r.height }; });
+        const h = document.querySelector('header .logo');
+        return { box: (() => { const r = h.getBoundingClientRect(); return { width: r.width, height: r.height }; })(), parts: parts(h) };
+      });
+      const initial = await measure();
+      await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, document.getElementById('hero').offsetHeight + 300); window.dispatchEvent(new Event('scroll')); });
+      await page.waitForFunction(() => document.body.classList.contains('sc'), null, { timeout: 5000 });
+      await H.quiet(page);
+      const scrolled = await measure();
+      assert.deepEqual(scrolled, initial, 'scroll state keeps the logo and tagline at the same dimensions');
+
+      await page.evaluate(() => { window.scrollTo(0, 0); window.dispatchEvent(new Event('scroll')); });
+      await page.waitForFunction(() => !document.body.classList.contains('sc'), null, { timeout: 5000 });
+      await page.evaluate(() => document.getElementById('mb').click());
+      await page.waitForFunction(() => document.getElementById('menu').classList.contains('open'), null, { timeout: 5000 });
+      await H.quiet(page);
+      const opened = await measure();
+      assert.deepEqual(opened, initial, 'opening the menu does not change the centered header logo');
+    } finally { await context.close(); }
+  });
+}
 
 test('white header text has no halo over a hero or after scrolling', async () => {
   const { context, page } = await openHome({ width: 390, height: 844 });
