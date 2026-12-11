@@ -24,7 +24,7 @@
 
   function categoryKey(value) {
     var s = String(value == null ? '' : value).trim().toLowerCase().replace(/-card$/, '').replace(/[-\s]+/g, '_');
-    if (s === 'product') s = 'perfume';
+    if (s === 'product' || s === 'perfumes') s = 'perfume';
     return CATEGORY_KEYS.indexOf(s) >= 0 ? s : '';
   }
 
@@ -47,6 +47,43 @@
     if (/^col:occ/.test(s)) return 'occasion';
     if (/^col:notes/.test(s)) return 'note';
     return 'other';
+  }
+
+  /* An element the owner made himself (an id like «x-52jbo») is a block of the design, not a part of the platform page, so its id says nothing about its
+     section. It is placed by what the block is: a banner, a text, a picture or a video, a card of a section, a card of a perfume. */
+  var VIDEO_FILE = /\.(?:mp4|webm|mov|m4v)(?:[?#]|$)/i;
+  function categoryOfBlock(block) {
+    if (!plainObject(block)) return '';
+    if (block.type === 'smart') return categoryKey(block.kind) || 'section';
+    if (block.type === 'image') return VIDEO_FILE.test(String(block.src || '')) ? 'video' : 'image';
+    return categoryKey(block.type);
+  }
+
+  /* The block with this id, wherever the design keeps it: on the home page or on an inner page. */
+  function findBlock(design, id) {
+    if (!plainObject(design)) return null;
+    var scopes = [design].concat(plainObject(design.pages) ? Object.keys(design.pages).map(function (key) { return design.pages[key]; }) : []);
+    for (var i = 0; i < scopes.length; i += 1) {
+      var list = scopes[i] && Array.isArray(scopes[i].blocks) ? scopes[i].blocks : [];
+      for (var j = 0; j < list.length; j += 1) if (list[j] && String(list[j].id) === String(id)) return list[j];
+    }
+    return null;
+  }
+
+  /* The page lists an archived element it cannot draw by its raw id («x-52jbo»). Say what it is instead, in the owner's words. */
+  function nameOfBlock(block) {
+    var pick = function (loc) { return plainObject(loc) ? String(loc.ar || loc.en || '').trim() : ''; };
+    if (block.type === 'banner') return pick(block.title) || 'بانر';
+    if (block.type === 'text') return pick(block.text).slice(0, 35) || 'نص';
+    if (block.type === 'image') return pick(block.alt) || (categoryOfBlock(block) === 'video' ? 'فيديو' : 'صورة');
+    if (block.type === 'smart') return block.kind === 'perfume' ? 'كارت عطر' : block.kind === 'perfumes' ? 'كارت عطور' : 'كارت سيكشن';
+    return '';
+  }
+
+  /* The picture a block shows, for the small preview beside its name (a video has none). */
+  function previewOfBlock(block) {
+    var src = block.type === 'image' ? block.src : block.image;
+    return typeof src === 'string' && src && !VIDEO_FILE.test(src) ? src : '';
   }
 
   function canonical(value) {
@@ -230,7 +267,7 @@
     return true;
   }
 
-  var model = { CATEGORIES: CATEGORIES, categoryOf: categoryOf, categoryOfElementId: categoryOfElementId, canonical: canonical, same: same, savedRow: savedRow, archiveRow: archiveRow, readLocalLibrary: readLocalLibrary, localSavedItem: localSavedItem, localArchiveItem: localArchiveItem, describeLocal: describeLocal, planBatches: planBatches, replaceDataUrls: replaceDataUrls, dataUrlToFile: dataUrlToFile, syncLocal: syncLocal, clearLocalLibrary: clearLocalLibrary, LOCAL_STORAGE_KEY: LOCAL_STORAGE_KEY, LEDGER_KEY: LEDGER_KEY, LEGACY_PREFIX: LEGACY_PREFIX };
+  var model = { CATEGORIES: CATEGORIES, categoryKey: categoryKey, categoryOf: categoryOf, categoryOfElementId: categoryOfElementId, categoryOfBlock: categoryOfBlock, findBlock: findBlock, collect: collect, canonical: canonical, same: same, savedRow: savedRow, archiveRow: archiveRow, readLocalLibrary: readLocalLibrary, localSavedItem: localSavedItem, localArchiveItem: localArchiveItem, describeLocal: describeLocal, planBatches: planBatches, replaceDataUrls: replaceDataUrls, dataUrlToFile: dataUrlToFile, syncLocal: syncLocal, clearLocalLibrary: clearLocalLibrary, LOCAL_STORAGE_KEY: LOCAL_STORAGE_KEY, LEDGER_KEY: LEDGER_KEY, LEGACY_PREFIX: LEGACY_PREFIX };
   if (typeof window !== 'undefined') window.ElanLibraryModel = model;
   if (typeof module === 'object' && module && module.exports) module.exports = model;
 
@@ -348,7 +385,25 @@
     var pageIds = new Set(pageArchive.map(function (item) { return String(item.id); }));
     var activeIds = new Set((st && st.design && Array.isArray(st.design.blocks) ? st.design.blocks : []).map(function (block) { return String(block.id); }));
     var archive = pageArchive.map(function (item) {
-      return { section: categoryOfElementId(item.id), name: String(item.name || item.id), restore: { elementId: item.id }, can: true };
+      var id = String(item.id), entry = { section: categoryOfElementId(id), name: String(item.name || id), restore: { elementId: item.id }, can: true };
+      /* An element of the owner's own is a block of the design: it is placed by what it is, called by what it is, and it alone can be deleted for good. */
+      var block = /^x-/.test(id) ? findBlock(st && st.design, id) : null;
+      if (block) {
+        entry.purge = true;
+        if (entry.section === 'other') entry.section = categoryOfBlock(block) || 'other';
+        if (entry.name === id) entry.name = nameOfBlock(block) || entry.name;
+        var shown = previewOfBlock(block);
+        if (shown && safeMediaUrl(shown)) { entry.src = shown; entry.type = 'image'; }
+      }
+      return entry;
+    });
+    /* Several rows with the same plain name (four section cards) are numbered, so each can be told apart. */
+    var seen = {};
+    archive.forEach(function (entry) { if (entry.purge) seen[entry.section + '|' + entry.name] = (seen[entry.section + '|' + entry.name] || 0) + 1; });
+    var turn = {};
+    archive.forEach(function (entry) {
+      var key = entry.section + '|' + entry.name;
+      if (entry.purge && seen[key] > 1) { turn[key] = (turn[key] || 0) + 1; entry.name += ' ' + turn[key]; }
     });
     (cloud ? cloud.archive : []).forEach(function (item) {
       if (pageIds.has(String(item.element_id))) return;
@@ -380,9 +435,10 @@
     box.append(text, act);
     /* «حذف نهائي» is on every row, as in the original window. A row that is not in the cloud library yet (an element archived on the page
        and not saved) has nothing to delete there, so its button is there but off. */
-    var del = libButton('حذف نهائي', function () { return onDelete(entry); });
+    var del = libButton('حذف نهائي', function () { return entry.purge ? onPurge(entry) : onDelete(entry); });
     del.style.color = '#a02222'; del.dataset.libAction = 'delete';
-    if (!entry.cloud || !entry.cloud.id) { del.disabled = true; del.title = 'يُحذف نهائيًا بعد حفظ التصميم، وحين يظهر من مكتبة سابابيس'; }
+    if (entry.purge) del.title = 'يُحذف من الأرشيف ومن التصميم نهائيًا، ويثبت الحذف بعد «حفظ»';
+    else if (!entry.cloud || !entry.cloud.id) { del.disabled = true; del.title = 'عنصر أصلي من المنصة: يمكن استرجاعه فقط، ولا يُحذف نهائيًا.'; }
     box.append(del);
     list.append(box);
   }
@@ -410,6 +466,21 @@
       forcedNote = doneText(entry.cloud.kind, result);
     } catch (error) {
       forcedNote = 'تعذر الحذف: ' + (REASONS[error && error.message] || (error && error.message) || 'خطأ') + '. لم يُحذف شيء.';
+    }
+    await window.openLiveLibrary();
+  }
+
+  /* An element of the owner's own that sits in the archive goes for good: the page removes its block and every edit saved for it (one undo step),
+     and it is gone from the saved design once the owner presses «حفظ». Elements that belong to the platform page can only be restored. */
+  async function onPurge(entry) {
+    var bridge = window.elanLiveEditorBridge;
+    if (!entry.purge || !bridge) return;
+    if (!window.confirm('حذف هذا العنصر نهائيًا من الأرشيف ومن التصميم؟ لن يمكن استرجاعه بعد «حفظ». قبل الحفظ تقدر ترجع عنه بـ«تراجع».')) return;
+    try {
+      await bridge.request('archive.purge', { elementId: entry.restore.elementId });
+      forcedNote = 'حُذف العنصر نهائيًا من الأرشيف. اضغط «حفظ» لتثبيت الحذف (وتقدر تتراجع عنه قبل الحفظ).';
+    } catch (error) {
+      forcedNote = 'تعذر الحذف: ' + (error && error.message || 'خطأ') + '. لم يُحذف شيء.';
     }
     await window.openLiveLibrary();
   }
@@ -489,7 +560,7 @@
         row(list, entry, 'استرجاع', async function () {
           try { await placeThere('archive.restore', entry.restore); }
           catch (error) { failed(error, 'تعذر استرجاع العنصر.'); }
-        });
+        }, true);
       });
     } else {
       data.saved.filter(function (x) { return x.section === libCategory; }).forEach(function (entry) {

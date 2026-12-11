@@ -269,7 +269,8 @@ test('the library window has the tabs and the local box with a guarded delete, a
 });
 
 test('every list is split by section: page archive by element id, the rest by saved category, kind or type', () => {
-  assert.match(source, /categoryOfElementId\(item\.id\)/);
+  assert.match(source, /categoryOfElementId\(id\)/);
+  assert.match(source, /categoryOfBlock\(block\)/, 'an element of the owner\'s own is placed by what the block is, not by its id');
   assert.match(source, /section: categoryOf\(item\)/);
   assert.match(source, /section: categoryOf\(m\)/);
   assert.match(source, /x\.section === libCategory/);

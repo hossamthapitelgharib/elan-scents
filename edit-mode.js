@@ -1385,6 +1385,31 @@
         }
         select(archiveId); return snapshot();
       }
+      /* «حذف نهائي» of an archived element of the owner's own (his library window): the block, its place in the order and every edit saved for it are removed (the others of its row stay together), as ONE undo step; it is gone from the saved design once he presses «حفظ». An element of the platform page itself has no
+         block to remove, so it can only be restored. */
+      case 'archive.purge': {
+        var purgeId = String(p.elementId || '');
+        if (!/^x-[A-Za-z0-9_-]+$/.test(purgeId)) throw new Error('عنصر أصلي من المنصة: يمكن استرجاعه فقط، ولا يُحذف نهائيًا.');
+        var purgeArchived = scopes().some(function (s) { var e = s.edits || {}; return Object.keys(e).some(function (dev) { return !!(e[dev] && e[dev][purgeId] && e[dev][purgeId].archived); }); });
+        var purgeThere = scopes().some(function (s) { return (s.blocks || []).some(function (b) { return b && b.id === purgeId; }); });
+        if (!purgeArchived || !purgeThere) throw new Error('العنصر مش في الأرشيف.');
+        mutate(function (d) {
+          scopes().forEach(function (s) {
+            if (Array.isArray(s.blocks)) s.blocks = s.blocks.filter(function (b) { return !(b && b.id === purgeId); });
+            if (Array.isArray(s.order)) s.order = s.order.filter(function (x) { return x !== purgeId; });
+            if (s.cardOrder) Object.keys(s.cardOrder).forEach(function (k) { if (Array.isArray(s.cardOrder[k])) s.cardOrder[k] = s.cardOrder[k].filter(function (x) { return x !== purgeId; }); });
+            Object.keys(s.edits || {}).forEach(function (dev) {
+              var b = s.edits[dev], up = b[purgeId] && b[purgeId].beside;
+              var kids = Object.keys(b).filter(function (k) { return b[k] && b[k].beside === purgeId; });
+              kids.forEach(function (k, n) { if (up) b[k].beside = up; else if (n === 0) delete b[k].beside; else b[k].beside = kids[0]; });   // the others of its row stay together
+              delete b[purgeId];
+            });
+          });
+        });
+        selectedId = null; reselect();
+        say('حُذف العنصر نهائيًا من الأرشيف في المعاينة فقط. اضغط «حفظ» لتثبيت الحذف.');
+        return snapshot();
+      }
       case 'library.insert': {
         var made = libraryBlock(p.payload, null);
         if (p.place) return beginPlacing('اضغط بزر الماوس الأيسر على المكان الذي يُضاف عنده العنصر', function (at) { putLibraryBlock(made, at); say('أُدرج العنصر في المعاينة فقط. اضغطي «حفظ» لنشره إلى المتجر.'); });
