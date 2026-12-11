@@ -240,7 +240,7 @@ test('the design the owner saves from the editor keeps passing the schema (a sav
 test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes up as its own bytes, the banner has no dark veil, and nothing is written on the face of a section or perfume card', () => {
   /* the picture is uploaded untouched: a redraw into WebP .85 made the hero 280 KB from 2.5 MB and changed single pixels by up to 100 of 255 */
   assert.doesNotMatch(media, /toBlob|createImageBitmap|createElement\('canvas'\)|\bslim\b/, 'no step re-encodes an uploaded picture');
-  assert.match(media, /async function uploadPicture\(file, folder, onProgress\) \{\s*if \(file\.size > VIA_SERVER\) return uploadDirect\(file, onProgress \|\| function \(\) \{\}, folder\);\s*var headers = \{ 'Content-Type': file\.type/, 'the chosen file is what is sent, through the server up to 10 MB and straight to storage above it');
+  assert.match(media, /async function uploadPicture\(file, folder, onProgress, skipLibrary\) \{\s*if \(file\.size > VIA_SERVER\) return uploadDirect\(file, onProgress \|\| function \(\) \{\}, folder, skipLibrary\);\s*var headers = \{ 'Content-Type': file\.type/, 'the chosen file is what is sent, through the server up to 10 MB and straight to storage above it');
   /* a picture of full quality is never refused for its size short of the bucket's own 50 MB (owner, 2026-12-04: «لايقبل جودة عالية»; a 10 MB wall refused every big export) */
   assert.match(media, /var isVideo = \/\^video\\\/\/\.test\(file\.type\), limit = 50 \* 1024 \* 1024;/, 'the picker refuses a picture only above 50 MB');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'railway', 'editor-media.js'), 'utf8'), /MAX_IMAGE_DIRECT_BYTES = 50 \* 1024 \* 1024/, 'and so does the server');
@@ -370,4 +370,15 @@ test('a perfume card shows the WHOLE picture, never a cut one (owner, 9 Dec 2026
   assert.match(s3, /\.card\.pf \.pim\{[^}]*aspect-ratio:541\/674;[^}]*background:#fff;/, 'the frame itself is fixed and white, so the cards of one row stay identical and the bands beside a picture are not seen');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'card-fit.chromium.js')));
   assert.match(read('tests/browser/card-fit.chromium.js'), /a perfume card shows its WHOLE picture/, 'the pixel test exists');
+});
+test('ملاحظات المالك 9 ديسمبر 2026 على المكتبة: العنصر المحذوف يُصنَّف بما هو لا بمعرّفه ويُحذف نهائيًا من المحرر، وصور وجه كارت السيكشن والعطر لا تدخل المكتبة', () => {
+  const lib = read('editor/editor-live-library.js'), edit = read('edit-mode.js'), bridge = read('elan-host-bridge.js'), media = read('editor/editor-media.js'), server = read('railway/editor-media.js');
+  assert.match(lib, /function categoryOfBlock\(block\)/, 'a block of his own is placed by what it is (banner, text, picture, video, section card, perfume card)');
+  assert.match(lib, /entry\.section = categoryOfBlock\(block\) \|\| 'other'/, 'so the archive is not one pile under «أخرى»');
+  assert.match(lib, /entry\.purge \? onPurge\(entry\) : onDelete\(entry\)/, '«حذف نهائي» works for his own archived elements');
+  assert.match(edit, /case 'archive\.purge':/); assert.match(bridge, /'archive\.purge'/);
+  assert.match(edit, /\^x-\[A-Za-z0-9_-\]\+\$/, 'and only for them: a platform element can only be restored');
+  assert.match(media, /elanPickMedia\(element && element\.sectionCard \? \{ library: false \} : undefined\)/, 'a picture put on a section card or a perfume card is not recorded in the library');
+  assert.match(server, /if \(skip\) return null;/, 'the server stores the file and records nothing');
+  for (const f of ['editor-archive-purge.test.js', 'editor-card-face-upload.test.js']) assert.ok(fs.existsSync(path.join(__dirname, f)), f);
 });
