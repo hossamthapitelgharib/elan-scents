@@ -506,7 +506,9 @@
         "noMedia": true
       },
       "card:1ngnbdy": {
-        "noMedia": true
+        "style": {
+          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/1e2d12ff2fc42f9d514c.png"
+        }
       },
       "x-q63tg": {
         "style": {
