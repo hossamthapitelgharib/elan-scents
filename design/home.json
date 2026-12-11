@@ -5,9 +5,6 @@
     "brands",
     "x-hjmcq",
     "x-rtcze",
-    "x-f52nr",
-    "x-70idw",
-    "x-7wf8s",
     "offers",
     "new",
     "cats",
@@ -30,36 +27,6 @@
     "x-q63tg"
   ],
   "blocks": [
-    {
-      "id": "x-f52nr",
-      "type": "image",
-      "style": {
-        "align": "center",
-        "size": "md"
-      },
-      "src": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/0600e4a974a560527d09.webp",
-      "alt": {}
-    },
-    {
-      "id": "x-70idw",
-      "type": "image",
-      "style": {
-        "align": "center",
-        "size": "md"
-      },
-      "src": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/fc6c9dfe06b4fa28a660.jpg",
-      "alt": {}
-    },
-    {
-      "id": "x-7wf8s",
-      "type": "image",
-      "style": {
-        "align": "center",
-        "size": "md"
-      },
-      "src": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/13cb1a013529a15393b4.webp",
-      "alt": {}
-    },
     {
       "id": "x-rtcze",
       "type": "smart",
@@ -373,12 +340,6 @@
           "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/090b34850b13afce8a46.webp"
         }
       },
-      "x-f52nr": {
-        "archived": true
-      },
-      "x-70idw": {
-        "archived": true
-      },
       "about:p1": {
         "style": {
           "fontSize": 14
@@ -473,9 +434,6 @@
         "style": {
           "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/5d651118594be08e7c3f.webp"
         }
-      },
-      "x-7wf8s": {
-        "archived": true
       },
       "hero": {
         "style": {
