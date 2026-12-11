@@ -451,9 +451,7 @@
         }
       },
       "card:1or4dxq": {
-        "style": {
-          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/7952f04ec7f5a3fa23b3.png"
-        }
+        "noMedia": true
       },
       "card:1ngnbdy": {
         "style": {
