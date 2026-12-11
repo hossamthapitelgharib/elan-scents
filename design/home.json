@@ -6,6 +6,10 @@
     "x-hjmcq",
     "x-rtcze",
     "offers",
+    "x-nksj0",
+    "x-fh2qz",
+    "x-spfqo",
+    "x-kni0m",
     "new",
     "cats",
     "x-a7kua",
@@ -191,6 +195,54 @@
       "kind": "perfumes",
       "layout": "strip",
       "per": 6
+    },
+    {
+      "id": "x-nksj0",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-50hqt",
+      "kind": "perfume",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/54522e91d7a59dcaf86a.png",
+      "group": "g-32e02"
+    },
+    {
+      "id": "x-fh2qz",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-utoc6",
+      "kind": "perfume",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/86ca466aad047c76ec3f.png",
+      "group": "g-32e02"
+    },
+    {
+      "id": "x-spfqo",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-bsike",
+      "kind": "perfume",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/97451d9c38790a2a8d7f.png",
+      "group": "g-32e02"
+    },
+    {
+      "id": "x-kni0m",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-ksdfj",
+      "kind": "perfume",
+      "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/b65e0c18c7a529b1f46f.png",
+      "group": "g-32e02"
     }
   ],
   "texts": {},
@@ -454,9 +506,7 @@
         "noMedia": true
       },
       "card:1ngnbdy": {
-        "style": {
-          "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/c4439b2abdf59e244772.png"
-        }
+        "noMedia": true
       },
       "x-q63tg": {
         "style": {
@@ -556,6 +606,9 @@
         "style": {
           "media": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/586b908ed97f04f15840.png"
         }
+      },
+      "x-rtcze": {
+        "archived": true
       }
     },
     "mobile": {
@@ -640,6 +693,10 @@
       "card:12yc9u6": {
         "w": 300,
         "h": 450
+      },
+      "x-nksj0": {
+        "w": 340,
+        "h": 510
       }
     }
   },
@@ -651,6 +708,10 @@
     "g-rlt8h": {
       "mode": "grid",
       "rows": 2
+    },
+    "g-32e02": {
+      "mode": "pager",
+      "rows": 1
     }
   }
 }
