@@ -424,7 +424,7 @@ test('a picture goes up exactly as it was chosen: the very same file, never redr
   const src = read('editor/editor-media.js');
   assert.doesNotMatch(src, /toBlob|createImageBitmap|createElement\('canvas'\)|getContext\(|image\/webp', 0\./, 'no step in the editor re-encodes a picture before it is sent');
   assert.doesNotMatch(src, /\bslim\b|SLIM_/, 'and nothing is left of the old slimming step');
-  const code = src.match(/async function uploadPicture\(file, folder, onProgress\) \{[\s\S]*?\n  \}\n/)[0];
+  const code = src.match(/async function uploadPicture\(file, folder, onProgress, skipLibrary\) \{[\s\S]*?\n  \}\n/)[0];
   const sent = [];
   class XHR {
     constructor() { this.headers = {}; this.upload = {}; }

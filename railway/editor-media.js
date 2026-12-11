@@ -65,8 +65,10 @@ const newPath = (ext) => 'uploads/' + new Date().getUTCFullYear() + '/' + crypto
 const FOREVER = 'max-age=31536000';
 const publicUrl = (c, path) => c.url + '/storage/v1/object/public/' + BUCKET + '/' + path;
 
-/* Adds the stored file to the media library. Returns an error answer, or null when it was recorded. */
-async function record(session, c, url, path, type, size, fileName, folder) {
+/* Adds the stored file to the media library. Returns an error answer, or null when it was recorded.
+   `skip` (owner, 2026-12-09): the face of a section card or a perfume card is stored and used, but not listed in the library: nothing is recorded. */
+async function record(session, c, url, path, type, size, fileName, folder, skip) {
+  if (skip) return null;
   let row;
   try {
     row = await fetch(c.url + '/rest/v1/media_library', {
@@ -78,7 +80,7 @@ async function record(session, c, url, path, type, size, fileName, folder) {
 }
 
 /* A picture up to 10 MB, sent through the server. (A video, or a bigger picture, is too big for that: see signDirectUpload.) */
-async function upload(session, buf, type, fileName, folder) {
+async function upload(session, buf, type, fileName, folder, skip) {
   const c = cfg();
   if (!c.url || !c.anon) return { status: 503, error: 'supabase_service_configuration_missing' };
   const ext = TYPES[type];
@@ -93,7 +95,7 @@ async function upload(session, buf, type, fileName, folder) {
   catch (_) { return { status: 502, error: 'storage_unreachable' }; }
   if (!up.ok) return { status: up.status === 401 || up.status === 403 ? up.status : 502, error: 'upload_failed' };
   const url = publicUrl(c, path);
-  const failed = await record(session, c, url, path, type, buf.length, fileName, folder);
+  const failed = await record(session, c, url, path, type, buf.length, fileName, folder, skip);
   return failed || { status: 200, url };
 }
 
@@ -133,7 +135,7 @@ async function firstBytes(res, n) {
 
 /* Step 2: the browser says the upload is done. Check what is really stored (size and the file's first bytes, which the browser could lie
    about) before it goes into the library; a file that fails is removed from storage again. */
-async function finishDirectUpload(session, path, type, fileName, folder) {
+async function finishDirectUpload(session, path, type, fileName, folder, skip) {
   const c = cfg();
   if (!c.url || !c.anon) return { status: 503, error: 'supabase_service_configuration_missing' };
   if (!kindOf(type)) return { status: 415, error: 'unsupported_type' };
@@ -150,7 +152,7 @@ async function finishDirectUpload(session, path, type, fileName, folder) {
   const discard = async () => { try { await fetch(c.url + '/storage/v1/object/' + BUCKET + '/' + path, { method: 'DELETE', headers: headers(session) }); } catch (_) { /* best effort */ } };
   if (size > directLimitFor(type)) { await discard(); return { status: 413, error: 'file_too_large' }; }
   if (!looksLike(head, type)) { await discard(); return { status: 415, error: 'file_does_not_match_type' }; }
-  const failed = await record(session, c, url, path, type, size, fileName, folder);
+  const failed = await record(session, c, url, path, type, size, fileName, folder, skip);
   return failed || { status: 200, url };
 }
 

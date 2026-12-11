@@ -66,10 +66,14 @@
   /* A picture over this size (the server's own limit for a picture sent through it, MAX_BYTES in railway/editor-media.js) goes straight to the storage bucket exactly as a video does, up to
      the bucket's 50 MB (owner, 2026-12-04: «لايقبل جودة عالية»: a picture of full quality from a phone or a design tool is often 12-30 MB, and the picker used to refuse everything over 10 MB). */
   var VIA_SERVER = 10 * 1024 * 1024;
-  async function uploadPicture(file, folder, onProgress) {
-    if (file.size > VIA_SERVER) return uploadDirect(file, onProgress || function () {}, folder);
+  /* A picture or video put on the face of a section card or a perfume card is NOT recorded in the media library (owner, 2026-12-09: the card faces were filling the library and nobody
+     asked for them to be kept there): `skipLibrary` sends «X-Media-Library: skip» (a direct upload: library: 'skip' in the done call) and the server stores the file and gives its address
+     but adds no media_library row. The file is used by the card in the design; to use it somewhere else the owner uploads it again from that element. */
+  async function uploadPicture(file, folder, onProgress, skipLibrary) {
+    if (file.size > VIA_SERVER) return uploadDirect(file, onProgress || function () {}, folder, skipLibrary);
     var headers = { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) };
     if (folder) headers['X-Media-Category'] = folder;   // the library folder it was uploaded from
+    if (skipLibrary) headers['X-Media-Library'] = 'skip';
     var r = await new Promise(function (resolve, reject) {
       var x = new XMLHttpRequest(); x.open('POST', '/api/editor-upload'); x.withCredentials = true;
       Object.keys(headers).forEach(function (k) { x.setRequestHeader(k, headers[k]); });
@@ -83,7 +87,7 @@
   }
   /* A video, or a picture over 10 MB, goes straight to the storage bucket (the server only signs the upload and, afterwards, checks the stored file and records it),
      so its size is limited by the bucket, not by the Worker. Same upload the Supabase library sends: a form with the file. The bytes are the file's own. */
-  async function uploadDirect(file, onProgress, folder) {
+  async function uploadDirect(file, onProgress, folder, skipLibrary) {
     var s = await postJson('/api/editor-upload-sign', { type: file.type, size: file.size });
     await new Promise(function (resolve, reject) {
       var fd = new FormData(); fd.append('cacheControl', '31536000'); fd.append('', file);
@@ -94,7 +98,9 @@
       x.onerror = function () { reject(failure('storage_unreachable')); };
       x.send(fd);
     });
-    return (await postJson('/api/editor-upload-done', { path: s.path, type: file.type, name: file.name, category: folder || '' })).url;
+    var done = { path: s.path, type: file.type, name: file.name, category: folder || '' };
+    if (skipLibrary) done.library = 'skip';
+    return (await postJson('/api/editor-upload-done', done)).url;
   }
 
   window.elanPickMedia = function (opts) {
@@ -139,16 +145,17 @@
         }
         more.onclick = load; load();
       }
+      var skipLibrary = opts.library === false;   // a card face: uploaded, but not recorded in the library
       function showUpload() {
         var f = el('input', '', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm' });
-        note.textContent = 'صور (JPG, PNG, WebP, GIF, AVIF) أو فيديو (MP4, WebM) لحد 50 ميجا، وبتترفع بحجمها وجودتها الأصلية.'; put(f);
+        note.textContent = 'صور (JPG, PNG, WebP, GIF, AVIF) أو فيديو (MP4, WebM) لحد 50 ميجا، وبتترفع بحجمها وجودتها الأصلية.' + (skipLibrary ? ' والملف ده بيتحط على الكارت بس ومش بيتسجّل في المكتبة.' : ''); put(f);
         f.onchange = async function () {
           var file = f.files[0]; if (!file) return;
           var isVideo = /^video\//.test(file.type), limit = 50 * 1024 * 1024;
           if (file.size > limit) { note.textContent = isVideo ? 'الفيديو أكبر من 50 ميجا. قصّه أو صغّر حجمه.' : 'الصورة أكبر من 50 ميجا. صدّرها JPG أو WebP بجودة عالية وارفعيها.'; return; }
-          var mb = (file.size / 1048576).toFixed(1), told = function (pct) { note.textContent = pct >= 100 ? 'وصلت، بيتحفظ في المكتبة...' : 'بيترفع... ' + pct + '% (' + mb + ' ميجا)'; };
+          var mb = (file.size / 1048576).toFixed(1), told = function (pct) { note.textContent = pct >= 100 ? (skipLibrary ? 'وصلت، بتتحط على الكارت...' : 'وصلت، بيتحفظ في المكتبة...') : 'بيترفع... ' + pct + '% (' + mb + ' ميجا)'; };
           note.textContent = 'بيترفع... 0% (' + mb + ' ميجا)';
-          try { finish(isVideo ? await uploadDirect(file, told) : await uploadPicture(file, undefined, told)); }
+          try { finish(isVideo ? await uploadDirect(file, told, undefined, skipLibrary) : await uploadPicture(file, undefined, told, skipLibrary)); }
           catch (e) { note.textContent = messages(isVideo)[e.code] || 'الرفع فشل.'; }
         };
       }
@@ -176,7 +183,8 @@
   // Menu tool: put a picked image into the selected element.
   window.elanLiveMedia = async function (element, tool) {
     if (element && element.hasMedia) { busyNotice(element); return; }
-    var url = await window.elanPickMedia();
+    /* the face of a section card or a perfume card: the file is not kept in the media library (see uploadPicture) */
+    var url = await window.elanPickMedia(element && element.sectionCard ? { library: false } : undefined);
     if (url && typeof runLive === 'function') runLive('element.setMedia', { elementId: element && element.id, src: url });
   };
   /* The dimensions (common shapes: 1:1, 4:3, 16:9, 9:16…, shown as examples) chosen in the editor window; the list comes from the page's own list
