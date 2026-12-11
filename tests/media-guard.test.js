@@ -254,7 +254,7 @@ test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes u
   assert.match(css, /\.elan-smartcard\.elan-empty-edit \{ background-color: #fff; \}/, 'the editor shows a white frame, no beige (owner, 4 Dec 2026), and no dashed line inside the editor\'s own frame (owner, 2 Dec 2026)');
   assert.doesNotMatch(css, /\.elan-smartcard\.elan-empty-edit \{[^}]*rgba\(200, 150, 42/, 'no beige tint on a new card');
   assert.match(css, /\.elan-smartcard\.elan-plain > h4,[^{]*\{\s*position: static;/, 'a plain card (no picture, but it holds something) shows its name and its button');
-  assert.match(layer, /if \(bare && count > 0\) \{ root\.classList\.remove\('elan-empty', 'elan-empty-edit'\); root\.classList\.add\('elan-plain'\); \}/, 'a card with no picture that holds perfumes is shown, not hidden (owner, 4 Dec 2026)');
+  assert.match(layer, /if \(bare && count > 0\) \{ var was = root\.classList\.contains\('elan-plain'\); root\.classList\.remove\('elan-empty', 'elan-empty-edit'\); root\.classList\.add\('elan-plain'\); if \(!was\) regroupSoon\(\); \}/, 'a card with no picture that holds perfumes is shown, not hidden (owner, 4 Dec 2026)');
   assert.doesNotMatch(css, /\.elan-smartcard\.elan-empty-edit \{[^}]*(dashed|outline)/, 'a dashed outline inside the frame the editor already draws is a frame inside a frame');
   assert.match(layer, /if \(bare\) root\.classList\.add\(window\.ELAN_EDITOR_PREVIEW \? 'elan-empty-edit' : 'elan-empty'\)/, 'a card with neither picture nor video starts blank until it is known what it holds');
 });
@@ -381,4 +381,11 @@ test('ملاحظات المالك 9 ديسمبر 2026 على المكتبة: ا�
   assert.match(media, /elanPickMedia\(element && element\.sectionCard \? \{ library: false \} : undefined\)/, 'a picture put on a section card or a perfume card is not recorded in the library');
   assert.match(server, /if \(skip\) return null;/, 'the server stores the file and records nothing');
   for (const f of ['editor-archive-purge.test.js', 'editor-card-face-upload.test.js']) assert.ok(fs.existsSync(path.join(__dirname, f)), f);
+});
+test('a group of cards that start blank joins its grid when they are shown, not one under the other (owner, 6 Dec 2026: «الأربع كروت أحيانًا بتنزل فوق بعض»; section-groups.chromium.js reproduces it with four cards with no picture whose sections arrive late)', () => {
+  const dl = read('design-layer.js');
+  assert.match(dl, /function regroupSoon\(\)/, 'a card that comes into view outside its group box repaints the layout once');
+  assert.match(dl, /if \(!was\) regroupSoon\(\);/, 'when a blank card becomes plain');
+  assert.match(read('tests/browser/section-groups.chromium.js'), /four cards with no picture yet still end up as two rows of two/, 'the browser test exists');
+  assert.match(read('scripts/live-editor-check.js'), /data-lib-cat/, 'the live editor check looks at an empty library folder, not at the owner\'s archived section cards');
 });
