@@ -24,6 +24,11 @@
     "x-z1hhu",
     "x-fvin0",
     "occ",
+    "x-k77f3",
+    "x-6220l",
+    "x-yll6l",
+    "x-6noq6",
+    "x-4e81b",
     "soon",
     "x-whnxk",
     "x-z200i",
@@ -243,6 +248,61 @@
       "kind": "perfume",
       "image": "https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/b65e0c18c7a529b1f46f.png",
       "group": "g-32e02"
+    },
+    {
+      "id": "x-k77f3",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-ktn1t",
+      "kind": "perfume",
+      "group": "g-spgiq"
+    },
+    {
+      "id": "x-6220l",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-6p1op",
+      "kind": "perfume",
+      "group": "g-spgiq"
+    },
+    {
+      "id": "x-yll6l",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-jcr2i",
+      "kind": "perfume",
+      "group": "g-spgiq"
+    },
+    {
+      "id": "x-6noq6",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-w41hk",
+      "kind": "perfume",
+      "group": "g-spgiq"
+    },
+    {
+      "id": "x-4e81b",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-bbnm6",
+      "kind": "perfume",
+      "group": "g-spgiq"
     }
   ],
   "texts": {},
@@ -611,6 +671,9 @@
       },
       "x-rtcze": {
         "archived": true
+      },
+      "x-z200i": {
+        "archived": true
       }
     },
     "mobile": {
@@ -771,6 +834,10 @@
       "card:1tl3yp1": {
         "w": 150,
         "h": 84
+      },
+      "x-k77f3": {
+        "w": 340,
+        "h": 510
       }
     }
   },
@@ -784,6 +851,10 @@
       "rows": 2
     },
     "g-32e02": {
+      "mode": "pager",
+      "rows": 1
+    },
+    "g-spgiq": {
       "mode": "pager",
       "rows": 1
     }
