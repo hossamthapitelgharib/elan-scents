@@ -56,7 +56,9 @@ test('rollback preserves financial records while restoring prior applied functio
   assert.doesNotMatch(rollback, /drop table public\.commissions|delete from public\.commissions|truncate/i);
   assert.match(integration.trim(), /rollback;$/i);
   assert.match(integration, /Synthetic Commission Test/);
-  assert.match(integration, /store-reported delivery alone does not start the return window/);
+  assert.match(integration, /store-reported delivery alone accrues nothing/);
+  assert.match(integration, /a reference a person typed accrues nothing either/);
+  assert.match(integration, /return window starts from carrier-verified delivery time/);
   assert.match(integration, /excludes 80 shipping/);
 });
 

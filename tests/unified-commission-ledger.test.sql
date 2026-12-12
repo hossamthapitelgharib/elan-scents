@@ -71,26 +71,24 @@ begin
       'platformOrderNumber',v_platform_number,'merchantOrderReference','MERCHANT-LINE-TEST')),
     'shipment',jsonb_build_object('status','in_transit','carrier','Synthetic carrier','trackingCode','TEST-SHIP-001')));
   assert (v_result->>'matched')::boolean, 'merchant completion notice matches the platform order';
-  select * into v_commission from public.commissions where store_order_request_item_id in (select id from public.store_order_request_items where request_id=v_request limit 1) limit 1;
-  assert found, 'one commission accrues into the original commissions ledger';
-  assert v_commission.order_item_id is null, 'new store line does not require a legacy order_items row';
-  assert v_commission.rate=15 and v_commission.amount=30, '15 percent applies to 200 product amount and excludes 80 shipping';
-  assert v_commission.status='pending' and v_commission.return_deadline_at is null, 'commission waits for trusted delivery evidence';
+  -- (stage 4) the commission is the platform's own figure and appears only once the CARRIER proves the delivery: the merchant's notice accrues nothing.
+  assert not exists (select 1 from public.commissions where store_order_request_item_id in (select id from public.store_order_request_items where request_id=v_request limit 1) limit 1), 'a merchant completion notice accrues no commission by itself';
   select merchant_order_reference into v_platform_number from public.store_order_request_items where request_id=v_request limit 1;
-  assert v_platform_number='MERCHANT-LINE-TEST', 'merchant line reference is saved for later claim';
+  assert v_platform_number='MERCHANT-LINE-TEST', 'merchant line reference is kept for the claim as information';
 
   update public.store_shipments set shipping_status='delivered', delivered_at=v_delivered_at where request_id=v_request;
-  select * into v_commission from public.commissions where id=v_commission.id limit 1;
-  assert v_commission.return_deadline_at is null, 'store-reported delivery alone does not start the return window';
+  assert not exists (select 1 from public.commissions where store_order_request_item_id in (select id from public.store_order_request_items where request_id=v_request limit 1) limit 1), 'store-reported delivery alone accrues nothing';
 
   perform private.apply_delivery_proof(v_request,'manual:typed by a staff member');
-  select * into v_commission from public.commissions where id=v_commission.id limit 1;
-  assert v_commission.return_deadline_at is null, 'a reference a person typed does not start the return window either';
+  assert not exists (select 1 from public.commissions where store_order_request_item_id in (select id from public.store_order_request_items where request_id=v_request limit 1) limit 1), 'a reference a person typed accrues nothing either';
 
   perform private.apply_delivery_proof(v_request,'carrier:test-event-ledger-1');
   assert (select delivery_verification_source from public.store_shipments where request_id=v_request)='carrier_api', 'only the carrier notice verifies the delivery';
-  select * into v_commission from public.commissions where id=v_commission.id limit 1;
-  assert v_commission.return_deadline_at=v_delivered_at+interval '14 days', 'return window starts from carrier-verified delivery time';
+  select * into v_commission from public.commissions where store_order_request_item_id in (select id from public.store_order_request_items where request_id=v_request limit 1) limit 1;
+  assert found, 'one commission accrues into the original commissions ledger once the carrier proves the delivery';
+  assert v_commission.order_item_id is null, 'new store line does not require a legacy order_items row';
+  assert v_commission.rate=15 and v_commission.amount=30, '15 percent applies to 200 product amount and excludes 80 shipping';
+  assert v_commission.status='pending' and v_commission.return_deadline_at=v_delivered_at+interval '14 days', 'return window starts from carrier-verified delivery time';
   perform private.apply_delivery_proof(v_request,'carrier:test-event-ledger-1');
   assert (select count(*) from public.store_shipments where request_id=v_request and delivery_verified_at is not null)=1, 'repeating the same carrier proof is idempotent';
 
@@ -104,7 +102,8 @@ begin
   select * into v_commission from public.commissions where id=v_commission.id limit 1;
   assert v_commission.status='payable', 'only an expired verified return window releases the claim';
   select payload into v_notice from public.notifications where request_id=v_request and type='commission_claim' and recipient_role='platform_admin' order by created_at desc limit 1;
-  assert v_notice->>'merchantOrderReference'='MERCHANT-LINE-TEST' and (v_notice->>'amount')::numeric=15, 'claim uses merchant reference and net per-line commission';
+  assert (v_notice->>'amount')::numeric=15 and jsonb_array_length(v_notice->'lines')=1 and v_notice->'lines'->0->>'merchantOrderReference'='MERCHANT-LINE-TEST', 'the order claim carries the net commission and the merchant reference of its line';
+  assert (select count(*) from public.commission_claims where request_id=v_request and amount=15 and status='issued')=1, 'one claim for the order';
 
   v_result := public.platform_request_commission_settlement(v_commission.id,v_user);
   v_settlement_id := (v_result->>'id')::uuid;

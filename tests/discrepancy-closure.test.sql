@@ -223,6 +223,11 @@ begin
     select r.id, v_store, 'Aramex', 'WB-' || r.tracking_number, 'in_transit' from public.store_order_requests r where r.id in (v_b, v_bc);
   assert (public.receive_store_order_notification(pg_temp.notice(v_b, 'b-n1'))->>'matched')::boolean
      and (public.receive_store_order_notification(pg_temp.notice(v_bc, 'bc-n1'))->>'matched')::boolean, 'both orders'' notices match';
+  -- (stage 4) the commission is the platform's own figure and starts only when the CARRIER proves the delivery, whatever the notice said.
+  assert not exists (select 1 from public.commissions c join public.store_order_request_items i on i.id = c.store_order_request_item_id where i.request_id in (v_b, v_bc)), 'a matched merchant notice accrues no commission';
+  update public.store_shipments set shipping_status = 'delivered', delivered_at = now() - interval '20 days' where request_id in (v_b, v_bc);
+  perform private.apply_delivery_proof(v_b, 'carrier:closure-b');
+  perform private.apply_delivery_proof(v_bc, 'carrier:closure-bc');
   select * into v_com from public.commissions where store_order_request_item_id in (select id from public.store_order_request_items where request_id = v_b) limit 1;
   assert found and v_com.status = 'pending', 'the order accrues a pending commission';
   select * into v_comc from public.commissions where store_order_request_item_id in (select id from public.store_order_request_items where request_id = v_bc) limit 1;
