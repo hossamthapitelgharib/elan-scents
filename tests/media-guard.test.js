@@ -391,3 +391,16 @@ test('a group of cards that start blank joins its grid when they are shown, not 
   assert.match(read('tests/browser/section-groups.chromium.js'), /four cards with no picture yet still end up as two rows of two/, 'the browser test exists');
   assert.match(read('scripts/live-editor-check.js'), /data-lib-cat/, 'the live editor check looks at an empty library folder, not at the owner\'s archived section cards');
 });
+test('a horizontal strip scrolls freely, with no snapping to brake it (owner, 12 Dec 2026: «تحريك الاسكرول الأفقي... تقيل شوية مش سلس وفيه زي فرملة»): perfume, section-card, brand and category strips have no scroll-snap, and the heart button of a card has no backdrop blur of its own', () => {
+  const s3 = read('style-3.css'), s1 = read('style.css'), dl = read('design-layer.js');
+  assert.match(s3, /\n\.strip\{[^}]*scroll-snap-type:none;/, 'the home strips (brands, offers, notes, occasions…) are free scrollers');
+  assert.match(s3, /\n\.category-cards\{[^}]*scroll-snap-type:none;/);
+  assert.match(s3, /@media\(max-width:960px\)\{\s*\.category-cards\{[^}]*scroll-snap-type:none;/);
+  assert.match(s1, /\.elan-pcards\[data-elan-layout="row"\] \.grid\.section-perfume-grid, [^{]*\{[^}]*scroll-snap-type: none;/, 'the perfume strip');
+  assert.match(dl, /\.elan-group-strip\{[^}]*scroll-snap-type:none;/, 'the strip of a group of cards');
+  for (const [name, css] of [['style-3.css', s3], ['style.css', s1]]) {
+    assert.doesNotMatch(css, /(^|[^-])scroll-snap-type:\s*x\s+(mandatory|proximity)[^}]*\}\s*\n?\.(strip|category-cards)\b/, name + ': no snapping on a free strip');
+  }
+  assert.match(dl, /\.elan-pager-track\{[^}]*scroll-snap-type:x mandatory;/, 'the pager is the one that snaps: one whole page at a time is its point');
+  assert.match(s3, /\n\.favb\{(?![^}]*backdrop-filter)[^}]*\}/, 'the heart button on every perfume card has no backdrop blur: it was re-blurred on every frame of a sideways scroll');
+});

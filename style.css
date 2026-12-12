@@ -1123,9 +1123,9 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
   }
   .elan-pcards[data-elan-layout="rows"] .grid.section-perfume-grid > .card.pf { width: auto; }
 }
-.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid { display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid { display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: none; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid::-webkit-scrollbar, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid::-webkit-scrollbar { display: none; }
-.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf { flex: 0 0 var(--cw) !important; scroll-snap-align: start; }
+.elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf { flex: 0 0 var(--cw) !important; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:first-child, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:first-child { margin-inline-start: auto; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid > .card.pf:last-child, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid > .card.pf:last-child { margin-inline-end: auto; }
 /* Centering an overflowing flex line creates inaccessible blank space before its logical start. flex-start puts the first RTL card at the visible right edge; remove the inherited 18px horizontal grid padding so the chosen cards fit. Auto margins still center a group when it fits. */

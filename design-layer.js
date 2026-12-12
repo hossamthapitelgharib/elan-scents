@@ -46,8 +46,8 @@
     '.elan-group>*{margin:0!important;min-width:0;max-width:none!important}',
     '.elan-group-grid{display:grid;grid-template-columns:repeat(var(--gcols,2),minmax(0,340px));justify-content:center;align-items:start;gap:var(--cg,16px)}',
     '.elan-group-grid>*{width:auto!important}',
-    '.elan-group-strip{--elan-strip-w:min(340px,45.5vw);display:flex;flex-wrap:nowrap;gap:var(--cg,16px);overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-block:6px}',
-    '.elan-group-strip>*{flex:0 0 auto!important;scroll-snap-align:start}',
+    '.elan-group-strip{--elan-strip-w:min(340px,45.5vw);display:flex;flex-wrap:nowrap;gap:var(--cg,16px);overflow-x:auto;scroll-snap-type:none;-webkit-overflow-scrolling:touch;padding-block:6px}',
+    '.elan-group-strip>*{flex:0 0 auto!important}',
     /* A pager (owner, 2026-12-07: «صفحات كاملة بتمرير أفقي مع نقاط ترقيم»): one card to a full page, swiped sideways, a dot under it for every page. Each card's slot is exactly the track's width (the card is at most 340 wide
        and sits in the middle of its slot by its own side margins, so it snaps by its centre: a snap by the start edge would take the side margin off every page), so the page snaps whole and the dot that is lit is the page that shows. */
     '.elan-pager-track{display:flex;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:6px}',
