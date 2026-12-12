@@ -81,16 +81,17 @@ test('the server routes read the flag: the header on an upload, and the field of
   assert.match(host, /media\.finishDirectUpload\(s, body\.path, type, String\(body\.name \|\| ''\), String\(body\.category \|\| ''\), body\.library === 'skip'\)/);
 });
 
-test('the editor sends it for the face of the hero, a section, a card or a perfume ad, and not for a banner, a picture or a video of his own', () => {
+test('the editor sends it for every picture or video put on an element: nothing uploaded from the mouse menu or the picker is recorded in the library (owner, 2026-12-12)', () => {
   const client = fs.readFileSync(path.join(root, 'editor', 'editor-media.js'), 'utf8');
   assert.match(client, /headers\['X-Media-Library'\] = 'skip'/, 'a picture through the server');
   assert.match(client, /done\.library = 'skip'/, 'a direct upload');
   assert.match(client, /uploadDirect\(file, told, undefined, skipLibrary\) : await uploadPicture\(file, undefined, told, skipLibrary\)/, 'the picker passes it on for a video and for a picture');
   assert.match(client, /uploadDirect\(file, onProgress \|\| function \(\) \{\}, folder, skipLibrary\)/, 'a picture over 10 MB keeps it too');
-  assert.match(client, /elanPickMedia\(element && KEEPS_IN_LIBRARY\.indexOf\(element\.type\) === -1 \? \{ library: false \} : undefined\)/, 'every element but a banner / picture / video block turns it on (owner, 2026-12-11: the hero and the sections were still recorded)');
-  assert.match(client, /var skipLibrary = opts\.library === false/, 'and the picker\'s own default records the file');
+  assert.match(client, /var url = await window\.elanPickMedia\(\);/, 'the mouse menu\'s «رفع صورة أو فيديو» asks for nothing special: the picker\'s own default is not to record');
+  assert.match(client, /var skipLibrary = opts\.library !== true;/, 'the picker never records unless it is told to (nobody tells it to)');
+  assert.doesNotMatch(client, /KEEPS_IN_LIBRARY|library: false/, 'no kind of element is left that is still recorded');
   assert.match(client, /ومش بيتسجّل في المكتبة/, 'the picker tells the owner the file is not kept in the library');
-  assert.match(client, /var KEEPS_IN_LIBRARY = \['banner', 'image', 'video'\];/, 'the three kinds of his own media keep being recorded');
+  assert.match(client, /حفظ العنصر في المكتبة/, 'and where the library is filled from');
   assert.match(client, /باقي حوالي/, 'the picker says how long is left');
   // the library window's upload goes through a different function and never sets it
   const library = fs.readFileSync(path.join(root, 'editor', 'editor-live-library.js'), 'utf8');

@@ -145,10 +145,10 @@
         }
         more.onclick = load; load();
       }
-      var skipLibrary = opts.library === false;   // a card face: uploaded, but not recorded in the library
+      var skipLibrary = opts.library !== true;   // nothing put on an element is recorded in the library (owner, 2026-12-12); the library is filled by «حفظ العنصر في المكتبة» alone
       function showUpload() {
         var f = el('input', '', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm' });
-        note.textContent = 'صور (JPG, PNG, WebP, GIF, AVIF) أو فيديو (MP4, WebM) لحد 50 ميجا، وبتترفع بحجمها وجودتها الأصلية.' + (skipLibrary ? ' والملف ده بيتحط على العنصر ده بس ومش بيتسجّل في المكتبة.' : ''); put(f);
+        note.textContent = 'صور (JPG, PNG, WebP, GIF, AVIF) أو فيديو (MP4, WebM) لحد 50 ميجا، وبتترفع بحجمها وجودتها الأصلية.' + (skipLibrary ? ' والملف ده بيتحط على العنصر ده بس ومش بيتسجّل في المكتبة. لو عايز تحفظ العنصر فيها استخدم «حفظ العنصر في المكتبة» من قائمة الماوس.' : ''); put(f);
         f.onchange = async function () {
           var file = f.files[0]; if (!file) return;
           var isVideo = /^video\//.test(file.type), limit = 50 * 1024 * 1024;
@@ -186,13 +186,12 @@
      Used by the library to move the old browser-only media into the cloud library. */
   window.elanUploadMediaFile = function (file, onProgress, folder) { return /^video\//.test(file.type) ? uploadDirect(file, onProgress || function () {}, folder) : uploadPicture(file, folder, onProgress); };
   // Menu tool: put a picked image into the selected element.
-  var KEEPS_IN_LIBRARY = ['banner', 'image', 'video'];
   window.elanLiveMedia = async function (element, tool) {
     if (element && element.hasMedia) { busyNotice(element); return; }
-    /* The picture or video put on the hero, on a section, on a card or on a perfume ad is that element's own face: the file is not kept in the media library (owner, 2026-12-11: «لسه رفع الصور
-       على الهيرو أو السكاشن أو إعلان العطر بتتحفظ في المكتبة»; on 2026-12-09 only the section card and the perfume card were left out). A banner, a picture or a video of his own (type banner, image,
-       video) is what the library is for, so those keep being recorded. See uploadPicture. */
-    var url = await window.elanPickMedia(element && KEEPS_IN_LIBRARY.indexOf(element.type) === -1 ? { library: false } : undefined);
+    /* A picture or video put on any element (the hero, a section, a card, a perfume ad, a banner, a picture or a video of his own) is that element's own and is NOT recorded in the media library
+       (owner, 2026-12-12: «أنا مش عايز أي حاجة تترفع تتحفظ في المكتبة، قائمة الماوس فيها عنصر حفظ في المكتبة»; on 9 and 11 December only the card faces, then everything but his own banner / picture / video, had been
+       left out). The library is filled by «حفظ العنصر في المكتبة» and by the library window's own upload, nothing else. See uploadPicture. */
+    var url = await window.elanPickMedia();
     if (url && typeof runLive === 'function') runLive('element.setMedia', { elementId: element && element.id, src: url });
   };
   /* The dimensions (common shapes: 1:1, 4:3, 16:9, 9:16…, shown as examples) chosen in the editor window; the list comes from the page's own list

@@ -390,7 +390,7 @@ for (const size of H.WIDTHS) {
 
 /* Owner, 2026-12-11: «لسه رفع الصور على الهيرو أو السكاشن أو إعلان العطر بتتحفظ في المكتبة وزمن الرفع طويل جدًا». What goes up for the face of the hero, a section, a card or a perfume ad is not recorded in the
    library (the upload says so in X-Media-Library); a banner, a picture or a video of his own still is. The picker also says how long is left once the upload is under way. */
-test('a picture uploaded for the hero, a section or a card says «skip the library», a banner or a picture of his own does not, and the picker tells the time left', async () => {
+test('nothing uploaded onto an element is recorded in the library (hero, section, card, banner, picture, video all say «skip»), and the picker tells the time left', async () => {
   const { context, page, errors } = await openEditor({ width: 1366, height: 860 });
   try {
     const UP = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/eeeeeeeeeeeeeeeeeeee.png';
@@ -406,7 +406,7 @@ test('a picture uploaded for the hero, a section or a card says «skip the libra
     };
     for (const type of ['section', 'card', 'block']) await upload({ id: 'nobody-' + type, hasMedia: false, type });
     for (const type of ['banner', 'image', 'video']) await upload({ id: 'nobody-' + type, hasMedia: false, type });
-    assert.deepEqual(sent, ['skip', 'skip', 'skip', '', '', ''], 'the hero / section / card faces are not recorded; his own banner, picture and video are');
+    assert.deepEqual(sent, ['skip', 'skip', 'skip', 'skip', 'skip', 'skip'], 'none of them is recorded in the library (owner, 2026-12-12)');
     /* the time left: an upload that has sent a tenth of the file after one second has about nine seconds to go, and the picker says so (a stand-in for the request, so the clock is the only thing measured) */
     await page.unroute('**/api/editor-upload');
     await page.evaluate((url) => {

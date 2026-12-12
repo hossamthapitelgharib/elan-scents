@@ -378,7 +378,9 @@ test('ملاحظات المالك 9 ديسمبر 2026 على المكتبة: ا�
   assert.match(lib, /entry\.purge \? onPurge\(entry\) : onDelete\(entry\)/, '«حذف نهائي» works for his own archived elements');
   assert.match(edit, /case 'archive\.purge':/); assert.match(bridge, /'archive\.purge'/);
   assert.match(edit, /\^x-\[A-Za-z0-9_-\]\+\$/, 'and only for them: a platform element can only be restored');
-  assert.match(media, /elanPickMedia\(element && KEEPS_IN_LIBRARY\.indexOf\(element\.type\) === -1 \? \{ library: false \} : undefined\)/, 'a picture put on a section card or a perfume card is not recorded in the library');
+  assert.match(media, /var url = await window\.elanPickMedia\(\);/, 'a picture or video put on any element is not recorded in the library (owner, 2026-12-12: nothing uploaded goes to the library; it is filled by «حفظ العنصر في المكتبة»)');
+  assert.match(media, /var skipLibrary = opts\.library !== true;/);
+  assert.doesNotMatch(media, /KEEPS_IN_LIBRARY/);
   assert.match(server, /if \(skip\) return null;/, 'the server stores the file and records nothing');
   for (const f of ['editor-archive-purge.test.js', 'editor-card-face-upload.test.js']) assert.ok(fs.existsSync(path.join(__dirname, f)), f);
 });
