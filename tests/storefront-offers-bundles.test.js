@@ -238,7 +238,7 @@ test('the filter panel carries the two buttons and the home block is two cards, 
   const chips = core.slice(core.indexOf('function kindChips()'), core.indexOf('function filterPanel(l)'));
   assert.equal((chips.match(/data-okind=/g) || []).length, 1, 'one template makes both buttons');
   assert.match(chips, /\[\['bun',u\.bundles\],\['off',u\.offersW\]\]/, 'the buttons are «باقات» and «عروض»');
-  assert.match(core, /<div class="filter-grid">'\+kindChips\(\)\+sel\('cat'/, 'inside the filter panel: the first two cells of the grid, before the selects');
+  assert.match(core, /<div class="filter-grid">'\+kindChips\(\)\+sel\('br'/, 'inside the filter panel: the first two cells of the grid, before the selects (البراند is the first)');
   const c = sandbox({ perfumes: [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }], offerFor: (p) => ({ flags: p.id === 'p3' ? [] : ['offers'] }) });
   const { po, pb, pi } = bundleRows();
   c.__po = po; c.__pb = pb; c.__pi = pi;

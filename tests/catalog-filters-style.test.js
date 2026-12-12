@@ -67,6 +67,10 @@ test('the filter panel has its own quiet styling: compact header, line icons, st
   assert.match(core, /data-filter-reset/);
   for (const selector of ['.filter-panel', '.filter-head', '.filter-body', '.filter-grid', '.filter-chev']) rule(selector);
   assert.match(css, /\.filter-panel input,\.filter-panel select\{[^}]*height:32px;[^}]*border-radius:999px/, 'every control is the 32px pill of a «باقات»/«عروض» chip');
+  /* owner, 2026-12-11: the buttons of the grid are half of what they were, four to a row on every screen; the search box above keeps its 32px */
+  assert.match(css, /\.filter-grid\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\);gap:6px\}/, 'four to a row on every screen');
+  assert.match(css, /\.filter-panel \.filter-grid select,\.filter-panel \.filter-grid \.chip\{height:20px;/, 'the buttons of the grid are 20px, the search box stays 32px');
+  assert.match(css, /@media\(min-width:680px\)\{\.filter-grid\{width:50%;margin-inline:auto\}/, 'from 680px the grid is half the panel, so a cell is still half what it was');
   assert.match(css, /\.filter-panel select\{[^}]*appearance|\.filter-panel select\{[^}]*background-image/);
   assert.doesNotMatch(rule('.filter-panel'), /box-shadow|gradient/);
   assert.match(css, /\[dir=rtl\] \.filter-panel select\{background-position:left/);
@@ -107,7 +111,7 @@ const mk = (name, brand, o) => Object.assign({ name, brand, sizeMl: 50, rel: 0, 
 test('the filter panel has no price or size control and never writes «الكل» (owner, 2026-11-29)', () => {
   const panel = core.slice(core.indexOf('function filterPanel(l)'), core.indexOf('\n', core.indexOf('function filterPanel(l)')));
   assert.doesNotMatch(panel, /data-k="min"|data-k="max"|sel\('size'|type="number"/, 'no «السعر من» / «السعر إلى» / «الحجم»');
-  assert.deepEqual([...panel.matchAll(/sel\('([a-z]+)'/g)].map((m) => m[1]), ['cat', 'br', 'st', 'oc', 'nt'], 'the five selects that remain, then the sort select');
+  assert.deepEqual([...panel.matchAll(/sel\('([a-z]+)'/g)].map((m) => m[1]), ['br', 'st', 'cat', 'nt', 'oc'], 'the five selects that remain in the owner\'s order (2026-12-11: باقات، عروض، البراند، المتجر، الفئة، النوتة، المناسبة، الأكثر صلة), then the sort select');
   assert.match(panel, /data-k="sort"/);
   assert.doesNotMatch(core, /CATALOG_SIZE_OPTIONS|F\.size|F\.min|F\.max|pmin|pmax|\bsz:'(?:الحجم|Size)'/, 'nothing is left of the size and price filters');
   assert.doesNotMatch(core, /lbl\+' — '|all:'الكل'|all:'All'/, 'a select shows its own name, never «— الكل»');

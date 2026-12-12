@@ -227,7 +227,7 @@ test('the filters «باقات» and «عروض» sit in the filter panel and sw
   } finally { await context.close(); }
 });
 
-for (const size of H.WIDTHS) test('the filter panel is one family at ' + size.width + 'px: every control a 32px pill the size of the others, no price, no size, no «الكل»', async () => {
+for (const size of H.WIDTHS) test('the filter panel is one family at ' + size.width + 'px: eight small pills, four to a row, in the owner\'s order, half the width they were, no price, no size, no «الكل»', async () => {
   const { context, page, errors } = await openStore(size);
   try {
     await page.evaluate(() => go('sec|all'));
@@ -236,7 +236,9 @@ for (const size of H.WIDTHS) test('the filter panel is one family at ' + size.wi
     const panel = await page.evaluate(() => {
       const box = (e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, top: Math.round(r.top) }; };
       const cells = [...document.querySelectorAll('.filter-panel .filter-grid .chip, .filter-panel .filter-grid select')];
+      const grid = box(document.querySelector('.filter-panel .filter-grid'));
       return {
+        grid, fonts: cells.map((c) => parseFloat(getComputedStyle(c).fontSize)), chipClip: [...document.querySelectorAll('.filter-panel .filter-grid .chip')].filter((c) => c.scrollWidth > c.clientWidth).length,
         names: cells.map((c) => c.dataset.okind || c.dataset.k),
         cells: cells.map(box),
         search: box(document.querySelector('.filter-panel input[data-k="q"]')),
@@ -247,15 +249,22 @@ for (const size of H.WIDTHS) test('the filter panel is one family at ' + size.wi
         wide: document.documentElement.scrollWidth <= document.documentElement.clientWidth
       };
     });
-    assert.deepEqual(panel.names, ['bun', 'off', 'cat', 'br', 'st', 'oc', 'nt', 'sort'], 'the two chips are the first two cells, then the selects, the sort last');
+    assert.deepEqual(panel.names, ['bun', 'off', 'br', 'st', 'cat', 'nt', 'oc', 'sort'], 'باقات، عروض، البراند، المتجر، الفئة، النوتة، المناسبة، الأكثر صلة (owner, 2026-12-11)');
     assert.equal(panel.removed, 0, 'no «السعر من» / «السعر إلى» / «الحجم»');
     assert.doesNotMatch(panel.words, /الكل|السعر من|السعر إلى|الحجم/, 'none of those words anywhere in the panel');
     assert.equal(panel.options.filter((o) => /—/.test(o)).length, 0, 'a select\'s first option is its own name, not «name — all»');
-    for (const c of panel.cells.concat([panel.search])) assert.equal(c.h, 32, 'each control is as high as a chip');
+    assert.equal(panel.search.h, 32, 'the search box keeps its height');
+    for (const c of panel.cells) assert.equal(c.h, 20, 'each button of the grid is 20px high: half of the old width, not so low that the text cannot be read');
+    panel.fonts.forEach((f) => assert.ok(f >= 9, 'the text stays readable: ' + f + 'px'));
+    assert.equal(panel.chipClip, 0, 'the words of the two chips fit');
     assert.equal(new Set(panel.cells.map((c) => c.w)).size, 1, 'chips and selects are the very same width: ' + panel.cells.map((c) => c.w).join(' '));
     assert.equal(panel.radius.startsWith('9') || panel.radius.startsWith('1') || parseFloat(panel.radius) >= 16, true, 'a full pill, like the chips');
     const rows = new Set(panel.cells.map((c) => c.top)).size;
-    assert.equal(rows, size.width < 680 ? 4 : 2, 'two columns on a phone, four on a wider screen: no half-empty row');
+    assert.equal(rows, 2, 'four to a row on every screen: eight buttons are two full rows');
+    /* half of what they were: the old cell was a quarter of the panel (four to a row) from 680px and half of it on a phone, so a cell is now an eighth of the panel from 680px (the grid is half as wide)
+       and a quarter of it on a phone */
+    if (size.width < 680) assert.ok(panel.cells[0].w <= panel.search.w / 4, 'a phone cell is a quarter of the panel or less: ' + panel.cells[0].w + ' of ' + panel.search.w);
+    else assert.ok(Math.abs(panel.grid.w - panel.search.w / 2) <= 2 && panel.cells[0].w <= panel.search.w / 8, 'from 680px the grid is half the panel: ' + panel.grid.w + ' of ' + panel.search.w);
     assert.ok(panel.wide, 'no sideways scroll');
     // a select that holds a choice turns gold like a pressed chip and goes back when it is cleared
     const has = (k) => page.evaluate((key) => document.querySelector('.filter-panel select[data-k="' + key + '"]').classList.contains('has'), k);
