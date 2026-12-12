@@ -404,3 +404,12 @@ test('a horizontal strip scrolls freely, with no snapping to brake it (owner, 12
   assert.match(dl, /\.elan-pager-track\{[^}]*scroll-snap-type:x mandatory;/, 'the pager is the one that snaps: one whole page at a time is its point');
   assert.match(s3, /\n\.favb\{(?![^}]*backdrop-filter)[^}]*\}/, 'the heart button on every perfume card has no backdrop blur: it was re-blurred on every frame of a sideways scroll');
 });
+test('the brand cards are one container of three rows in a single strip that scrolls sideways, with no oval arrow above it (owner, 12 Dec 2026: «٣ صفوف بس على شريط عرض واحد أفقي… يحرك ٣ كروت مع بعض»، «احذف السهم بالبيضاوي أسفل العدادات»)', () => {
+  const css = read('style.css'), core = read('app-core.js');
+  assert.match(css, /#brands \.strip \{[^}]*display: grid;[^}]*grid-template-rows: repeat\(3, auto\);[^}]*grid-auto-flow: column;/, 'three rows filled down the columns: a column of three brands moves together');
+  assert.match(css, /#brands \.strip \{[^}]*row-gap: 14px;[^}]*\}\s*@media \(max-width: 680px\) \{\s*#brands \.strip \{ row-gap: 10px; \}/, 'the room between the rows is the grid gap of the page of Brands (14px, 10px under 680px) plus the card margin, as there');
+  assert.match(core, /\(s\[0\]=='brands'\?'':'<span class="sub" data-go="sec\|'/, 'the brands section draws no oval arrow');
+  assert.match(css, /\.card\.brandc \{\n  flex: 0 0 150px;\n  width: 150px;\n  height: 120px;/, 'and a brand card keeps its 150x120 frame');
+  assert.match(read('tests/browser/storefront.chromium.js'), /three rows in one strip that scrolls sideways/, 'the browser test exists (it also compares the row gap with the page of Brands)');
+});
+

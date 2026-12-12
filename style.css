@@ -845,6 +845,23 @@ html.hero-pending #hero .hero-overlay {
 #brands {
   padding-top: 8px;
 }
+/* The brand cards are one container of three rows in a single strip that scrolls sideways (owner, 12 Dec 2026: «٣ صفوف بس على شريط عرض واحد أفقي… يحرك ٣ كروت مع بعض في الاسكرول»):
+   a column of three cards moves together, each card keeps its own frame (150x120 here, whatever size the brands page gives it), and the space between two rows is the one the page of Brands has between
+   its rows (the card's own bottom margin plus the grid gap of .grid: 10px under 680px, 14px above), so it is the same whichever place the visitor looks at the brand cards. The columns are as wide as
+   the widest card in them, so a card the owner enlarges in the editor does not overlap its neighbour. */
+#brands .strip {
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-items: start;
+  justify-content: start;
+  justify-content: safe center;
+  row-gap: 14px;
+}
+@media (max-width: 680px) {
+  #brands .strip { row-gap: 10px; }
+}
 
 /* ---------- A picture or video adapts to its frame and fills it whole (owner, 21 Nov 2026) ----------
    The frame (a card, a banner) keeps the size the page gives it, the same for every card of a kind; the picture or video is resized, larger or smaller, to that width and height:

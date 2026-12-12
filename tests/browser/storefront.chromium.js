@@ -51,7 +51,7 @@ for (const size of H.WIDTHS) {
   });
 }
 
-test('the order under the hero (owner, 5 Dec): the counters, then the brands section (its oval arrow and cards), then «سحر الخليج بين يديك» with its arrow, then the rest, at every width and again after the page is redrawn', async () => {
+test('the order under the hero (owner, 5 Dec): the counters, then the brands section (its cards, no oval arrow), then «سحر الخليج بين يديك» with its arrow, then the rest, at every width and again after the page is redrawn', async () => {
   for (const size of H.WIDTHS) {
     const { context, page } = await visit(size);
     try {
@@ -65,7 +65,7 @@ test('the order under the hero (owner, 5 Dec): the counters, then the brands sec
         const o = await order(), at = (id) => o.kids.indexOf(id);
         assert.ok(o.counters && !o.introInStats, when + ': the counters are in their own block, apart from the title: ' + JSON.stringify(o));
         assert.ok(o.hero.bottom <= o.stats.top + 1 && o.stats.bottom <= o.brands.top + 1, when + ': the counters sit right under the hero and the brands right under the counters: ' + JSON.stringify(o));
-        assert.ok(o.pill, when + ': the brands section keeps its oval arrow');
+        assert.ok(!o.pill, when + ': the brands section has no oval arrow (owner, 12 Dec 2026: «احذف السهم بالبيضاوي أسفل العدادات»)');
         assert.ok(at('brands') !== -1 && at('intro') === at('brands') + 1 && at('cats') > at('intro'), when + ': the title and its arrow come right after the brands, before the other sections: ' + JSON.stringify(o.kids));
         assert.ok(o.brands.bottom <= o.intro.top + 1 && o.intro.bottom <= o.cats.top + 1, when + ': and so on the page: ' + JSON.stringify(o));
         assert.ok(o.magic, when + ': «سحر الخليج بين يديك» has its title');
@@ -74,7 +74,7 @@ test('the order under the hero (owner, 5 Dec): the counters, then the brands sec
   }
 });
 
-test('the brands strip has no title and no gold line and sits right under the counters; the brands pages and the all-perfumes page have no title, the breadcrumb says «البراندات» / «كل العطور»', async () => {
+test('the brands strip has no title, no gold line and no arrow and sits right under the counters; the brands pages and the all-perfumes page have no title, the breadcrumb says «البراندات» / «كل العطور»', async () => {
   const { context, page, errors } = await visit(H.WIDTHS[0]);
   try {
     /* the test server answers every catalog request with an empty list, so give the page a few brands to draw */
@@ -82,18 +82,16 @@ test('the brands strip has no title and no gold line and sits right under the co
     await page.waitForTimeout(300);
     const home = await page.evaluate(() => {
       const sec = document.getElementById('brands'), counters = document.querySelector('#stats .counters').getBoundingClientRect();
-      const pill = sec.querySelector('.sub'), pillBox = pill.getBoundingClientRect();
+      const pill = sec.querySelector('.sub'), first = sec.querySelector('.strip .card').getBoundingClientRect();
       const others = Array.from(document.querySelectorAll('#main > section[id]')).filter((s) => s.id !== 'brands');
       return {
-        title: !!sec.querySelector('h3'), cards: sec.querySelectorAll('.strip .card').length, hasArrow: !!pill, gap: Math.round(pillBox.top - counters.bottom),
-        iconsBelowArrow: sec.querySelector('.strip .card').getBoundingClientRect().top >= pillBox.bottom,
+        title: !!sec.querySelector('h3'), cards: sec.querySelectorAll('.strip .card').length, hasArrow: !!pill, gap: Math.round(first.top - counters.bottom),
         others: others.length, othersWithTitle: others.filter((s) => s.querySelector('h3')).length
       };
     });
     assert.equal(home.title, false, 'no title (and so no gold line under it) in the brands section');
-    assert.ok(home.cards >= 1 && home.hasArrow, 'the brand icons and the oval arrow are still there');
-    assert.ok(home.gap >= 0 && home.gap <= 40, 'the arrow starts right under the counters, not ' + home.gap + 'px below them');
-    assert.ok(home.iconsBelowArrow, 'the brand icons follow the arrow');
+    assert.ok(home.cards >= 1 && !home.hasArrow, 'the brand icons are there and the oval arrow is not (owner, 12 Dec 2026)');
+    assert.ok(home.gap >= 0 && home.gap <= 40, 'the first brand card starts right under the counters, not ' + home.gap + 'px below them');
     assert.ok(home.others >= 3 && home.othersWithTitle === home.others, 'every other section keeps its title');
 
     await page.evaluate(() => { go('brand|AMOUAGE'); });
@@ -134,6 +132,49 @@ test('the brands strip has no title and no gold line and sits right under the co
     assert.deepEqual(errors, [], 'no page error');
   } finally { await context.close(); }
 });
+
+/* Owner, 12 Dec 2026: «كروت البراندات خليهم على ٣ صفوف بس على شريط عرض واحد أفقي… يحرك ٣ كروت مع بعض في الاسكرول»، «المسافة بين الصفوف زي الموجودة في صفحة البراندات مع الحفاظ على نفس حجم كل كارت». */
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px the brand cards are three rows in one strip that scrolls sideways, a column of three moves together, the card keeps its size and the rows are as far apart as on the page of Brands', async () => {
+    const { context, page, errors } = await visit(size);
+    try {
+      await page.evaluate(() => { BR = Array.from({ length: 36 }, (_, i) => 'BRAND' + i); render(); });
+      await page.waitForFunction(() => document.querySelectorAll('#brands .strip .card.brandc').length === 36);
+      await H.quiet(page);
+      const home = await page.evaluate(() => {
+        const strip = document.querySelector('#brands .strip'), cs = getComputedStyle(strip);
+        const rect = (c) => { const r = c.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; };
+        const cards = Array.from(strip.querySelectorAll('.card.brandc')).map(rect);
+        const before = cards.slice(0, 3).map((c) => c.l);
+        const max = strip.scrollWidth - strip.clientWidth, rtl = getComputedStyle(strip).direction === 'rtl';
+        strip.scrollLeft = rtl ? -Math.min(max, 200) : Math.min(max, 200);
+        const after = Array.from(strip.querySelectorAll('.card.brandc')).slice(0, 3).map((c) => Math.round(c.getBoundingClientRect().left));
+        return { display: cs.display, rows: cs.gridTemplateRows.split(' ').length, flow: cs.gridAutoFlow, snap: cs.scrollSnapType, cards, scrollable: max, before, after, arrow: !!document.querySelector('#brands .sub') };
+      });
+      assert.equal(home.display, 'grid'); assert.equal(home.rows, 3, 'three rows'); assert.match(home.flow, /column/, 'filled down the columns, so the next column is the next three brands');
+      assert.equal(home.arrow, false, 'no oval arrow in the brands section');
+      assert.ok(home.scrollable > 100, 'many brands make the one strip scroll sideways (' + home.scrollable + 'px to scroll)');
+      assert.match(home.snap, /^none/, 'no snapping: the strip is a free scroller, which is what makes it feel light');
+      const col = home.cards.slice(0, 3);
+      assert.equal(new Set(col.map((c) => c.l)).size, 1, 'the first three brands are one column');
+      assert.equal(new Set(col.map((c) => c.t)).size, 3, 'on three different rows');
+      col.forEach((c) => { assert.equal(c.w, 150, 'the card keeps its 150px width'); assert.equal(c.h, 120, 'and its 120px height'); });
+      assert.ok(home.after.every((x, i) => x !== home.before[i]) && new Set(home.after).size === 1, 'when the strip scrolls the three cards of a column move together: ' + JSON.stringify(home));
+      const homeGap = col[1].t - (col[0].t + col[0].h);
+      await page.evaluate(() => go('sec|brands'));
+      await page.waitForSelector('#view .grid .card.brandc', { state: 'attached' });
+      await H.quiet(page);
+      const pg = await page.evaluate(() => {
+        const cs = Array.from(document.querySelectorAll('#view .grid .card.brandc')).map((c) => { const r = c.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
+        return { cs, gridGap: parseFloat(getComputedStyle(document.querySelector('#view .grid')).rowGap) };
+      });
+      const sameCol = pg.cs.filter((c) => c.l === pg.cs[0].l), pageGap = sameCol[1].t - (sameCol[0].t + sameCol[0].h);
+      assert.ok(Math.abs(homeGap - pageGap) <= 1, 'the space between two rows of brand cards is the same on the home page (' + homeGap + 'px) and on the page of Brands (' + pageGap + 'px)');
+      assert.ok(Math.abs(pg.cs[0].w / pg.cs[0].h - 1.25) < 0.02, 'a card of the page of Brands keeps its own 5:4 frame');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
 
 test('the menu page has no lines between its items and its close button looks like the cart page\'s', async () => {
   const { context, page, errors } = await visit(H.WIDTHS[0]);
