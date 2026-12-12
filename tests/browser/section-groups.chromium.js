@@ -255,3 +255,36 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[H.WIDTHS.length - 1]]) {
     } finally { await context.close(); }
   });
 }
+
+/* Owner, 2026-12-12: «السكاشن الأربعة فرطت تاني بقت ورى بعض، وكذلك إعلان عطر بدل كروت بنقط». The page paints itself again whenever the catalogue finishes loading; if a visitor had already opened an inner page
+   (a card, a brand, the list of everything) that repaint undid the groups and, with the home page hidden, never built them again, so he found every card one under the other when he came back through «الرئيسية». */
+for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
+  test('at ' + size.width + 'px the groups survive a repaint of the page while an inner page is open, and the gaps are the same when the visitor comes back', async () => {
+    const { context, page, errors } = await openHome(size);
+    try {
+      const before = await measure(page, 'g-grid'), beforeStrip = await measure(page, 'g-strip');
+      await page.evaluate(() => go('sec|all'));
+      await page.waitForSelector('#res .card');
+      await page.evaluate(() => window.render());   // the catalogue arrives, the page is painted again, the home page is hidden
+      const held = await page.evaluate(() => ({ boxes: Array.from(document.querySelectorAll('#main [data-elan-group-box]')).map((b) => b.getAttribute('data-elan-group-box') + ':' + b.querySelectorAll('[data-elan-id]').length), loose: Array.from(document.getElementById('main').children).filter((c) => c.getAttribute && c.getAttribute('data-elan-group')).length }));
+      assert.deepEqual(held.boxes.sort(), ['g-grid:4', 'g-strip:3'], 'the groups are built again while the inner page is open');
+      assert.equal(held.loose, 0, 'no card of a group is left loose on the page');
+      await page.evaluate(() => { document.querySelector('#view .bc a').click(); });
+      await page.waitForFunction(() => !document.body.classList.contains('inner'));
+      await H.quiet(page);
+      const after = await measure(page, 'g-grid'), afterStrip = await measure(page, 'g-strip');
+      assert.ok(after.exists && afterStrip.exists, 'both groups are boxes on the home page');
+      assert.deepEqual(after.cards.map((c) => c.id), ['x-a', 'x-b', 'x-c', 'x-d']);
+      assert.deepEqual(afterStrip.cards.map((c) => c.id), ['x-e', 'x-f', 'x-g']);
+      const [a, b, c] = after.cards;
+      assert.ok(Math.abs(a.top - b.top) <= 1 && c.top > a.top, 'two rows of two again, not four in a column');
+      near(after.mine.top - after.prev.bottom, after.gapY, 'the room above the grid is the platform\'s 80px');
+      near(after.next.top - after.mine.bottom, after.gapY, 'the room under the grid');
+      near(afterStrip.mine.top - afterStrip.prev.bottom, afterStrip.gapY, 'the room above the strip');
+      near(afterStrip.next.top - afterStrip.mine.bottom, afterStrip.gapY, 'the room under the strip');
+      near(after.mine.bottom - after.mine.top, before.mine.bottom - before.mine.top, 'the grid is as tall as before');
+      near(afterStrip.mine.bottom - afterStrip.mine.top, beforeStrip.mine.bottom - beforeStrip.mine.top, 'the strip is as tall as before');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}

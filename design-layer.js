@@ -520,6 +520,19 @@
      --elan-gap-x between the two), and every row of the page is then spaced from the one before it by --elan-gap-y between what can be SEEN (a section's own padding is air, a
      banner's edge is not), so the gap above a row equals the gap below it whatever sits next to it. Rows are rebuilt from the saved edits on every paint; nothing is saved but the {beside}. */
   var rowUndo = [], rowManaged = [];
+  /* homeWiped: apply() has undone the groups and rows and the next applyEdits() must build them again even if an inner page is open. needSpace: they were built while the home page was hidden, so the spacing
+     between its rows (which is measured on screen) waits for the moment the visitor is back on it: watchInner sees `inner` leave the body and sets it then. */
+  var homeWiped = false, needSpace = false, innerWatched = false;
+  function watchInner() {
+    if (innerWatched || !window.MutationObserver || !document.body) return;
+    innerWatched = true;
+    new MutationObserver(function () {
+      if (!needSpace || document.body.classList.contains('inner')) return;
+      needSpace = false;
+      try { spaceRows(); } catch (e) { /* keep the page usable */ }
+      respace();
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
   function unrows() { var u = rowUndo; rowUndo = []; rowManaged = []; for (var i = u.length - 1; i >= 0; i--) { try { u[i](); } catch (_) { /* keep going */ } } }
   function rowKeep(el) {
     if (el.__elanRowStyle !== undefined) return;
@@ -628,9 +641,9 @@
   /* A group of cards made together: the cards that name a group in `group` are gathered, in the order they have on the page, into one box at the place of the first of them. A grid is `rows` rows
      (so ceil(cards / rows) columns), a strip one row that scrolls. Each card keeps its own picture and its own place in the page's order; the width is the box's and the shape is the card's own
      saved size if it has one, else the one the group was made with, else the card's usual 4:3. Everything done here is undone with the rows (unrows), and a card that leaves the page takes an empty box with it. */
-  function buildGroups() {
+  function buildGroups(rebuild) {
     var main = document.getElementById('main'), defs = (design && design.groups) || {};
-    if (!main || document.body.classList.contains('inner') || !Object.keys(defs).length) return;
+    if (!main || (document.body.classList.contains('inner') && !rebuild) || !Object.keys(defs).length) return;
     Object.keys(defs).forEach(function (gid) {
       var def = defs[gid], list = Array.prototype.filter.call(main.children, function (c) { return c.getAttribute && c.getAttribute('data-elan-group') === gid && c.hasAttribute('data-elan-id') && (shown(c) || c.classList.contains('elan-plain')); });   // a visible plain card must stay in its group while its media/display state settles
       if (!list.length) return;
@@ -655,9 +668,9 @@
     });
   }
   /* Put every element that names another one in {beside} into one row with it. `managed` lists the built-in sections the owner resized (they are spaced like the rest). */
-  function buildRows(beside, managed) {
+  function buildRows(beside, managed, rebuild) {
     var main = document.getElementById('main');
-    if (!main || document.body.classList.contains('inner')) return;
+    if (!main || (document.body.classList.contains('inner') && !rebuild)) return;
     if (!main.__elanSpaced) { main.__elanSpaced = true; main.addEventListener('load', respace, true); }   // a picture that arrives late changes a row's height
     if (!Object.keys(beside).length && !Object.keys(managed).length) { spaceRows(); return; }
     var tops = elements().filter(function (e) { return (e.kind === 'section' || e.kind === 'block') && e.el.parentNode === main && shown(e.el); }), byId = {}, groups = {};
@@ -1012,6 +1025,11 @@
        with only the `inner` class removed, and its sections came back closer together than the owner left them (a 52px gap lost on three sections) once his design had rows of its own,
        so the card the visitor had pressed sat somewhere else in the window. What the page's header and footer carry is painted again as before. */
     var inner = document.body.classList.contains('inner'), mainEl = document.getElementById('main'), hold = inner && !!design, held = [], fresh = [];
+    /* A page painted again while an inner page is open (the catalogue finishing its load, say) has had its groups and rows undone by apply(), and what it leaves is every card one under the other: the home
+       page comes back from the trail's «الرئيسية» as it was painted just now, not as it was before (owner, 2026-12-12: the four sections and the perfume ads «فرطت» and stood one behind the other).
+       So a page that apply() has just wiped is built again here, structure only (the spacing between rows needs the page on screen and is set the moment it comes back, see watchInner). */
+    var rebuild = !inner || homeWiped; homeWiped = false;
+    if (inner && rebuild && design && (design.groups || design.edits)) needSpace = true;
     if (!hold) unrows();
     touched.forEach(function (el) { if (hold && mainEl && mainEl.contains(el)) held.push(el); else unpaint(el); });
     touched = held;
@@ -1034,8 +1052,8 @@
       });
       fitStripCards(fresh);
     }
-    try { buildGroups(); } catch (e) { /* groups are optional: the cards stay one under the other */ }
-    try { buildRows(beside, managed); } catch (e) { /* rows are optional: the page stays as the edits left it */ }
+    try { buildGroups(rebuild); } catch (e) { /* groups are optional: the cards stay one under the other */ }
+    try { buildRows(beside, managed, rebuild); } catch (e) { /* rows are optional: the page stays as the edits left it */ }
   }
 
   /* «سحر الخليج بين يديك» (#intro) sits right after the brands section (owner, 2026-12-05); it is not one of the built-in sections, so putting the sections in the design's order leaves it where
@@ -1047,7 +1065,7 @@
   function apply() {
     var main = document.getElementById('main');
     if (!main || !design) return;
-    unrows();
+    unrows(); homeWiped = true;
     if (ED.isEmpty(design)) { placeIntro(); applyEdits(); return; }
 
     // Idempotent: drop what we added before, then re-apply on the freshly rendered page.
@@ -1193,7 +1211,7 @@
     var n = ED.normalize(json, { strict: false });
     if (!n.ok || ED.isEmpty(n.design)) return; // nothing to do: page stays untouched
     design = n.design;
-    ensureStyle();
+    ensureStyle(); watchInner();
     if (typeof D === 'object' && D) ED.applyTexts(D, design);
     wrapRender(); wrapView();
     if (typeof window.render === 'function') window.render();
@@ -1206,7 +1224,7 @@
     if (!n.ok) return false;
     editing = !!(opts && opts.editing);
     design = n.design;
-    ensureStyle();
+    ensureStyle(); watchInner();
     if (typeof D === 'object' && D) ED.applyTexts(D, design);
     wrapRender(); wrapView();
     if (typeof window.render === 'function') window.render();
