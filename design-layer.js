@@ -556,6 +556,11 @@
   function shown(n) { return !!n && n.nodeType === 1 && getComputedStyle(n).display !== 'none'; }
   function px(v) { return parseFloat(v) || 0; }
   function gapY() { var v = px(getComputedStyle(document.documentElement).getPropertyValue('--elan-gap-y')); return v > 0 ? v : 80; }
+  /* The «near» gap (owner, 2026-12-12; style.css --elan-near-gap, 10px): the gap that the card of Masterpieces has to the strip of perfumes under it. A strip of perfumes (a block of the editor's kind
+     «perfumes») that comes right after «سحر الخليج بين يديك», the Categories cards or the Occasions strip sits that far under them, not 80px (--elan-gap-y) like a row that is a different thing. */
+  var NEAR_AFTER = { intro: 1, cats: 1, occ: 1 };
+  function nearGap() { var v = px(getComputedStyle(document.documentElement).getPropertyValue('--elan-near-gap')); return v > 0 ? v : 10; }
+  function gapBetween(prev, u) { return prev && NEAR_AFTER[prev.el.id] && u.el.classList && u.el.classList.contains('elan-pcards') ? nearGap() : gapY(); }
   /* A box that can be seen on its own (a background, a border, a shadow, a banner): its edge is what the eye meets, so no padding of its own counts as empty room. */
   function painted(n, cs, top) {
     if (n.classList && n.classList.contains('elan-banner')) return true;
@@ -611,7 +616,7 @@
       var prev = units[i - 1];
       if (u.managed) { rowKeep(u.el); u.el.style.setProperty('margin-bottom', '0px', 'important'); }
       if (!(u.managed || (prev && prev.managed))) return;
-      var want = prev ? G - prev.airB - u.airT : Math.max(0, G - u.airT);
+      var want = prev ? gapBetween(prev, u) - prev.airB - u.airT : Math.max(0, G - u.airT);
       rowKeep(u.el); u.el.style.setProperty('margin-top', Math.round(want * 100) / 100 + 'px', 'important');
     });
   }

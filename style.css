@@ -961,6 +961,15 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
    section to the next is the same (54px) whatever the block is. The Brands section keeps its own top (it begins with the arrow, not a title). */
 #main > section:not(#brands) { padding-top: 28px; }
 #main > section .strip { padding-bottom: 12px; }
+
+/* ---------- One «near» gap (owner, 12 Dec 2026) ----------
+   The gap between the card of Masterpieces and the strip of perfumes under it is 10px (the strip's own top padding). The owner asked for that one measure everywhere a card, a title or an arrow is
+   followed by a strip: «سحر الخليج بين يديك» ↔ its oval arrow ↔ the strip under it, «وصل حديثًا» ↔ its arrow ↔ its strip, the card «للجنسين» ↔ the strip under it, the occasions card ↔ the strip under it.
+   It is this one variable: the strip's top padding, the arrow's margin above and below, and (design-layer.js, spaceRows) the gap before a strip of perfumes that follows #intro, #cats or #occ. */
+:root { --elan-near-gap: 10px; }
+#main > section > .sub { margin: var(--elan-near-gap) auto 0; }
+#intro .magic p.sub { margin: var(--elan-near-gap) auto 0; }
+#main > section .strip { padding-top: var(--elan-near-gap); }
 /* A strip with nothing in it (the perfumes under the Masterpieces card while no perfume is flagged for it; it used to hold an «awaiting» sentence 38px tall, the owner's 1 Dec 2026 objection to that
    wording) keeps only its 12px under the card, so the way to the next section is the same 54px, not 10px more for the padding above cards that are not there. */
 #main > section .strip:empty { padding-top: 0; }

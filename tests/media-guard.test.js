@@ -413,3 +413,14 @@ test('the brand cards are one container of three rows in a single strip that scr
   assert.match(css, /\.card\.brandc \{\n  flex: 0 0 150px;\n  width: 150px;\n  height: 120px;/, 'and a brand card keeps its 150x120 frame');
   assert.match(read('tests/browser/storefront.chromium.js'), /three rows in one strip that scrolls sideways/, 'the browser test exists (it also compares the row gap with the page of Brands)');
 });
+test('one «near» gap: title ↔ arrow ↔ strip, and a card ↔ the strip of perfumes under it, is what Masterpieces has, 10px (owner, 12 Dec 2026: «اجعل المسافة بين كارت ماستر بيسز وشريط العطور مقياسًا ثابتًا… بين كارت للجنسين وشريطه وكارت المناسبات وشريطه»)', () => {
+  const css = read('style.css'), dl = read('design-layer.js');
+  assert.match(css, /:root \{ --elan-near-gap: 10px; \}/, 'one variable, the 10px that Masterpieces has between its card and its strip');
+  assert.match(css, /#main > section > \.sub \{ margin: var\(--elan-near-gap\) auto 0; \}/, 'the oval arrow is that far under its title and that far above its strip (no 16–18px under it any more)');
+  assert.match(css, /#intro \.magic p\.sub \{ margin: var\(--elan-near-gap\) auto 0; \}/, 'and so is the arrow of «سحر الخليج بين يديك»');
+  assert.match(css, /#main > section \.strip \{ padding-top: var\(--elan-near-gap\); \}/, 'the strip starts that far under whatever is above it (Masterpieces card, the arrow)');
+  assert.match(dl, /var NEAR_AFTER = \{ intro: 1, cats: 1, occ: 1 \};/, 'a strip of perfumes right after «سحر الخليج»\'s arrow, the Categories cards or the Occasions strip');
+  assert.match(dl, /gapBetween\(prev, u\) - prev\.airB - u\.airT/, 'sits that far under them (spaceRows), not the 80px of two different rows');
+  assert.match(read('tests/browser/near-gaps.chromium.js'), /one near gap: title ↔ arrow ↔ strip/, 'the browser test exists and measures every pair at three widths');
+});
+

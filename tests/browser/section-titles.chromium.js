@@ -42,7 +42,7 @@ for (const size of H.WIDTHS) {
     try {
       await design(page, 0); await H.quiet(page);
       const base = await page.evaluate(measure);
-      assert.ok(base.arrowTop > base.glyphBottom && base.belowTop > base.arrowBottom, 'the page has the usual order: title, arrow, block (' + JSON.stringify(base) + ')');
+      assert.ok(base.arrowTop > base.glyphBottom && base.belowTop >= base.arrowBottom, 'the page has the usual order: title, arrow, block, the block starting where the arrow ends (the room under the arrow is the strip\'s own 10px of top padding since 12 Dec 2026) (' + JSON.stringify(base) + ')');
       for (const dy of [-40, -12, 25]) {
         await design(page, dy); await H.quiet(page);
         const m = await page.evaluate(measure);
