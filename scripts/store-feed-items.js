@@ -2,7 +2,7 @@
 'use strict';
 /* From a GitHub runner (the Claude sandbox cannot reach the stores): turns chosen products of the stores' PUBLIC pages into the items the ONE door
    public.catalog_receive_items takes, WITH the content a linked store sends (picture, the store's description as it is, notes, occasions, new / coming soon,
-   offer sections), read by the very same code the real link uses (lib/catalog-intake.js prepareOne). It writes nothing anywhere and never fails the run.
+   offer sections, best-seller section and place), read by the very same code the real link uses (lib/catalog-intake.js prepareOne). It writes nothing anywhere and never fails the run.
 
    Env: FEEDS_DIR  folder of <store-slug>-page-<n>.json written by scripts/store-feed-gap.js
         ITEMS_FILE the lines `ITEM|<json [brand, name, size_ml, price, available 1/0, gender, handle, store]>` of tools/catalog-trial/print_items.py
@@ -15,8 +15,8 @@ const { prepareOne } = require('../lib/catalog-intake.js');
 const FEEDS = process.env.FEEDS_DIR || 'feeds';
 const HANDLES = String(process.env.HANDLES || '').split(',').map((s) => s.trim()).filter(Boolean);
 const BASE = { 'Afnan Egypt': ['afnan-egypt', 'https://egypt.afnan.com'], 'Emarati Scents': ['emarati-scents', 'https://emaratiscents.com'] };
-// only the store's sections whose name can carry a flag the platform reads (new / soon / offers / best / gift ...): the others say nothing the rules use
-const SECTION_WORDS = /new|soon|coming|deal|sale|offer|best|gift|bundle|set\b|must|latest|arrival|launch|discount|hot/i;
+// only the store's sections whose name can carry a flag the platform reads (new / soon / offers / best sellers / gift ...): the others say nothing the rules use
+const SECTION_WORDS = /new|soon|coming|deal|sale|offer|best|sell|sold|gift|bundle|set\b|must|latest|arrival|launch|discount|hot|مبيع|بيع|سيلر/i;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function get(url) {
@@ -55,7 +55,8 @@ async function get(url) {
       for (let n = 1; n <= 4; n++) {
         const d = await get(base + '/collections/' + c.handle + '/products.json?limit=250&page=' + n);
         const ps = (d && d.products) || [];
-        for (const p of ps) sections[slug].set(p.handle, [...(sections[slug].get(p.handle) || []), { title: c.title, handle: c.handle }]);
+        // `position`: the product's place in this section as the store lists it (1 = first), read only for a best-sellers section
+        ps.forEach((p, i) => sections[slug].set(p.handle, [...(sections[slug].get(p.handle) || []), { title: c.title, handle: c.handle, position: (n - 1) * 250 + i + 1 }]));
         if (ps.length < 250) break;
         await wait(300);
       }

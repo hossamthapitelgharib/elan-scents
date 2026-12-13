@@ -161,3 +161,44 @@ test('the category: words that disagree, or say nothing, give no category (unkno
   // a tag that only CONTAINS the word is not the word (a collection name is not a statement)
   assert.equal(genderOf({ title: 'x', tags: ['Best sellers for men and women'] }).gender, null);
 });
+
+test('best sellers: a section or label whose WHOLE name says "sells the most" counts, in every phrasing (owner, 12 Dec 2026: «أكثر مبيعا = أفضل مبيعا = best seller = أي عبارة بهذا المعنى»)', () => {
+  const sec = (title) => ({ title, handle: title.toLowerCase().replace(/\s+/g, '-') });
+  const said = (name) => describe({ title: 'x', description: '', sections: [sec(name)] });
+  for (const name of ['Best Sellers', 'Best-Sellers', 'best seller', 'BestSellers', 'Bestseller', 'best selling', 'Best Selling Perfumes', 'Top Sellers', 'Top Selling', 'Top 10 Best Sellers',
+    'Most Sold', 'Most Sold Perfumes', 'Highest Selling', 'Hot Sellers', 'Fast Selling', 'Most Bought', 'Most Purchased', 'Our Best Sellers', 'The Best Sellers Collection', 'All Time Best Sellers',
+    'الأكثر مبيعًا', 'الأكثر مبيعاً', 'أكثر مبيعا', 'أفضل مبيعًا', 'الأفضل مبيعا', 'الأعلى مبيعًا', 'أفضل المبيعات', 'أعلى المبيعات', 'الأكثر بيعًا', 'أكثر العطور مبيعا', 'العطور الأكثر مبيعا',
+    'المنتجات الأكثر مبيعًا', 'منتجاتنا الأكثر مبيعا', 'عطورنا الأفضل مبيعًا', 'بيست سيلر', 'بست سيلرز'])
+    assert.equal(said(name).bestSeller, true, name);
+  for (const tag of ['bestseller', 'Best Sellers', 'الأكثر مبيعا'])
+    assert.equal(describe({ title: 'x', description: '', sections: [], tags: [tag] }).bestSeller, true, 'label ' + tag);
+  // popularity and opinion are not sales; "sale" is a deal; a name that merely CONTAINS the phrase is a collection with its own name
+  for (const name of ['Most Popular', 'Trending', 'Top Rated', 'Customer Favorites', 'Best Buy', 'Best Sales', 'Hot Sales', 'Sale', 'Selling', 'Seller', 'New Arrivals', 'Best Oud',
+    'Best Sellers of Oud', 'Bestseller Oud Collection', 'Lattafa Best Sellers', 'الأكثر رواجا', 'الأكثر طلبا', 'الأكثر تميزا', 'أفضل شراء', 'مبيعات', 'عطور الأكثر مبيعا للرجال', 'الأكثر مبيعا في العود'])
+    assert.equal(said(name).bestSeller, false, name);
+  // the title, the description and a section HANDLE are never read
+  assert.equal(describe({ title: 'BEST SELLER', description: 'our best seller, the most sold perfume', sections: [] }).bestSeller, false);
+  assert.equal(describe({ title: 'x', description: '', sections: [{ title: 'Specials', handle: 'best-sellers' }] }).bestSeller, false);
+  assert.match(said('Best Sellers').reasons.bestSeller, /Best Sellers/);
+  assert.equal(said('Lattafa').reasons.bestSeller, null);
+});
+
+test('best sellers: the place is the best (lowest) whole-number position a best-sellers SECTION gives; a label or a section without one says "in it" and no more', () => {
+  const sec = (title, position) => ({ title, handle: 'h', position });
+  assert.equal(describe({ title: 'x', description: '', sections: [sec('Best Sellers', 7)] }).bestSellerRank, 7);
+  // two best-sellers sections of one store (Afnan has «best-seller» and «best-sellers»): the best place wins; a section that is not a best-sellers one is ignored
+  assert.equal(describe({ title: 'x', description: '', sections: [sec('Best Seller', 9), sec('Best Sellers', 3), sec('New Arrivals', 1), sec('Men', 1)] }).bestSellerRank, 3);
+  assert.equal(describe({ title: 'x', description: '', sections: [sec('Best Sellers'), sec('Top Sellers', 4)] }).bestSellerRank, 4, 'a section that gives none does not hide one that does');
+  const none = describe({ title: 'x', description: '', sections: [sec('Best Sellers')] });
+  assert.equal(none.bestSeller, true);
+  assert.equal(none.bestSellerRank, null);
+  assert.equal(describe({ title: 'x', description: '', sections: [], tags: ['bestseller'] }).bestSellerRank, null);
+  // a bad position is no position: 0, negative, fractional, text, huge, and a plain-string section
+  for (const bad of [0, -1, 1.5, '3', 100001, null, undefined, NaN])
+    assert.equal(describe({ title: 'x', description: '', sections: [sec('Best Sellers', bad)] }).bestSellerRank, null, String(bad));
+  assert.equal(describe({ title: 'x', description: '', sections: ['Best Sellers'] }).bestSeller, true);
+  assert.equal(describe({ title: 'x', description: '', sections: ['Best Sellers'] }).bestSellerRank, null);
+  // a position on a section that is not a best-sellers section is never a place
+  assert.equal(describe({ title: 'x', description: '', sections: [sec('Men', 2)] }).bestSellerRank, null);
+  assert.equal(describe({ title: 'x', description: '', sections: [sec('Men', 2)] }).bestSeller, false);
+});

@@ -85,3 +85,44 @@ test('words: the category comes from the store\'s own words, an explicit gender 
   // a bundle has no category
   assert.equal('gender' in prepareItems([{ kind: 'bundle', source_key: 'b', title: 'Duo', price: 10, stock_quantity: 1, words: { tags: ['men'] } }]).items[0], false);
 });
+
+test('best sellers: the store\'s own best-sellers section gives best_seller (and its place); a store that sends words and finds nothing says false NOW, which clears the mark', () => {
+  const sec = (title, position) => ({ title, handle: 'h', position });
+  const yes = prepareOne({ ...base, words: { sections: [sec('Best Sellers', 3), sec('Men')] } });
+  assert.equal(yes.best_seller, true);
+  assert.equal(yes.best_seller_rank, 3);
+  // the same phrase in the other ways a store writes it, and a label
+  assert.equal(prepareOne({ ...base, words: { sections: [sec('الأكثر مبيعًا', 1)] } }).best_seller_rank, 1);
+  assert.equal(prepareOne({ ...base, words: { tags: ['bestseller'] } }).best_seller, true);
+  // a section without a place: "in it" and nothing invented
+  const noPlace = prepareOne({ ...base, words: { sections: ['Best Sellers'] } });
+  assert.equal(noPlace.best_seller, true);
+  assert.equal('best_seller_rank' in noPlace, false);
+  // the store says nothing about it now: false (clears), and no place
+  const no = prepareOne({ ...base, words: { sections: [sec('Men', 2)], tags: ['Most Popular'] } });
+  assert.equal(no.best_seller, false);
+  assert.equal('best_seller_rank' in no, false);
+  // a name that only CONTAINS the phrase is a collection with its own name
+  assert.equal(prepareOne({ ...base, words: { sections: [sec('Best Sellers of Oud', 1)] } }).best_seller, false);
+  // without words nothing is touched
+  assert.equal('best_seller' in prepareOne({ ...base }), false);
+  assert.equal('best_seller_rank' in prepareOne({ ...base }), false);
+  // a bad position never reaches the door
+  for (const bad of [0, -2, 1.5, '4', 100001, NaN, null]) assert.equal('best_seller_rank' in prepareOne({ ...base, words: { sections: [sec('Best Sellers', bad)] } }), false, String(bad));
+});
+
+test('best sellers: an explicit field the store sent wins over what is read from its words', () => {
+  const words = { sections: [{ title: 'Best Sellers', handle: 'h', position: 2 }] };
+  // the store says it is NOT in its section (even though a section says so): the store's own field wins, and there is no place
+  const off = prepareOne({ ...base, best_seller: false, words });
+  assert.equal(off.best_seller, false);
+  assert.equal('best_seller_rank' in off, false);
+  // the store gives its own place: it wins over the position read from the section
+  const own = prepareOne({ ...base, best_seller: true, best_seller_rank: 9, words });
+  assert.equal(own.best_seller, true);
+  assert.equal(own.best_seller_rank, 9);
+  // the store says "in it" without a place and its section gives one: the place is added
+  assert.equal(prepareOne({ ...base, best_seller: true, words }).best_seller_rank, 2);
+  // without words the two fields go to the door as the store wrote them (the door validates them)
+  assert.deepEqual(prepareOne({ ...base, best_seller: true, best_seller_rank: 5 }), { ...base, best_seller: true, best_seller_rank: 5 });
+});
