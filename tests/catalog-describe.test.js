@@ -168,13 +168,18 @@ test('best sellers: a section or label whose WHOLE name says "sells the most" co
   for (const name of ['Best Sellers', 'Best-Sellers', 'best seller', 'BestSellers', 'Bestseller', 'best selling', 'Best Selling Perfumes', 'Top Sellers', 'Top Selling', 'Top 10 Best Sellers',
     'Most Sold', 'Most Sold Perfumes', 'Highest Selling', 'Hot Sellers', 'Fast Selling', 'Most Bought', 'Most Purchased', 'Our Best Sellers', 'The Best Sellers Collection', 'All Time Best Sellers',
     'الأكثر مبيعًا', 'الأكثر مبيعاً', 'أكثر مبيعا', 'أفضل مبيعًا', 'الأفضل مبيعا', 'الأعلى مبيعًا', 'أفضل المبيعات', 'أعلى المبيعات', 'الأكثر بيعًا', 'أكثر العطور مبيعا', 'العطور الأكثر مبيعا',
-    'المنتجات الأكثر مبيعًا', 'منتجاتنا الأكثر مبيعا', 'عطورنا الأفضل مبيعًا', 'بيست سيلر', 'بست سيلرز'])
+    'المنتجات الأكثر مبيعًا', 'منتجاتنا الأكثر مبيعا', 'عطورنا الأفضل مبيعًا', 'بيست سيلر', 'بست سيلرز',
+    // 13 Dec 2026 (owner): best buy, trending, most popular, favourites say the same thing as "best seller"
+    'Best Buy', 'Best Buys', 'Most Popular', 'Popular', 'Popular Perfumes', 'Trending', 'Trending Now', 'Now Trending', "What's Trending", 'Top 10 Trending', 'Most Ordered', 'Most Wanted',
+    'Most Requested', 'In Demand', 'Most Loved', 'Favorites', 'Favourites', 'Customer Favorites', "Customers' Favourites", 'Fan Favorites', "People's Favorites", 'Our Favorites',
+    'الأكثر رواجًا', 'الأكثر طلبًا', 'الأكثر شعبية', 'الأكثر شراءً', 'أفضل شراء', 'الأكثر تفضيلا', 'الرائج', 'الرائجة', 'ترند', 'التريند', 'المفضلة', 'مفضلة العملاء', 'مفضل لدى العملاء', 'العطور الرائجة'])
     assert.equal(said(name).bestSeller, true, name);
   for (const tag of ['bestseller', 'Best Sellers', 'الأكثر مبيعا'])
     assert.equal(describe({ title: 'x', description: '', sections: [], tags: [tag] }).bestSeller, true, 'label ' + tag);
-  // popularity and opinion are not sales; "sale" is a deal; a name that merely CONTAINS the phrase is a collection with its own name
-  for (const name of ['Most Popular', 'Trending', 'Top Rated', 'Customer Favorites', 'Best Buy', 'Best Sales', 'Hot Sales', 'Sale', 'Selling', 'Seller', 'New Arrivals', 'Best Oud',
-    'Best Sellers of Oud', 'Bestseller Oud Collection', 'Lattafa Best Sellers', 'الأكثر رواجا', 'الأكثر طلبا', 'الأكثر تميزا', 'أفضل شراء', 'مبيعات', 'عطور الأكثر مبيعا للرجال', 'الأكثر مبيعا في العود'])
+  // "Sale" is a deal (the offers rule) and "Top Rated" is a rating (it stays as the database has it); a name that merely CONTAINS a phrase is a collection with its own name
+  for (const name of ['Top Rated', 'Highest Rated', 'Best Sales', 'Hot Sales', 'Sale', 'Selling', 'Seller', 'New Arrivals', 'Best Oud', 'Trending Oud', 'Popular Brands',
+    'Best Sellers of Oud', 'Bestseller Oud Collection', 'Lattafa Best Sellers', 'Lattafa Favorites', 'الأعلى تقييمًا', 'الأكثر تقييمًا', 'الأكثر تميزا', 'مبيعات', 'عطور الأكثر مبيعا للرجال', 'الأكثر مبيعا في العود',
+    'عروض الأسبوع', 'تخفيضات'])
     assert.equal(said(name).bestSeller, false, name);
   // the title, the description and a section HANDLE are never read
   assert.equal(describe({ title: 'BEST SELLER', description: 'our best seller, the most sold perfume', sections: [] }).bestSeller, false);

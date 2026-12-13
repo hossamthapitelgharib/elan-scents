@@ -16,7 +16,7 @@ const FEEDS = process.env.FEEDS_DIR || 'feeds';
 const HANDLES = String(process.env.HANDLES || '').split(',').map((s) => s.trim()).filter(Boolean);
 const BASE = { 'Afnan Egypt': ['afnan-egypt', 'https://egypt.afnan.com'], 'Emarati Scents': ['emarati-scents', 'https://emaratiscents.com'] };
 // only the store's sections whose name can carry a flag the platform reads (new / soon / offers / best sellers / gift ...): the others say nothing the rules use
-const SECTION_WORDS = /new|soon|coming|deal|sale|offer|best|sell|sold|gift|bundle|set\b|must|latest|arrival|launch|discount|hot|مبيع|بيع|سيلر/i;
+const SECTION_WORDS = /new|soon|coming|deal|sale|offer|best|sell|sold|gift|bundle|set\b|must|latest|arrival|launch|discount|hot|popular|trend|favou?rite|demand|loved|wanted|ordered|buy|مبيع|بيع|سيلر|شراء|طلب|رواج|رائج|شعبي|مفضل|ترند|تريند/i;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function get(url) {

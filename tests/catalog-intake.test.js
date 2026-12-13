@@ -99,7 +99,7 @@ test('best sellers: the store\'s own best-sellers section gives best_seller (and
   assert.equal(noPlace.best_seller, true);
   assert.equal('best_seller_rank' in noPlace, false);
   // the store says nothing about it now: false (clears), and no place
-  const no = prepareOne({ ...base, words: { sections: [sec('Men', 2)], tags: ['Most Popular'] } });
+  const no = prepareOne({ ...base, words: { sections: [sec('Men', 2)], tags: ['Top Rated'] } });
   assert.equal(no.best_seller, false);
   assert.equal('best_seller_rank' in no, false);
   // a name that only CONTAINS the phrase is a collection with its own name
