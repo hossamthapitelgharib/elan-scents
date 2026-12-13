@@ -35,7 +35,7 @@ test('brand cards show the logo whole on a white card (never stretched), at one 
   const brand = block(css, '.card.brandc {\n  background-color');
   assert.match(brand, /background-color:\s*#fff\s*!important/);
   assert.match(brand, /background-size:\s*contain\s*!important/, 'owner, 22 Nov: the logos of Armaf, Amouage, Maison Alhambra and Lattafa were squeezed');
-  assert.match(block(css, '.card.brandc {\n  flex'), /width:\s*150px;\s*height:\s*120px/, 'one frame for all brands');
+  assert.match(block(css, '.card.brandc {\n  flex: 0 0 150px'), /width:\s*150px;\s*height:\s*120px/, 'one frame for all brands wherever a brand card is not in the pages (the pages size it by their cell: see the point on the brand pages)');
   assert.match(layer, /el\.classList\.contains\('brandc'\) \? 'contain'/, 'a logo set through the editor is contained too');
   assert.match(layer, /var fills = !el\.classList\.contains\('brandc'\) &&/, 'and a size given to a brand card does not stretch it');
   assert.match(css, /html:not\(\.elan-editing\) \.card\.brandc \.bcap h4 \{/, 'the name is hidden from visitors, and only while the editor is not open');
@@ -405,22 +405,36 @@ test('a horizontal strip scrolls freely, with no snapping to brake it (owner, 12
   assert.match(dl, /\.elan-pager-track\{[^}]*scroll-snap-type:x mandatory;/, 'the pager is the one that snaps: one whole page at a time is its point');
   assert.match(s3, /\n\.favb\{(?![^}]*backdrop-filter)[^}]*\}/, 'the heart button on every perfume card has no backdrop blur: it was re-blurred on every frame of a sideways scroll');
 });
-test('the brand cards are one container of three rows in a single strip that scrolls sideways, with no oval arrow above it (owner, 12 Dec 2026: «٣ صفوف بس على شريط عرض واحد أفقي… يحرك ٣ كروت مع بعض»، «احذف السهم بالبيضاوي أسفل العدادات»)', () => {
-  const css = read('style.css'), core = read('app-core.js');
-  assert.match(css, /#brands \.strip \{[^}]*display: grid;[^}]*grid-template-rows: repeat\(3, auto\);[^}]*grid-auto-flow: column;/, 'three rows filled down the columns: a column of three brands moves together');
-  assert.match(css, /#brands \.strip \{[^}]*row-gap: 14px;[^}]*\}\s*@media \(max-width: 680px\) \{\s*#brands \.strip \{ row-gap: 10px; \}/, 'the room between the rows is the grid gap of the page of Brands (14px, 10px under 680px) plus the card margin, as there');
+test('the brand cards are pages of three rows of three in one strip with a dot for each page, no oval arrow above it, the card filling its cell and following the shape picked for it by its height only, the gap one value across and down, and the page of Brands the same grid centred (owner, 13 Dec 2026: «نفس مقاس كارت الصورة… ٣ صفوف وشريط عرض واحد… نقط أسفل الحاوية أقلب كصفحة وكل صفحة ٩ كروت»، «الارتفاع يستجيب والعرض لا»، «المسافة يمين العمود أصغر من شماله»)', () => {
+  const css = read('style.css'), core = read('app-core.js'), dl = read('design-layer.js');
+  assert.match(css, /#brands \.bpager \{[^}]*display: flex;[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory;[^}]*max-width: 538px;[^}]*margin-inline: auto;[^}]*padding-inline: 0;/, 'a strip of pages: it turns a whole page at a time, with no side padding that would pull a tapped dot\'s page back');
+  assert.match(css, /#brands \.brpage,\s*#view \.brands-grid \{\s*display: grid;\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);\s*gap: var\(--brand-gap\);/, 'a page is three columns, and the gap across and down is ONE value (so a lower card never leaves a wider gap under it)');
+  assert.match(css, /#brands \.brpage \{ flex: 0 0 100%;[^}]*scroll-snap-stop: always; \}/, 'a page is as wide as the strip');
+  assert.match(css, /#brands \.bpager\.jump \{ scroll-snap-type: none; \}/, 'a tap on a dot goes straight to its page (a stop at every page halted it at the second)');
+  assert.match(css, /html #brands \.brpage \.card\.brandc,\s*html #view \.brands-grid \.card\.brandc \{\s*flex: none;\s*width: auto;\s*height: auto;[^}]*aspect-ratio: 5 \/ 4;/, 'a brand card fills its cell at 5:4 on the home page and on the page of Brands');
+  assert.match(css, /#view \.brands-grid \{ max-width: 538px; margin-inline: auto; \}/, 'the page of Brands is centred: the room on both sides of the cards is the same');
+  assert.match(css, /#brands \.bdot\.on \{ width: 22px; background: #c8962a; \}/, 'the dot of the page in view is the long gold one');
   assert.match(core, /\(s\[0\]=='brands'\?'':'<span class="sub" data-go="sec\|'/, 'the brands section draws no oval arrow');
-  assert.match(css, /\.card\.brandc \{\n  flex: 0 0 150px;\n  width: 150px;\n  height: 120px;/, 'and a brand card keeps its 150x120 frame');
-  assert.match(read('tests/browser/storefront.chromium.js'), /three rows in one strip that scrolls sideways/, 'the browser test exists (it also compares the row gap with the page of Brands)');
+  assert.match(core, /if\(s\[2\]=='b'\)inner=brandPages\(\);/, 'the brand cards are chunked into pages of nine');
+  assert.match(core, /function wireBrandPager\(\)/, 'and a dot is drawn for each page');
+  assert.match(dl, /function fitBrandCards\(\)/, 'a size picked for a brand card changes its height and not its width');
+  assert.match(read('tests/browser/storefront.chromium.js'), /pages of three rows of three in one strip, a dot for each page turns to it/, 'the browser test exists (pages, dots, a tap on a card, the shape picked and the gaps, the page of Brands centred)');
 });
 test('one «near» gap: title ↔ arrow ↔ strip, and a card ↔ the strip of perfumes under it, is what Masterpieces has, 10px (owner, 12 Dec 2026: «اجعل المسافة بين كارت ماستر بيسز وشريط العطور مقياسًا ثابتًا… بين كارت للجنسين وشريطه وكارت المناسبات وشريطه»)', () => {
   const css = read('style.css'), dl = read('design-layer.js');
   assert.match(css, /:root \{ --elan-near-gap: 10px; \}/, 'one variable, the 10px that Masterpieces has between its card and its strip');
   assert.match(css, /#main > section > \.sub \{ margin: var\(--elan-near-gap\) auto 0; \}/, 'the oval arrow is that far under its title and that far above its strip (no 16–18px under it any more)');
-  assert.match(css, /#intro \.magic p\.sub \{ margin: var\(--elan-near-gap\) auto 0; \}/, 'and so is the arrow of «سحر الخليج بين يديك»');
+  assert.match(css, /#intro \.magic p\.sub \{[^}]*margin: var\(--elan-near-gap\) auto 0;[^}]*\}/, 'and so is the arrow of «سحر الخليج بين يديك» (in its one rule, which storefront-owner-tweaks reads as the last one for that selector)');
   assert.match(css, /#main > section \.strip \{ padding-top: var\(--elan-near-gap\); \}/, 'the strip starts that far under whatever is above it (Masterpieces card, the arrow)');
   assert.match(dl, /var NEAR_AFTER = \{ intro: 1, cats: 1, occ: 1 \};/, 'a strip of perfumes right after «سحر الخليج»\'s arrow, the Categories cards or the Occasions strip');
   assert.match(dl, /gapBetween\(prev, u\) - prev\.airB - u\.airT/, 'sits that far under them (spaceRows), not the 80px of two different rows');
   assert.match(read('tests/browser/near-gaps.chromium.js'), /one near gap: title ↔ arrow ↔ strip/, 'the browser test exists and measures every pair at three widths');
 });
-
+test('the cards of Notes and Occasions carry no writing and the name of the card in view shows above their strip, changing as it scrolls (owner, 12 Dec 2026: «احذف الكتابة من كروت النوتات والمناسبات… واسم الكارت الحالي يظهر تحت «إبداعات سبقت حضورها» / «لكل لحظة حكاية» فوق الكارت ويتغير بالاسكرول»)', () => {
+  const css = read('style.css'), core = read('app-core.js');
+  assert.match(css, /#notes \.strip \.card h4,\s*#notes \.strip \.card small,\s*#notes \.strip \.card \.st,\s*#occ \.strip \.card h4,[^{]*\{\s*position: absolute !important;[^}]*clip: rect\(0 0 0 0\) !important;/, 'the words on the cards are hidden visually, not deleted: a screen reader still reads them, and the pages of Notes and Occasions keep theirs');
+  assert.match(css, /\.strip-name \{\s*margin: var\(--elan-near-gap\) auto 0;\s*min-height: 26px;/, 'the name line keeps its height even while empty, so nothing under it moves when the name changes');
+  assert.match(core, /<div class="strip-name" aria-live="polite"><\/div>/, 'the line is announced politely to a screen reader');
+  assert.match(core, /function nameStrips\(\)/, 'and a scroll of the strip rewrites it with the card nearest its middle');
+  assert.match(read('tests/browser/strip-names.chromium.js'), /strip-name/, 'the browser test exists at three widths');
+});

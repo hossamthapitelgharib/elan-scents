@@ -130,7 +130,8 @@ for (const size of H.WIDTHS) {
       await design(page, 0); await H.quiet(page);
       const r = await page.evaluate(() => {
         const sec = document.getElementById('master'), sub = sec.querySelector('.sub'), card = sec.querySelector('.card.msel'), h = sec.querySelector('h3');
-        const gapOf = (id) => { const s = document.getElementById(id), t = s && s.querySelector('h3'), c = s && s.querySelector('.card'); return t && c ? c.getBoundingClientRect().top - t.getBoundingClientRect().bottom : null; };
+        /* notes and occasions show the name of the card in view in a line above their strip (owner, 11 Dec): the room is measured to that line, which is what stands right under their title */
+        const gapOf = (id) => { const s = document.getElementById(id), t = s && s.querySelector('h3'), c = s && (s.querySelector('.strip-name') || s.querySelector('.card')); return t && c ? c.getBoundingClientRect().top - t.getBoundingClientRect().bottom : null; };
         return { subDisplay: sub ? getComputedStyle(sub).display : 'none', subH: sub ? sub.getBoundingClientRect().height : 0, go: card && card.getAttribute('data-go'), gap: card.getBoundingClientRect().top - h.getBoundingClientRect().bottom, others: ['offers', 'occ', 'notes'].map(gapOf).filter((x) => x != null) };
       });
       assert.equal(r.subDisplay, 'none', 'the arrow is not drawn: ' + JSON.stringify(r));

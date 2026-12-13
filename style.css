@@ -138,6 +138,7 @@ html:not(.hero-img) #hero:not([data-media]) .hero-overlay {
   background: #fff !important;
   color: #8a5e0c !important;
   text-shadow: none !important;
+  margin: var(--elan-near-gap) auto 0;   /* the one near gap of the page (see --elan-near-gap near the end of this file) */
 }
 
 /* A card whose picture was deleted in the editor is a white slot with a hairline, and its text turns dark (the picture's dark
@@ -845,23 +846,57 @@ html.hero-pending #hero .hero-overlay {
 #brands {
   padding-top: 8px;
 }
-/* The brand cards are one container of three rows in a single strip that scrolls sideways (owner, 12 Dec 2026: «٣ صفوف بس على شريط عرض واحد أفقي… يحرك ٣ كروت مع بعض في الاسكرول»):
-   a column of three cards moves together, each card keeps its own frame (150x120 here, whatever size the brands page gives it), and the space between two rows is the one the page of Brands has between
-   its rows (the card's own bottom margin plus the grid gap of .grid: 10px under 680px, 14px above), so it is the same whichever place the visitor looks at the brand cards. The columns are as wide as
-   the widest card in them, so a card the owner enlarges in the editor does not overlap its neighbour. */
-#brands .strip {
+/* The brand cards are pages of three rows of three cards in one strip (owner, 13 Dec 2026: «نفس مقاس كارت الصورة… ٣ صفوف وشريط عرض واحد… نقط أسفل حاوية الكروت أقلب كصفحة وكل صفحة ٣ صفوف لإجمالي ٩ كروت وأضغط على أي كارت يفتح»).
+   A page is three columns across the container whatever the screen (the container is at most 538px wide, so a card is never more than 170px), the cards fill their cells at 5:4 (the shape the owner picks from «أبعاد العنصر»
+   changes the card's HEIGHT only, the width being the cell's: design-layer.js fitBrandCards), and the gap between cards is ONE value across and down (--brand-gap), the same on the page of Brands (.brands-grid),
+   so a card that is made lower does not leave a wider gap under it (it did when the rows were sized by hand). The strip snaps a whole page at a time; a dot under it for each page. */
+:root { --brand-gap: 12px; }
+@media (min-width: 680px) { :root { --brand-gap: 14px; } }
+#brands .bpager {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  max-width: 538px;
+  margin-inline: auto;
+  padding-inline: 0;   /* a side padding would put the pages' starts off the strip's edge, and the snap would pull a tapped dot's page back */
+}
+#brands .bpager::-webkit-scrollbar { display: none; }
+#brands .brpage,
+#view .brands-grid {
   display: grid;
-  grid-template-rows: repeat(3, auto);
-  grid-auto-flow: column;
-  grid-auto-columns: max-content;
-  align-items: start;
-  justify-content: start;
-  justify-content: safe center;
-  row-gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--brand-gap);
+  align-content: start;
 }
-@media (max-width: 680px) {
-  #brands .strip { row-gap: 10px; }
+#brands .bpager.jump { scroll-snap-type: none; }   /* a dot goes straight to its page: with a stop at every page a tap on the third dot would halt at the second */
+#brands .brpage { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+#view .brands-grid { max-width: 538px; margin-inline: auto; }
+html #brands .brpage .card.brandc,
+html #view .brands-grid .card.brandc {
+  flex: none;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  aspect-ratio: 5 / 4;
 }
+html #brands .brpage .card.brandc:not(.nw),
+html #view .brands-grid .card.brandc:not(.nw) { margin-bottom: 32px; }   /* room for the sentence that stands under a card until a store is connected */
+html.elan-editing #brands .brpage .card.brandc,
+html.elan-editing #view .brands-grid .card.brandc { margin-bottom: 26px; }
+html.elan-editing #brands .brpage .card.brandc:not(.nw),
+html.elan-editing #view .brands-grid .card.brandc:not(.nw) { margin-bottom: 54px; }
+#brands .brpage .card.brandc .bcap,
+#view .brands-grid .card.brandc .bcap { width: calc(100% + var(--brand-gap)); }
+#brands .bdots { display: flex; justify-content: center; gap: 8px; }
+#brands .bdots:not(:empty) { padding-top: 4px; padding-bottom: 12px; }
+#brands .bdot { position: relative; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: #d9cdb0; cursor: pointer; transition: width .2s, background-color .2s; }
+#brands .bdot::before { content: ''; position: absolute; inset: -8px -4px; }
+#brands .bdot.on { width: 22px; background: #c8962a; }
 
 /* ---------- A picture or video adapts to its frame and fills it whole (owner, 21 Nov 2026) ----------
    The frame (a card, a banner) keeps the size the page gives it, the same for every card of a kind; the picture or video is resized, larger or smaller, to that width and height:
@@ -968,7 +1003,6 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
    It is this one variable: the strip's top padding, the arrow's margin above and below, and (design-layer.js, spaceRows) the gap before a strip of perfumes that follows #intro, #cats or #occ. */
 :root { --elan-near-gap: 10px; }
 #main > section > .sub { margin: var(--elan-near-gap) auto 0; }
-#intro .magic p.sub { margin: var(--elan-near-gap) auto 0; }
 #main > section .strip { padding-top: var(--elan-near-gap); }
 /* A strip with nothing in it (the perfumes under the Masterpieces card while no perfume is flagged for it; it used to hold an «awaiting» sentence 38px tall, the owner's 1 Dec 2026 objection to that
    wording) keeps only its 12px under the card, so the way to the next section is the same 54px, not 10px more for the padding above cards that are not there. */
@@ -1187,6 +1221,42 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 #view .taxo-occ .card.art h4,
 #view .taxo-occ .card.art small,
 #view .taxo-occ .card.art .st { text-shadow: 0 1px 3px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .35) !important; }
+
+/* ---------- Notes and Occasions: the cards carry no writing, the name of the card under the title shows above it (owner, 12 Dec 2026) ----------
+   «عايز تحذف الكتابة من على كروت النوتات وكروت المناسبات… لما أحرّك الشريط كل كارت يجي تحت جملة «إبداعات سبقت حضورها» (أو «لكل لحظة حكاية») يظهر اسم الكارت تحت الجملة وفوق الكارت».
+   On the home page the name, the line of words and «استعرض» are not drawn on the cards of #notes and #occ (visually hidden, so a screen reader still reads them: the same as the Categories cards, 22 Nov);
+   app-core.js (nameStrips) writes the name of the card nearest the middle of the strip into .strip-name between the title and the strip and changes it as the strip scrolls. The pages of Notes and of Occasions
+   (#view .taxo-*) are a grid of many cards with no title to carry a name, so their cards keep theirs. The label keeps its line even while empty, so nothing below it moves when the name changes. */
+#notes .strip .card h4,
+#notes .strip .card small,
+#notes .strip .card .st,
+#occ .strip .card h4,
+#occ .strip .card small,
+#occ .strip .card .st {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.strip-name {
+  margin: var(--elan-near-gap) auto 0;
+  min-height: 26px;
+  line-height: 26px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  color: #8a5e0c;
+  padding-inline: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* Art cards use their uploaded image without a blanket dark fade. Readability comes from the text shadow, while the image remains
    faithful in section cards and the bundles/offers advertising cards. */

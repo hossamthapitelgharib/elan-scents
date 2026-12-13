@@ -133,44 +133,83 @@ test('the brands strip has no title, no gold line and no arrow and sits right un
   } finally { await context.close(); }
 });
 
-/* Owner, 12 Dec 2026: «كروت البراندات خليهم على ٣ صفوف بس على شريط عرض واحد أفقي… يحرك ٣ كروت مع بعض في الاسكرول»، «المسافة بين الصفوف زي الموجودة في صفحة البراندات مع الحفاظ على نفس حجم كل كارت». */
+/* Owner, 13 Dec 2026: «نفس مقاس كارت الصورة (٣ جنب بعض)، الكروت تظل ٣ صفوف وشريط عرض واحد، ونقط أسفل الحاوية أقلب كصفحة وكل صفحة ٣ صفوف لإجمالي ٩ كروت وأضغط على أي كارت يفتح»؛
+   «الارتفاع يستجيب لأبعاد العنصر والعرض لا، والمسافات البينية لا تستجيب»، «في صفحة البراندات المسافة يمين عمود الكروت لحافة الصفحة أصغر من شماله». */
 for (const size of H.WIDTHS) {
-  test('at ' + size.width + 'px the brand cards are three rows in one strip that scrolls sideways, a column of three moves together, the card keeps its size and the rows are as far apart as on the page of Brands', async () => {
+  test('at ' + size.width + 'px the brand cards are pages of three rows of three in one strip, a dot for each page turns to it, a card opens its brand, and the shape picked for a card changes its height with the same gaps (on the page of Brands too, centred)', async () => {
     const { context, page, errors } = await visit(size);
     try {
-      await page.evaluate(() => { BR = Array.from({ length: 36 }, (_, i) => 'BRAND' + i); render(); });
-      await page.waitForFunction(() => document.querySelectorAll('#brands .strip .card.brandc').length === 36);
+      /* the sentence under a card («بانتظار ربط كتالوج المتاجر») needs room only while no store is connected; the gaps are measured with it gone, then the room it takes is checked on its own */
+      await page.evaluate(() => { BR = Array.from({ length: 20 }, (_, i) => 'BRAND' + i); DATA_READY = false; render(); });
+      await page.waitForFunction(() => document.querySelectorAll('#brands .brpage .card.brandc').length === 20);
       await H.quiet(page);
-      const home = await page.evaluate(() => {
-        const strip = document.querySelector('#brands .strip'), cs = getComputedStyle(strip);
-        const rect = (c) => { const r = c.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; };
-        const cards = Array.from(strip.querySelectorAll('.card.brandc')).map(rect);
-        const before = cards.slice(0, 3).map((c) => c.l);
-        const max = strip.scrollWidth - strip.clientWidth, rtl = getComputedStyle(strip).direction === 'rtl';
-        strip.scrollLeft = rtl ? -Math.min(max, 200) : Math.min(max, 200);
-        const after = Array.from(strip.querySelectorAll('.card.brandc')).slice(0, 3).map((c) => Math.round(c.getBoundingClientRect().left));
-        return { display: cs.display, rows: cs.gridTemplateRows.split(' ').length, flow: cs.gridAutoFlow, snap: cs.scrollSnapType, cards, scrollable: max, before, after, arrow: !!document.querySelector('#brands .sub') };
+      const read = () => page.evaluate(() => {
+        const strip = document.querySelector('#brands .bpager'), pages = Array.from(strip.querySelectorAll('.brpage')), rect = (c) => { const r = c.getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; };
+        const first = Array.from(pages[0].querySelectorAll('.card.brandc')).map(rect), sr = strip.getBoundingClientRect(), cs = getComputedStyle(strip);
+        return { pages: pages.length, perPage: pages.map((p) => p.querySelectorAll('.card.brandc').length), first, strip: { l: sr.left, w: sr.width, snap: cs.scrollSnapType }, dots: Array.from(document.querySelectorAll('#brands .bdot')).map((d) => d.classList.contains('on')), arrow: !!document.querySelector('#brands .sub'),
+          page1: pages[0].getBoundingClientRect().left - sr.left, page2: pages[1].getBoundingClientRect().left - sr.left, cols: getComputedStyle(pages[0]).gridTemplateColumns.split(' ').length, gap: parseFloat(getComputedStyle(pages[0]).columnGap), rgap: parseFloat(getComputedStyle(pages[0]).rowGap) };
       });
-      assert.equal(home.display, 'grid'); assert.equal(home.rows, 3, 'three rows'); assert.match(home.flow, /column/, 'filled down the columns, so the next column is the next three brands');
-      assert.equal(home.arrow, false, 'no oval arrow in the brands section');
-      assert.ok(home.scrollable > 100, 'many brands make the one strip scroll sideways (' + home.scrollable + 'px to scroll)');
-      assert.match(home.snap, /^none/, 'no snapping: the strip is a free scroller, which is what makes it feel light');
-      const col = home.cards.slice(0, 3);
-      assert.equal(new Set(col.map((c) => c.l)).size, 1, 'the first three brands are one column');
-      assert.equal(new Set(col.map((c) => c.t)).size, 3, 'on three different rows');
-      col.forEach((c) => { assert.equal(c.w, 150, 'the card keeps its 150px width'); assert.equal(c.h, 120, 'and its 120px height'); });
-      assert.ok(home.after.every((x, i) => x !== home.before[i]) && new Set(home.after).size === 1, 'when the strip scrolls the three cards of a column move together: ' + JSON.stringify(home));
-      const homeGap = col[1].t - (col[0].t + col[0].h);
+      const m = await read();
+      assert.equal(m.arrow, false, 'no oval arrow in the brands section');
+      assert.deepEqual(m.perPage, [9, 9, 2], 'nine cards a page (three rows of three), the rest on the last page');
+      assert.equal(m.cols, 3, 'three columns across');
+      assert.equal(m.dots.length, 3, 'one dot for each page'); assert.deepEqual(m.dots, [true, false, false], 'the dot of the page in view is lit');
+      assert.match(m.strip.snap, /x mandatory/, 'the strip turns a whole page at a time');
+      const rows = [...new Set(m.first.map((c) => Math.round(c.t)))]; assert.equal(rows.length, 3, 'three rows');
+      m.first.forEach((c) => { assert.ok(Math.abs(c.w / c.h - 1.25) < 0.04, 'a card is 5:4 by default (' + c.w.toFixed(0) + 'x' + c.h.toFixed(0) + ')'); assert.ok(c.w <= 171, 'never wider than 170px (' + c.w + ')'); });
+      assert.ok(Math.abs(Math.abs(m.page2) - m.strip.w) < 2 && Math.abs(m.page1) < 2, 'a page is as wide as the strip, so the next page is a whole strip away');
+      const across = m.first[0].l - m.first[1].l - m.first[1].w, down = m.first[3].t - m.first[0].t - m.first[0].h;
+      assert.ok(Math.abs(across - m.gap) <= 1 && Math.abs(down - m.rgap) <= 1.5 && Math.abs(m.gap - m.rgap) < 0.5, 'the gap across (' + across.toFixed(1) + ') is the gap down (' + down.toFixed(1) + ')');
+      if (size.width <= 480) assert.ok(m.first[0].w >= 100 && m.first[0].w <= 125, 'on a phone three cards share the width: about 108px each (' + m.first[0].w + ')');
+
+      /* a dot turns to its page, and the lit dot follows the strip */
+      await page.evaluate(() => document.querySelectorAll('#brands .bdot')[2].click());
+      await page.waitForFunction(() => document.querySelectorAll('#brands .bdot')[2].classList.contains('on'), null, { timeout: 4000 });
+      assert.deepEqual((await read()).dots, [false, false, true]);
+
+      /* the shape the owner picks from «أبعاد العنصر» (the menu keeps the card's width and sets a height): the card keeps the width of its cell and follows the shape; the gaps do not change */
+      await page.evaluate(() => document.querySelectorAll('#brands .bdot')[0].click());
+      await page.waitForFunction(() => document.querySelectorAll('#brands .bdot')[0].classList.contains('on'), null, { timeout: 4000 });
+      const before = await read();
+      await page.evaluate(() => {
+        const hash = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h.toString(36); };
+        const all = {}; document.querySelectorAll('#brands .card.brandc').forEach((c) => { all['card:' + hash('brands|' + c.getAttribute('data-go'))] = { w: 110, h: 66 }; });
+        ElanDesignLayer.set({ version: 1, edits: { all } });
+      });
+      await H.quiet(page);
+      const after = await read();
+      assert.ok(Math.abs(after.first[0].w - before.first[0].w) <= 1, 'the width is still the cell\'s (' + before.first[0].w.toFixed(1) + ' -> ' + after.first[0].w.toFixed(1) + ')');
+      assert.ok(Math.abs(after.first[0].w / after.first[0].h - 110 / 66) < 0.05, 'the height follows the shape picked (' + after.first[0].w.toFixed(0) + 'x' + after.first[0].h.toFixed(0) + ')');
+      assert.equal([...new Set(after.first.map((c) => Math.round(c.t)))].length, 3, 'still three rows (no card was made to span two cells)');
+      const down2 = after.first[3].t - after.first[0].t - after.first[0].h, across2 = after.first[0].l - after.first[1].l - after.first[1].w;
+      assert.ok(Math.abs(down2 - down) <= 1.5 && Math.abs(across2 - across) <= 1, 'a lower card does not leave a wider gap: down ' + down.toFixed(1) + ' -> ' + down2.toFixed(1) + ', across ' + across.toFixed(1) + ' -> ' + across2.toFixed(1));
+
+      /* while no store is connected the sentence stands under each card, and the row below starts under it */
+      await page.evaluate(() => { DATA_READY = true; PERFUMES.length = 0; render(); });
+      await page.waitForFunction(() => document.querySelectorAll('#brands .brpage .card.brandc .st').length > 0);
+      await H.quiet(page);
+      const waiting = await read();
+      assert.ok(waiting.first[3].t - waiting.first[0].t - waiting.first[0].h > down + 20, 'the row below leaves room for the sentence under a card');
+      await page.evaluate(() => { DATA_READY = false; render(); });
+      await H.quiet(page);
+
+      /* a tap on a card opens its brand */
+      await page.evaluate(() => document.querySelector('#brands .brpage .card.brandc').click());
+      await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
+
+      /* the page of Brands: the same grid and the same shape, centred (the same room on both sides) */
       await page.evaluate(() => go('sec|brands'));
-      await page.waitForSelector('#view .grid .card.brandc', { state: 'attached' });
+      await page.waitForSelector('#view .brands-grid .card.brandc', { state: 'attached' });
       await H.quiet(page);
       const pg = await page.evaluate(() => {
-        const cs = Array.from(document.querySelectorAll('#view .grid .card.brandc')).map((c) => { const r = c.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
-        return { cs, gridGap: parseFloat(getComputedStyle(document.querySelector('#view .grid')).rowGap) };
+        const g = document.querySelector('#view .brands-grid'), gr = g.getBoundingClientRect(), cs = Array.from(g.querySelectorAll('.card.brandc')).map((c) => { const r = c.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: r.width, h: r.height }; });
+        const vw = document.body.clientWidth; /* the page scrolls inside the body, so its own scrollbar is not part of the width */ return { n: cs.length, cs, left: Math.min(...cs.map((c) => c.l)), right: vw - Math.max(...cs.map((c) => c.r)), cols: getComputedStyle(g).gridTemplateColumns.split(' ').length, gap: parseFloat(getComputedStyle(g).columnGap), rgap: parseFloat(getComputedStyle(g).rowGap) };
       });
-      const sameCol = pg.cs.filter((c) => c.l === pg.cs[0].l), pageGap = sameCol[1].t - (sameCol[0].t + sameCol[0].h);
-      assert.ok(Math.abs(homeGap - pageGap) <= 1, 'the space between two rows of brand cards is the same on the home page (' + homeGap + 'px) and on the page of Brands (' + pageGap + 'px)');
-      assert.ok(Math.abs(pg.cs[0].w / pg.cs[0].h - 1.25) < 0.02, 'a card of the page of Brands keeps its own 5:4 frame');
+      assert.equal(pg.n, 20); assert.equal(pg.cols, 3, 'three across on the page of Brands too');
+      assert.ok(Math.abs(pg.left - pg.right) <= 1.5, 'the room to the left of the column of cards is the room to its right (' + pg.left.toFixed(1) + ' / ' + pg.right.toFixed(1) + ')');
+      assert.ok(Math.abs(pg.cs[0].w / pg.cs[0].h - 110 / 66) < 0.05, 'the shape picked on the home page is the shape here');
+      assert.ok(Math.abs(pg.cs[0].w - after.first[0].w) <= 1 || size.width > 480, 'the same size as on the home page (a phone)');
+      assert.ok(Math.abs((pg.cs[3].t - pg.cs[0].t - pg.cs[0].h) - pg.rgap) <= 1.5, 'the gap down is the gap across here too');
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   });

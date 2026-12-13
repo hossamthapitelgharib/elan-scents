@@ -70,7 +70,7 @@ test('the «awaiting the stores\' catalogs» sentence is not written once a stor
     await page.evaluate(() => { window.PERFUMES = [{ id: 'size-1', name: 'Test', brand: 'AMOUAGE' }]; render(); });
     assert.equal(await sentences(), 0, 'a catalog is linked: the sentence is gone');
     const gap = await page.evaluate(() => { const c = document.querySelector('#brands .card'); return parseFloat(getComputedStyle(c).marginBottom); });
-    assert.ok(gap >= 8 && gap < 30, 'the name is not drawn for visitors, so no room is kept under the card for it: ' + gap);
+    assert.ok(gap < 30, 'the name is not drawn for visitors, so no room is kept under the card for it: ' + gap);
   } finally { await context.close(); }
 });
 
@@ -209,14 +209,15 @@ test('while the page is being edited the brand names show under their cards as b
   const { context, page } = await visit(H.WIDTHS[0]);
   try {
     await page.evaluate(() => { window.BR = ['AMOUAGE', 'ARMAF']; window.PERFUMES = [{ id: 'size-1', name: 'Test', brand: 'AMOUAGE' }]; window.DATA_READY = true; render(); });
-    const name = () => page.evaluate(() => { const c = document.querySelector('#brands .card'), h = c.querySelector('h4').getBoundingClientRect(), r = c.getBoundingClientRect(); return { w: h.width, below: h.top - r.bottom, gap: parseFloat(getComputedStyle(c).marginBottom), text: c.querySelector('h4').textContent }; });
+    const name = () => page.evaluate(() => { const c = document.querySelector('#brands .card'), h = c.querySelector('h4').getBoundingClientRect(), r = c.getBoundingClientRect(); return { w: h.width, h: h.height, below: h.top - r.bottom, gap: parseFloat(getComputedStyle(c).marginBottom), row: parseFloat(getComputedStyle(c.parentElement).rowGap) || 0, text: c.querySelector('h4').textContent }; });
     const visitor = await name();
     assert.ok(visitor.w <= 1.5 && visitor.text === 'AMOUAGE', 'a visitor sees no name, and the name is still there: ' + JSON.stringify(visitor));
     assert.ok(visitor.gap < 30, 'no room is kept under the card for a name that is not drawn: ' + visitor.gap);
     await page.evaluate(() => document.documentElement.classList.add('elan-editing'));
     const editor = await name();
     assert.ok(editor.w > 30 && editor.below >= 0, 'the editor shows the name under the card: ' + JSON.stringify(editor));
-    assert.ok(editor.gap >= 40, 'and keeps the room for it: ' + editor.gap);
+    /* the cards sit in pages whose row gap is the gap between brands: the room under a card is its margin plus that gap, and it has to hold the name (the brand pages, 13 Dec 2026) */
+    assert.ok(editor.gap + editor.row >= editor.below + editor.h + 4, 'and keeps the room for it: ' + JSON.stringify(editor));
   } finally { await context.close(); }
 });
 

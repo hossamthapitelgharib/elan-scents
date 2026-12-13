@@ -672,6 +672,17 @@
       });
     });
   }
+  /* The brand cards are three to a row in pages (app-core.js brandPages, style.css «brand cards are pages»): a card is as wide as its cell. The size the owner chose from «أبعاد العنصر» is a shape
+     (the menu keeps the width the card has and sets the height that gives the shape), so what is kept of it is the SHAPE: width : height, drawn as an aspect-ratio. The grid cell decides the width
+     (a width in pixels would make the card span two cells, see gridSpan) and the gap between the cards stays the same whatever their height. */
+  function fitBrandCards() {
+    Array.prototype.forEach.call(document.querySelectorAll('#brands .brpage .card.brandc'), function (el) {
+      var w = parseFloat(el.style.getPropertyValue('width')), h = parseFloat(el.style.getPropertyValue('height'));
+      if (!(h > 0)) return;
+      el.style.removeProperty('grid-column'); el.style.setProperty('width', 'auto', 'important'); el.style.setProperty('flex', 'none', 'important');
+      if (w > 0) { el.style.setProperty('height', 'auto', 'important'); el.style.setProperty('aspect-ratio', w + ' / ' + h, 'important'); }
+    });
+  }
   /* Put every element that names another one in {beside} into one row with it. `managed` lists the built-in sections the owner resized (they are spaced like the rest). */
   function buildRows(beside, managed, rebuild) {
     var main = document.getElementById('main');
@@ -1058,6 +1069,7 @@
       fitStripCards(fresh);
     }
     try { buildGroups(rebuild); } catch (e) { /* groups are optional: the cards stay one under the other */ }
+    try { fitBrandCards(); } catch (e) { /* the cards keep the size the stylesheet gives them */ }
     try { buildRows(beside, managed, rebuild); } catch (e) { /* rows are optional: the page stays as the edits left it */ }
   }
 
