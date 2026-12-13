@@ -129,7 +129,14 @@ async function main() {
     check('the access key signs the owner in', key.status === 302 && /^elan_sess=/.test(keyCookie), key.status + ' ' + key.headers.get('set-cookie'));
     const page = await get('/editor', { headers: { cookie: keyCookie } });
     const pageText = await page.text();
-    check('the signed-in owner gets the editor page with a content-security-policy', page.status === 200 && /frame-src 'self'/.test(page.headers.get('content-security-policy') || '') && pageText.length > 100000, page.status + ' ' + pageText.length);
+    // The editor page is a small shell that loads its scripts from /editor/runtime/ (since 13 Dec 2026; it was one 100KB+ page), so the page is checked for naming them and the scripts for reaching the owner.
+    check('the signed-in owner gets the editor page with a content-security-policy', page.status === 200 && /frame-src 'self'/.test(page.headers.get('content-security-policy') || '') && pageText.includes('/editor/runtime/00-editor-core.js'), page.status + ' ' + pageText.length);
+    const runtimeOwner = await get('/editor/runtime/00-editor-core.js', { headers: { cookie: keyCookie } });
+    const runtimeText = await runtimeOwner.text();
+    check('the signed-in owner gets the editor scripts', runtimeOwner.status === 200 && /javascript/.test(runtimeOwner.headers.get('content-type') || '') && runtimeText.length > 1000, runtimeOwner.status + ' ' + runtimeText.length);
+    const runtimeAnon = await get('/editor/runtime/00-editor-core.js');
+    await runtimeAnon.arrayBuffer();
+    check('an anonymous caller does not get the editor scripts', runtimeAnon.status === 404, runtimeAnon.status);
 
     // Owner editor with email and password against the fake Supabase: exercises AES-256-GCM sealing and unsealing in workerd.
     const bad = await post('/api/editor-login', { email: 'owner@example.test', password: 'wrong' }, { origin: BASE });
