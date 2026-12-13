@@ -3,8 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ED = require('../design-schema.js');
+const { readEditorPage } = require('./editor-page-source.js');
 const root = path.resolve(__dirname, '..');
-const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const read = (name) => name === 'editor/elan-editor.html' ? readEditorPage() : fs.readFileSync(path.join(root, name), 'utf8');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 class Style {

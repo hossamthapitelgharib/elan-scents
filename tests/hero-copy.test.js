@@ -25,7 +25,11 @@ function miniRoot(edits) {
   fs.writeFileSync(path.join(dir, 'design', 'home.json'), JSON.stringify({ version: 1, edits }));
   fs.copyFileSync(path.join(root, 'vercel.json'), path.join(dir, 'vercel.json'));
   fs.copyFileSync(path.join(root, 'index.html'), path.join(dir, 'index.html'));
-  for (const name of build.PRIVATE_EDITOR_FILES) fs.copyFileSync(path.join(root, 'editor', name), path.join(dir, 'editor', name));
+  for (const name of build.PRIVATE_EDITOR_FILES) {
+    const destination = path.join(dir, 'editor', name);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.copyFileSync(path.join(root, 'editor', name), destination);
+  }
   return dir;
 }
 const heroAll = (media) => ({ all: { hero: { style: { media } } } });

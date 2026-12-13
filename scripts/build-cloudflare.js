@@ -14,6 +14,7 @@ const path = require('path');
 const crypto = require('crypto');
 const pageHashes = require('../railway/editor-page-hashes.js');
 const assetVersion = require('../lib/asset-version.js');
+const EDITOR_RUNTIME_FILES = require('../lib/editor-runtime-files.js');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -22,7 +23,7 @@ const BLOCKED_TOP = new Set(['api', 'tests', 'supabase', 'railway', 'cloudflare'
 const EDITOR_PUBLIC_FILES = new Set(['edit-model.js', 'editor-data-bridge.js', 'editor-geometry.js', 'editor-live-library.js', 'editor-live-create.js']);
 const BLOCKED_FILES = new Set(['package.json', 'package-lock.json', 'vercel.json', 'server.js', 'wrangler.jsonc', 'wrangler.json', 'wrangler.toml', 'claude.md', 'readme.md']);
 // Editor files that only the Worker may serve (after the owner signs in, or for the login page itself).
-const PRIVATE_EDITOR_FILES = ['elan-editor.html', 'login.html', 'editor-login.js', 'editor-login.css', 'editor-guard.js', 'editor-media.js', 'reset.html', 'editor-reset.js'];
+const PRIVATE_EDITOR_FILES = ['elan-editor.html', 'login.html', 'editor-login.js', 'editor-login.css', 'editor-guard.js', 'editor-media.js', 'reset.html', 'editor-reset.js', ...EDITOR_RUNTIME_FILES.map((name) => 'runtime/' + name)];
 
 // Headers every response carries (railway/server.js sends the same baseline).
 const BASELINE_HEADERS = [

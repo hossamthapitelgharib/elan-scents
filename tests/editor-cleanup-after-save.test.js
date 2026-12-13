@@ -9,13 +9,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const editorData = require('../railway/editor-data.js');
 const editor = require('../railway/editor.js');
+const { readEditorPage } = require('./editor-page-source.js');
 
 const SECTION_ID = '30000000-0000-4000-8000-000000000003';
 const BRAND_ID = '40000000-0000-4000-8000-000000000004';
 const OLD_BRAND_ID = '50000000-0000-4000-8000-000000000005';
 const SESSION = '9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f';
 const root = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const read = (f) => f === 'editor/elan-editor.html' ? readEditorPage() : fs.readFileSync(path.join(root, f), 'utf8');
 
 function makeRes() {
   return { statusCode: 200, headers: {}, body: null, status(c) { this.statusCode = c; return this; }, setHeader(n, v) { this.headers[n.toLowerCase()] = v; return this; }, json(v) { this.body = v; return this; } };

@@ -4,12 +4,11 @@
    and got identical results). These checks keep the errors from coming back. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
+const { readEditorPage, runtimeScripts } = require('./editor-page-source.js');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'editor', 'elan-editor.html'), 'utf8');
-const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+const html = readEditorPage();
+const scripts = runtimeScripts();
 
 test('no script of the editor page refers to the removed caption element', () => {
   assert.ok(scripts.length > 10, 'the inline scripts were found');
@@ -27,7 +26,7 @@ test('the dead schema layers are gone: nothing declares or reads the merchant sc
   assert.doesNotMatch(top, /const elanElementDefinitions\s*=/);
 });
 
-test('every inline script still parses', () => {
+test('every ordered runtime script still parses independently', () => {
   for (const [i, code] of scripts.entries()) assert.doesNotThrow(() => new vm.Script(code, { filename: 'elan-editor.html#' + i }), 'script #' + i);
 });
 

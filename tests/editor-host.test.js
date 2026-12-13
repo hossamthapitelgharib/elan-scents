@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { liveUI, editBrowser, plain } = require('./browser-fixture');
+const { readEditorPage, runtimeFiles } = require('./editor-page-source.js');
 const root = path.resolve(__dirname, '..');
 
 const SB = 'https://sb.example.test';
@@ -55,7 +56,7 @@ test('the owner editor page is private: anonymous visitors only ever get the log
     assert.match(html, /دخول المالكة/);
     assert.doesNotMatch(html, /elan-editor-bridge/);
     assert.equal(page.headers.get('cache-control'), 'no-store');
-    for (const p of ['/editor/elan-editor.html', '/editor/login.html', '/editor-guard.js', '/api/editor-session']) {
+    for (const p of ['/editor/elan-editor.html', '/editor/login.html', '/editor-guard.js', '/editor/runtime/' + runtimeFiles[0], '/api/editor-session']) {
       const r = await fetch(url(s, p));
       assert.ok(r.status === 404 || r.status === 401, p + ' -> ' + r.status);
     }
@@ -79,11 +80,17 @@ test('only an admin can log in; the session is a browser-session cookie and logo
 
     const page = await fetch(url(s, '/editor'), { headers: { cookie } });
     const html = await page.text();
-    assert.match(html, /elan-editor-bridge/);
+    assert.match(html, /<script src="\/editor\/runtime\/17-live-editor-bridge\.js"><\/script>/);
     assert.match(html, /ELAN_EDITOR_SITE_ORIGIN="https:\/\/storefront\.example\.test"/);
     const csp = page.headers.get('content-security-policy');
     assert.match(csp, /frame-src 'self' https:\/\/storefront\.example\.test/); assert.match(csp, /frame-ancestors 'none'/);
     assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*'unsafe-inline'/);
+    const runtime = await fetch(url(s, '/editor/runtime/' + runtimeFiles[0]), { headers: { cookie } });
+    assert.equal(runtime.status, 200);
+    assert.equal(runtime.headers.get('cache-control'), 'no-store');
+    assert.match(runtime.headers.get('content-type'), /javascript/);
+    assert.equal(await runtime.text(), fs.readFileSync(path.join(root, 'editor', 'runtime', runtimeFiles[0]), 'utf8'));
+    for (const name of runtimeFiles.slice(1)) assert.equal((await fetch(url(s, '/editor/runtime/' + name), { headers: { cookie } })).status, 200, name);
     assert.equal((await fetch(url(s, '/api/editor-session'), { headers: { cookie } })).status, 200);
 
     const ticketResponse = await post(s, '/api/editor-bridge-ticket', {}, { cookie });
@@ -153,7 +160,7 @@ test('the original editor look options (fonts, 3D effects, left/right) are accep
 });
 
 test('the editor page wires the original context menu, format dialog and header to the platform', () => {
-  const html = fs.readFileSync(path.join(root, 'editor', 'elan-editor.html'), 'utf8');
+  const html = readEditorPage();
   for (const label of ['إنشاء سيكشن', 'إنشاء كارت براند', 'إنشاء كارت عطر', 'نسخ العنصر', 'حذف العنصر إلى الأرشيف', 'تنسيق النص: الخط • اللون • الحجم • 3D']) assert.ok(html.includes(label), label);
   assert.match(html, /showLiveMenu/);
   const edit = fs.readFileSync(path.join(root, 'edit-mode.js'), 'utf8');
@@ -166,7 +173,7 @@ test('the menu is built from a tool registry so new capabilities are one registe
   for (const label of ['تنسيق النص: الخط • اللون • الحجم • 3D', 'إنشاء نص', 'نسخ العنصر']) assert.ok(edit.includes(label), label);
   assert.match(edit, /function registerTool\(t\)/);
   assert.match(edit, /case 'tool\.run'/);
-  const html = fs.readFileSync(path.join(root, 'editor', 'elan-editor.html'), 'utf8');
+  const html = readEditorPage();
   assert.match(html, /\(info\.tools\|\|\[\]\)\.forEach/); // the host sends tools on the context message, not on the selected element
   assert.match(html, /runLive\('tool\.run'/);
   const ui = liveUI();
@@ -190,7 +197,7 @@ test('moving is a direct pointer drag with no separate move tool or arrow contro
   assert.doesNotMatch(edit, /registerTool\(\{ id: 'move'/);
   assert.match(edit, /window\.addEventListener\('pointerup'/);
   assert.doesNotMatch(edit, /Arrow(Left|Right|Up|Down)/);
-  const html = fs.readFileSync(path.join(root, 'editor', 'elan-editor.html'), 'utf8');
+  const html = readEditorPage();
   assert.doesNotMatch(html, /openMovePad|movePad/);
 });
 

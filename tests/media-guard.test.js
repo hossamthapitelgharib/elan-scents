@@ -8,8 +8,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { readEditorPage } = require('./editor-page-source.js');
 const root = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const read = (f) => f === 'editor/elan-editor.html' ? readEditorPage() : fs.readFileSync(path.join(root, f), 'utf8');
 const css = read('style.css'), layer = read('design-layer.js'), core = read('app-core.js'), mode = read('edit-mode.js'), boot = read('edit-boot.js'), media = read('editor/editor-media.js');
 const schema = read('design-schema.js');
 const G = require('../editor/editor-geometry.js');
@@ -412,4 +413,3 @@ test('the brand cards are one container of three rows in a single strip that scr
   assert.match(css, /\.card\.brandc \{\n  flex: 0 0 150px;\n  width: 150px;\n  height: 120px;/, 'and a brand card keeps its 150x120 frame');
   assert.match(read('tests/browser/storefront.chromium.js'), /three rows in one strip that scrolls sideways/, 'the browser test exists (it also compares the row gap with the page of Brands)');
 });
-

@@ -6,8 +6,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readEditorPage } = require('./editor-page-source.js');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'editor', 'elan-editor.html'), 'utf8');
+const html = readEditorPage();
 const design = require('../design-schema.js');
 
 const line = (start) => { const i = html.indexOf(start); assert.ok(i >= 0, start); return html.slice(i, html.indexOf('\n', i)); };

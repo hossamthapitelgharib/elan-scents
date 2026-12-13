@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const editor = fs.readFileSync(path.join(root, 'editor/elan-editor.html'), 'utf8');
+const { readEditorPage } = require('./editor-page-source.js');
+const editor = readEditorPage();
 const catalog = fs.readFileSync(path.join(root, 'railway/editor-catalog.js'), 'utf8');
 
 test('editor exposes the gender filter and the server accepts its canonical values', () => {

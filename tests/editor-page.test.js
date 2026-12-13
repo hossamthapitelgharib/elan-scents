@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const { readEditorPage } = require('./editor-page-source.js');
+const read = (f) => f === 'editor/elan-editor.html' ? readEditorPage() : fs.readFileSync(path.join(root, f), 'utf8');
 
 test('the editor is served only after login and never remembers the session in the browser', () => {
   assert.ok(fs.existsSync(path.join(root, 'editor/login.html')));

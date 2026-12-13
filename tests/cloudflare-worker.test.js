@@ -8,6 +8,7 @@ const core = require('../cloudflare/worker-core.js');
 const registry = require('../cloudflare/api-registry.js');
 const server = require('../railway/server.js');
 const root = path.resolve(__dirname, '..');
+const runtimeFiles = require('../lib/editor-runtime-files.js');
 
 const SB = 'https://sb.example.test';
 const ORIGIN = 'https://shop.example.test';
@@ -208,6 +209,7 @@ test('the owner editor works on the Worker: login page, sign-in, cookie session,
         assert.equal((await r.text()), fs.readFileSync(path.join(root, 'editor', p.slice(1)), 'utf8'), p);
       }
       assert.equal((await call('/editor-guard.js')).status, 404, 'the guard script is for signed-in owners only');
+      assert.equal((await call('/editor/runtime/' + runtimeFiles[0])).status, 404, 'runtime scripts are not public');
       assert.equal((await call('/api/editor-session')).status, 401);
       assert.equal((await call('/editor/elan-editor.html')).status, 404);
       assert.equal((await call('/editor/login.html')).status, 404);
@@ -231,11 +233,16 @@ test('the owner editor works on the Worker: login page, sign-in, cookie session,
       const html = await page.text();
       assert.ok(html.includes('window.ELAN_EDITOR_SITE_ORIGIN=' + JSON.stringify(ORIGIN)), 'the editor frames this same site');
       assert.ok(html.includes('<script src="/editor-guard.js"></script>'));
+      assert.ok(html.includes('<script src="/editor/runtime/00-editor-core.js"></script>'));
       const csp = page.headers.get('content-security-policy');
       assert.ok(csp.includes("frame-src 'self' " + ORIGIN), csp);
       assert.match(csp, /script-src 'self' 'sha256-/);
       assert.equal(page.headers.get('x-frame-options'), 'DENY');
       assert.equal((await call('/editor-guard.js', { headers: { Cookie: cookie } })).status, 200);
+      const runtime = await call('/editor/runtime/' + runtimeFiles[0], { headers: { Cookie: cookie } });
+      assert.equal(runtime.status, 200);
+      assert.equal(runtime.headers.get('cache-control'), 'no-store');
+      assert.equal(await runtime.text(), built.editorFiles['runtime/' + runtimeFiles[0]]);
       assert.equal((await call('/api/editor-session', { headers: { Cookie: cookie } })).status, 200);
 
       const ticket = await post('/api/editor-bridge-ticket', {}, { Cookie: cookie, Origin: ORIGIN });
@@ -351,7 +358,7 @@ test('the editor page and its CSP are the same whether the hashes were computed 
       html.replace(/\son[a-z]+="([^"]*)"/g, (_, code) => { handlers.push(sha(code.replace(/&quot;/g, '"').replace(/&#39;/g, "'"))); return ''; });
       assert.equal(fast.html, html);
       assert.ok(fast.csp.includes("script-src 'self' " + hashes.join(' ') + " 'unsafe-hashes' " + handlers.join(' ')), 'same hashes in the same order as scanning the finished page');
-      assert.ok(hashes.length > 1 && handlers.length > 0, 'the editor page really has inline scripts and handlers to hash');
+      assert.ok(hashes.length === 1 && handlers.length > 0, 'only the host origin bootstrap and approved inline handlers need CSP hashes');
     } finally { host.setFileProvider(provider()); }
   });
 });

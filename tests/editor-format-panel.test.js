@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ED = require('../design-schema.js');
 const { designBrowser, liveUI, plain } = require('./browser-fixture');
-const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const { readEditorPage } = require('./editor-page-source.js');
+const read = (f) => f === 'editor/elan-editor.html' ? readEditorPage() : fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('every font offered in the format panel is accepted by the design schema', () => {
   const page = read('editor/elan-editor.html');

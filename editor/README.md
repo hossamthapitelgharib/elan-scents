@@ -15,6 +15,50 @@ The live editor runs **on the same Cloudflare Worker and the same origin as the 
 | `railway/editor-session.js` | Admin sessions: encrypted browser-session cookie (sliding idle timeout, renewed on use) |
 | `railway/editor.js` | `/api/editor` — reads/writes `design/home.json` on GitHub |
 
+## Source map and serving boundaries
+
+Keep editor source under `editor/`; the files are grouped by responsibility below. A URL being loadable by the editor does not mean its source should be public: preserve the explicit public/private allowlists in `railway/server.js` and `scripts/build-cloudflare.js`, plus the authenticated routes in `railway/editor-host.js`.
+
+| File | Responsibility | Delivery |
+|------|----------------|----------|
+| `editor/elan-editor.html` | Authenticated editor shell and DOM; loads ordered runtime files | Private page built/served by `editor-host.js` |
+| `editor/runtime/*.js` | Page controllers grouped by feature (map below) | Private, session-checked `/editor/runtime/<file>` routes; `no-store` |
+| `editor/edit-model.js` | Pure design draft, history, undo/redo | Explicit public editor module; also used by Node tests |
+| `editor/editor-geometry.js` | Size presets and resize calculations | Explicit public editor module; also used by Node tests |
+| `editor/editor-data-bridge.js` | Data bridge between the editor shell and the preview iframe | Explicit public editor module |
+| `editor/editor-live-library.js` | Live saved-media and archived-element library UI | Explicit public editor module; loaded by the authenticated shell |
+| `editor/editor-live-create.js` | Creation flows for editor-managed sections, cards, and blocks | Explicit public editor module; loaded by the authenticated shell |
+| `editor/editor-guard.js` / `editor/editor-media.js` | Session/logout guard and the authenticated media picker/upload client | Served by authenticated editor routes; bundled as private Worker files |
+| `editor/editor-login.*` | Login page behavior and styling | Login assets, with routes/CSP configured by `editor-host.js` |
+| `editor/editor-reset.js`, `editor/reset.html` | Password-reset page behavior | Private reset page/assets through `editor-host.js` |
+
+The HTML is now a small authenticated shell; its 18 page controllers live in `editor/runtime/`. Their canonical order is `lib/editor-runtime-files.js`, shared by the Railway host, Cloudflare build, and tests. The page preloads the modules in parallel, then keeps ordinary synchronous classic-script tags so globals, lexical scope, and execution order match the former inline blocks. Do not add `async`/`defer` or concatenate the modules: either can change controller behavior. Each runtime request checks the admin session and returns `Cache-Control: no-store`; Cloudflare bundles the same files privately, never in the public asset directory. CSP hashes remain for the small origin bootstrap and inline handlers; same-origin runtime scripts are allowed by the editor policy.
+
+| Runtime module | Responsibility |
+|---------------|----------------|
+| `runtime/00-editor-core.js` | Editor canvas, local draft/history, selection, and base interactions |
+| `runtime/01-section-campaign.js` | Section and campaign editor panel |
+| `runtime/02-section-panel.js` | Provider-backed section options and configuration |
+| `runtime/03-section-manual-sidebar.js` | Manual selection sidebar and result filtering |
+| `runtime/04-section-add-actions.js` | Explicit add actions for selected products |
+| `runtime/05-perfume-manual-selection.js` | Per-product manual selection actions |
+| `runtime/06-brand-create.js` | Brand creation panel |
+| `runtime/07-vertical-text-position.js` | Vertical text positioning control |
+| `runtime/08-perfume-panel.js` | Perfume-card creation using the section panel |
+| `runtime/09-panel-style.js` | Balanced panel styling (the superseded temporary style block was removed) |
+| `runtime/10-clean-panel-copy.js` | Removes retired explanatory copy |
+| `runtime/11-sidebar-menu-tweaks.js` | Sidebar sizing and context-menu adjustments |
+| `runtime/12-selection-label.js` | Selection-mode label cleanup |
+| `runtime/13-taxonomy-panel.js` | Occasion and aromatic-note panels |
+| `runtime/14-store-panel.js` | Store creation panel |
+| `runtime/15-cloud-library.js` | Cloud media-library integration boundary |
+| `runtime/16-media-source-picker.js` | Media source selection and application |
+| `runtime/17-live-editor-bridge.js` | Authenticated live-platform bridge and live UI |
+
+The old compact-style module was confirmed to be a no-op: the immediately following style override removed the element it had just appended before the page could use it. That block was omitted rather than preserved as a runtime file.
+
+When adding or removing a **public** editor module, update both public-file allowlists together (`railway/server.js` and `scripts/build-cloudflare.js`). For a **private runtime** module, update `lib/editor-runtime-files.js`; the host routes and Cloudflare private bundle derive their file lists from it, and it must not be added to a public allowlist. Verify `tests/editor-host.test.js`, `tests/cloudflare-build.test.js`, the affected `tests/editor-*.test.js`, and browser checks before changing access boundaries.
+
 ## Storefront design layer (customers + iframe preview)
 
 | File | Role |

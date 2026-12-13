@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const { readEditorPage } = require('./editor-page-source.js');
 
 const SB = 'https://sb.example.test';
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
@@ -100,7 +101,7 @@ test('a file uploaded from a library folder is recorded in that folder; anything
 });
 
 test('the editor window hands media tools to its own picker', () => {
-  const html = fs.readFileSync(path.join(root, 'editor/elan-editor.html'), 'utf8');
+  const html = readEditorPage();
   const picker = fs.readFileSync(path.join(root, 'editor/editor-media.js'), 'utf8');
   const mode = fs.readFileSync(path.join(root, 'edit-mode.js'), 'utf8');
   assert.match(html, /t\.ui==='media'&&window\.elanLiveMedia/);

@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const { readEditorPage } = require('./editor-page-source.js');
+const read = (file) => file === 'editor/elan-editor.html' ? readEditorPage() : fs.readFileSync(path.join(root, file), 'utf8');
 const panels = require('../editor/editor-live-create.js');
 
 test('the creation panels belong to the editor window, not to the platform frame, and customers never receive them', () => {

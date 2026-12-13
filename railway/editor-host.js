@@ -9,6 +9,7 @@ const bridgeTickets = require('./editor-bridge-ticket.js');
 const pageHashes = require('./editor-page-hashes.js');
 const { clientIp } = require('../lib/rate-limit.js');
 const { DEFAULT_SITE_ORIGIN } = require('../lib/site-origin.js');
+const EDITOR_RUNTIME_FILES = require('../lib/editor-runtime-files.js');
 
 // Workers have no disk and no __dirname: the Cloudflare bundle supplies the editor files with setFileProvider() instead.
 const ROOT = typeof __dirname === 'string' ? path.resolve(__dirname, '..') : '/';
@@ -17,6 +18,7 @@ const COOKIE = 'elan_sess';
 // (Videos, and pictures over that size, never come through this route: they are uploaded straight to storage, see /api/editor-upload-sign.)
 const uploadLimit = () => media.MAX_BYTES + 1;
 const LOGIN_FILES = { '/editor-login.js': 'text/javascript; charset=utf-8', '/editor-login.css': 'text/css; charset=utf-8', '/editor-guard.js': 'text/javascript; charset=utf-8', '/editor-media.js': 'text/javascript; charset=utf-8', '/editor-reset.js': 'text/javascript; charset=utf-8' };
+const RUNTIME_ROUTES = Object.freeze(Object.fromEntries(EDITOR_RUNTIME_FILES.map((name) => ['/editor/runtime/' + name, 'runtime/' + name])));
 
 function storageOrigin() {
   try { const u = new URL(String(process.env.SUPABASE_URL || '').trim()); return u.protocol === 'https:' ? u.origin : ''; } catch (_) { return ''; }
@@ -266,6 +268,13 @@ async function handle(req, res, pathname) {
   if (LOGIN_FILES[pathname] && (req.method === 'GET' || req.method === 'HEAD')) {
     if (pathname === '/editor-guard.js' && !(await sessions.get(sid))) { res.statusCode = 404; res.end('Not found'); return true; }
     sendFile(res, pathname.slice(1), LOGIN_FILES[pathname]);
+    return true;
+  }
+  if (Object.prototype.hasOwnProperty.call(RUNTIME_ROUTES, pathname) && (req.method === 'GET' || req.method === 'HEAD')) {
+    const session = await sessions.get(sid);
+    if (!session) { res.statusCode = 404; res.end('Not found'); return true; }
+    renewCookie(req, res, session);
+    sendFile(res, RUNTIME_ROUTES[pathname], 'text/javascript; charset=utf-8');
     return true;
   }
   return false;

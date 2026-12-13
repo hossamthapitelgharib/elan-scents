@@ -8,6 +8,7 @@ const build = require('../scripts/build-cloudflare.js');
 const server = require('../railway/server.js');
 const root = path.resolve(__dirname, '..');
 const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+const runtimeFiles = require('../lib/editor-runtime-files.js');
 
 function buildInto() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elan-cf-'));
@@ -81,6 +82,7 @@ test('nothing private reaches the asset folder', () => {
     for (const name of ['elan-editor.html', 'login.html', 'editor-login.js', 'editor-login.css', 'editor-guard.js', 'editor-media.js']) {
       assert.ok(!result.files.includes('editor/' + name), 'editor/' + name + ' must only be served by the Worker');
     }
+    for (const name of runtimeFiles) assert.ok(!result.files.includes('editor/runtime/' + name), 'editor/runtime/' + name + ' must stay private');
     assert.ok(result.files.includes('editor/edit-model.js'), 'the storefront loads editor/edit-model.js directly');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -90,13 +92,14 @@ test('every file of editor/ is either public, bundled into the Worker, or the RE
   try {
     const bundled = require(path.join(gen, 'editor-files.js'));
     assert.deepEqual(Object.keys(bundled).sort(), build.PRIVATE_EDITOR_FILES.concat('elan-editor.hashes.json').sort());
-    for (const name of fs.readdirSync(path.join(root, 'editor'))) {
-      const isPublic = result.files.includes('editor/' + name);
+    for (const rel of walk(path.join(root, 'editor'), ['editor'], [])) {
+      const name = rel.slice('editor/'.length);
+      const isPublic = result.files.includes(rel);
       const isBundled = Object.prototype.hasOwnProperty.call(bundled, name) && name !== 'elan-editor.hashes.json';
       assert.ok(isPublic || isBundled || name === 'README.md', 'editor/' + name + ' is neither served nor bundled');
       assert.ok(!(isPublic && isBundled), 'editor/' + name + ' must not be both');
       if (isBundled) {
-        const source = fs.readFileSync(path.join(root, 'editor', name), 'utf8');
+        const source = fs.readFileSync(path.join(root, 'editor', ...name.split('/')), 'utf8');
         assert.equal(bundled[name], name.endsWith('.html') ? assetVersion.stamp(source, assetVersion.computeVersion(root), root) : source, name + ' is the source file (its pages stamped with the asset version)');
       }
     }

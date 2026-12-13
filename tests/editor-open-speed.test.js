@@ -6,9 +6,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { readEditorPage } = require('./editor-page-source.js');
 
 const root = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const read = (f) => f === 'editor/elan-editor.html' ? readEditorPage() : fs.readFileSync(path.join(root, f), 'utf8');
 const PROTOCOL = 'elan-editor-bridge/v1';
 const tick = () => new Promise((r) => setImmediate(r));
 
