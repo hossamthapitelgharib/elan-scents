@@ -1264,7 +1264,8 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 
 
 /* ---------- Storefront header: softened continuous Afnan-style wash ----------
-   Keep one fixed layer behind the strip and header; app-core.js sizes it to the tagline's bottom edge. */
+   Keep one fixed layer behind the strip and header; app-core.js (hdWashMeasure) sizes it so the tagline's bottom edge sits on the 76% stop (still .264 dark) and the haze keeps fading for a band below the tagline
+   (owner, 11 Dec 2026: it used to be as high as the tagline, so it had faded to nothing before reaching it). */
 body::before {
   content: "";
   position: fixed;

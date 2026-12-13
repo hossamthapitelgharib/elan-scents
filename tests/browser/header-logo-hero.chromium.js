@@ -54,7 +54,9 @@ async function headerLook(page, where) {
   assert.ok(s.wash.image.startsWith('linear-gradient('), where + ': the single wash remains');
   assert.ok(s.wash.image.includes('rgba(22, 23, 23, 0.506)') && s.wash.image.includes('rgba(63, 63, 61, 0.408)') && s.wash.image.includes('rgba(135, 133, 127, 0.263)') && s.wash.image.includes('rgba(231, 230, 226, 0.043)'), where + ': computed alpha is quantized to 8-bit channels after a 10% source increase');
   assert.equal(s.wash.position, 'fixed', where + ': the wash stays at the viewport top');
-  assert.ok(Math.abs(parseFloat(s.wash.height) - s.wash.taglineBottom) <= 0.5, where + ': the wash ends with the tagline (' + s.wash.height + ' vs ' + s.wash.taglineBottom + 'px)');
+  /* owner, 11 Dec 2026: the haze goes on past the tagline, which sits on the gradient's 76% stop (still .264 dark) */
+  assert.ok(Math.abs(parseFloat(s.wash.height) * 0.76 - s.wash.taglineBottom) <= 0.6, where + ': the tagline\'s bottom is on the 76% stop of the wash (' + s.wash.height + ' vs ' + s.wash.taglineBottom + 'px)');
+  assert.ok(parseFloat(s.wash.height) >= s.wash.taglineBottom + 10, where + ': the wash ends below the tagline, not at it (' + s.wash.height + ' vs ' + s.wash.taglineBottom + 'px)');
   assert.notEqual(s.wash.content, 'none', where + ': one background layer is present');
   for (const p of s.pieces) {
     assert.equal(p.color, WHITE, where + ': ' + p.q + ' stays white');

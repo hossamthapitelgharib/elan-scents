@@ -438,3 +438,10 @@ test('the cards of Notes and Occasions carry no writing and the name of the card
   assert.match(core, /function nameStrips\(\)/, 'and a scroll of the strip rewrites it with the card nearest its middle');
   assert.match(read('tests/browser/strip-names.chromium.js'), /strip-name/, 'the browser test exists at three widths');
 });
+test('the header wash goes on past the tagline: its height is the tagline bottom over .76, so the tagline sits on the 76% stop that is still .264 dark (owner, 11 Dec 2026: «الغمامة المتدرجة تنتهي قبل التاج لاين فخليها تنتهي بعد التاج لاين»)', () => {
+  const core = read('app-core.js');
+  assert.match(core, /var WASH_TAIL=\.76;/, 'one number: the stop of the gradient the tagline sits on');
+  assert.match(core, /setProperty\('--header-wash-height',\(b\/WASH_TAIL\)\.toFixed\(2\)\+'px'\)/, 'the wash is taller than the tagline by the part of the gradient after that stop');
+  assert.match(read('style.css'), /rgba\(135, 133, 127, \.264\) 76%,/, 'and that stop is where it is');
+  assert.match(read('tests/browser/header-over-cards.chromium.js'), /the wash ends below the tagline, not at it/, 'the browser tests measure it at three widths in every state');
+});
