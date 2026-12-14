@@ -282,7 +282,7 @@
     if (blk && blk.type === 'image' && ED.isVideoUrl && ED.isVideoUrl(blk.src)) type = 'video';
     var shown = mediaOf(e), media = shown.url, rf = rowFacts(e);
     return {
-      id: e.id, name: e.name, kind: e.kind, type: type, text: String(node.textContent || '').trim().slice(0, 120), media: media, hasMedia: shown.has, canText: !!layer.textTarget(e), textId: textProxy(e), copyKind: blk ? null : copyKindOf(e), isBlock: !!blk, sectionCard: blk && (isMediaCard(blk) || isPerfumesCard(blk)) ? { ref: blk.ref, kind: blk.kind, id: blk.id, layout: blk.layout, per: blk.per } : null, dynamic: !!dynamicTarget(e), canRow: rf.can, rowPrev: rf.prev, rowWithPrev: rf.with, inRow: rf.inRow,
+      id: e.id, name: e.name, kind: e.kind, type: type, text: String(node.textContent || '').trim().slice(0, 120), media: media, hasMedia: shown.has, canText: !!layer.textTarget(e), textId: textProxy(e), copyKind: blk ? null : copyKindOf(e), isBlock: !!blk, sectionCard: blk && (isMediaCard(blk) || isPerfumesCard(blk)) ? { ref: blk.ref, kind: blk.kind, id: blk.id, layout: blk.layout, per: blk.per, group: groupInfo(blk) } : null, dynamic: !!dynamicTarget(e), canRow: rf.can, rowPrev: rf.prev, rowWithPrev: rf.with, inRow: rf.inRow,
       style: {
         fontFamily: st.fontFamily || (cs.fontFamily || '').split(',')[0].replace(/["']/g, '').trim(),
         fontSize: st.fontSize || Math.round(parseFloat(cs.fontSize) || 16),
@@ -1034,6 +1034,26 @@
 
   /* Several cards made together (owner, 2026-11-30): each is its own block (own picture, own size, own place in the order), all of them one group that lays them out as a grid of rows or as one strip.
      The cards go one after the other at the place a single card would go; everything is ONE undo step. `cards` are the sections already created in the catalog ({ ref }), `size` the common shape. */
+  /* The group a card belongs to, as «تعديل المحتوى» shows it: its id, how it lays its cards out and how many cards it holds (null for a card on its own). */
+  function groupInfo(b) {
+    var def = b && typeof b.group === 'string' && work && work.groups && work.groups[b.group];
+    if (!def) return null;
+    return { id: b.group, mode: def.mode, rows: def.rows, cards: (work.blocks || []).filter(function (x) { return x.group === b.group; }).length };
+  }
+  /* «تعديل المحتوى» on a card of a group also edits the group's own container (owner, 11 Dec 2026): rows, one strip, or full pages with dots, for ALL its cards at once, in one undo step. */
+  function updateGroup(p) {
+    var gid = String(p && p.id || ''), cur = work && work.groups && work.groups[gid];
+    if (!cur) throw new Error('المجموعة دي مش موجودة.');
+    var n = (work.blocks || []).filter(function (b) { return b.group === gid; }).length;
+    if (p.mode !== 'grid' && p.mode !== 'strip' && p.mode !== 'pager') throw new Error('طريقة العرض غير صالحة.');
+    var next = { mode: p.mode, rows: p.mode === 'grid' ? Math.min(Math.max(1, Math.round(+p.rows || 1)), Math.max(1, n)) : 1 };
+    if (cur.ratio) next.ratio = cur.ratio.slice();
+    var probe = ED.normalize({ version: ED.VERSION, blocks: clone(work.blocks), groups: (function () { var g = clone(work.groups); g[gid] = next; return g; })() }, { strict: true });
+    if (!probe.ok) throw new Error('طريقة العرض غير صالحة.');
+    mutate(function (d) { d.groups[gid] = next; });
+    return null;
+  }
+
   function createGroup(p) {
     var cards = Array.isArray(p.cards) ? p.cards : [], max = ED.GROUP_LIMITS.cards, kind = p.semanticKind === 'perfume' ? 'perfume' : 'section';
     if (cards.length < 1 || cards.length > max) throw new Error('عدد الكروت من 1 إلى ' + max + '.');
@@ -1339,6 +1359,7 @@
       case 'element.setMedia': { var e5 = need(p.elementId || selectedId); setMedia(e5.id, p.src || await mediaPrompt(e5.id)); return null; }
       case 'element.create': return createBlock(p.kind, p);
       case 'group.create': return createGroup(p);
+      case 'group.update': return updateGroup(p);
       case 'perfumes.layout': {   // «تعديل المحتوى» of a perfume card: how its perfumes are laid out (one undo step, like any change of the design)
         var pb = work.blocks.filter(function (b) { return b.id === p.id; })[0];
         if (!isPerfumesCard(pb)) throw new Error('الكارت ده مش كارت عطر.');

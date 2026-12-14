@@ -228,7 +228,7 @@ test('cards made together are ONE group: --cg inside, 80px around, every card it
   assert.match(data, /action === 'section\.update' && req\.method === 'POST'/);
   assert.match(data, /action === 'section\.get'/);
   assert.match(data, /'\?id=eq\.' \+ encodeURIComponent\(row\.id\), 'PATCH', patch/, 'the same record is patched, no second one is made');
-  assert.match(read('elan-host-bridge.js'), /'element\.create','group\.create','perfumes\.layout','section\.refresh'/, 'the page accepts the new actions from the editor (the layout one is the perfume cards\', 5 Dec)');
+  assert.match(read('elan-host-bridge.js'), /'element\.create','group\.create','group\.update','perfumes\.layout','section\.refresh'/, 'the page accepts the new actions from the editor (the layout one is the perfume cards\', 5 Dec; the group one is for editing a whole group, 11 Dec)');
   for (const f of ['section-groups.chromium.js', 'panels.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f + ' is there');
 });
 
@@ -444,4 +444,14 @@ test('the header wash goes on past the tagline: its height is the tagline bottom
   assert.match(core, /setProperty\('--header-wash-height',\(b\/WASH_TAIL\)\.toFixed\(2\)\+'px'\)/, 'the wash is taller than the tagline by the part of the gradient after that stop');
   assert.match(read('style.css'), /rgba\(135, 133, 127, \.264\) 76%,/, 'and that stop is where it is');
   assert.match(read('tests/browser/header-over-cards.chromium.js'), /the wash ends below the tagline, not at it/, 'the browser tests measure it at three widths in every state');
+});
+test('«تعديل المحتوى» on a card of a group also edits the group\'s container: one box, one `group.update`, one undo step, nothing sent when it was left alone (owner, 11 Dec 2026: «ممكن اعمل التعديل كمان على الحاوية»)', () => {
+  const live = read('editor/editor-live-create.js'), em = read('edit-mode.js'), bridge = read('elan-host-bridge.js');
+  assert.match(live, /class: 'groupField groupEditBox'/, 'the box is in the panel, as a .groupField like the other parts that are not in the original panel');
+  assert.match(live, /showInPage\('group\.update', \{ id: grp\.id, mode: regroup\.mode, rows: regroup\.rows \}\)/, 'and saving sends the group\'s way of showing its cards');
+  assert.match(live, /var regroup = groupChanged\(\) \? groupChoice\(\) : null;/, 'only when it was changed');
+  assert.match(em, /function updateGroup\(p\)/, 'the editor changes the whole group in one step (mutate)');
+  assert.match(em, /case 'group\.update': return updateGroup\(p\);/, 'it is an action of the page');
+  assert.match(bridge, /'group\.create',\s*'group\.update'/, 'the host lets it through');
+  assert.match(read('tests/browser/panels.chromium.js'), /shows the group\\'s way of showing its cards, and changing it changes the whole group/, 'the browser test exists');
 });

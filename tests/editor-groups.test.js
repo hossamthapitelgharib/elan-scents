@@ -119,3 +119,40 @@ test('after the content of a section was changed in the catalog the card is draw
   assert.equal(forgot, 'sec-9');
   await assert.rejects(b.mode.execute('section.refresh', {}), /معرّف/);
 });
+
+/* «تعديل المحتوى» on a card of a group edits the group's own container too (owner, 11 Dec 2026: «التعديل بيتعامل مع كل عنصر في المجموعة على حدى… ممكن أعمل التعديل كمان على الحاوية»):
+   how ALL its cards are laid out, rows, one strip or full pages with dots, in one undo step. */
+test('group.update changes how the whole group is laid out in one undo step, keeps its shape, and caps rows at the number of cards', async () => {
+  const b = await editor();
+  const made = plain(await b.mode.execute('group.create', { cards: refs(4), mode: 'grid', rows: 2, size: { ratio: [1, 1] } }));
+  const before = JSON.stringify(design(b));
+  await b.mode.execute('group.update', { id: made.group, mode: 'pager' });
+  assert.deepEqual(design(b).groups[made.group], { mode: 'pager', rows: 1, ratio: [1, 1] }, 'full pages, one row, the shape of the cards kept');
+  await b.mode.execute('group.update', { id: made.group, mode: 'strip', rows: 3 });
+  assert.deepEqual(design(b).groups[made.group], { mode: 'strip', rows: 1, ratio: [1, 1] }, 'a strip is one row whatever rows were sent');
+  await b.mode.execute('group.update', { id: made.group, mode: 'grid', rows: 9 });
+  assert.deepEqual(design(b).groups[made.group], { mode: 'grid', rows: 4, ratio: [1, 1] }, 'rows never exceed the four cards');
+  assert.equal(design(b).blocks.filter((x) => x.group === made.group).length, 4, 'the cards themselves are not touched');
+  assert.equal(ED.normalize(design(b), { strict: true }).ok, true);
+  for (let i = 0; i < 3; i++) await b.mode.execute('history.undo', {});
+  assert.equal(JSON.stringify(design(b)), before, 'each change is one undo step and undoing brings the old layout back');
+});
+
+test('group.update refuses a mode the design does not know and a group that does not exist, and changes nothing', async () => {
+  const b = await editor();
+  const made = plain(await b.mode.execute('group.create', { cards: refs(2), mode: 'strip' }));
+  const before = JSON.stringify(design(b));
+  await assert.rejects(() => b.mode.execute('group.update', { id: made.group, mode: 'wall' }));
+  await assert.rejects(() => b.mode.execute('group.update', { id: 'g-nope', mode: 'grid' }), /مش موجودة/);
+  assert.equal(JSON.stringify(design(b)), before);
+});
+
+test('the panel of «تعديل المحتوى» shows the group controls for a card of a group, and the group is sent with the card', () => {
+  const panel = read('editor/editor-live-create.js'), mode = read('edit-mode.js'), bridge = read('elan-host-bridge.js');
+  assert.match(mode, /sectionCard: blk && \(isMediaCard\(blk\) \|\| isPerfumesCard\(blk\)\) \? \{[^}]*group: groupInfo\(blk\)/, 'the host tells the panel which group the card is in, how it is laid out and how many cards it holds');
+  assert.match(bridge, /'group\.create','group\.update'/, 'the action is allowed through the bridge');
+  assert.match(panel, /class: 'groupField groupEditBox'/, 'the box is a .groupField, so the panel-matches-the-original check leaves it out');
+  assert.match(panel, /grp \? groupEditBox : null/, 'and it is in the panel only for a card of a group');
+  assert.match(panel, /showInPage\('group\.update', \{ id: grp\.id, mode: regroup\.mode, rows: regroup\.rows \}\)/, 'saving changes the group in the page when its way of showing changed');
+  assert.match(panel, /group: card\.group \|\| null/, 'the menu hands the group to the panel');
+});

@@ -410,6 +410,22 @@
     var perLabel = h('label', {}, ['عدد العطور في كل صف', perInput]);
     var pickedCount = h('div', { class: 'notice', 'data-picked-count': 'true', role: 'status' });
     var perfumesBox = h('div', { class: 'groupField perfumesBox' }, [h('div', { class: 'groupHead', text: 'طريقة عرض العطور' }), h('div', { class: 'groupGrid' }, [h('label', {}, ['طريقة العرض', showHow]), perLabel]), pickedCount]);
+    /* «تعديل المحتوى» on a card that belongs to a group (owner, 11 Dec 2026): the group's own container can be edited too, how ALL its cards are laid out (rows, one strip, or full pages with dots); it is the group.update action, one undo step, and it is kept by the editor's «حفظ» like any change of the page */
+    var grp = editing && edit.group && edit.group.id ? edit.group : null;
+    var gShow = h('select', { 'aria-label': 'طريقة عرض المجموعة' }, [option('grid', 'شبكة (صفوف)'), option('strip', 'شريط واحد قابل للتمرير'), option('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم')]);
+    var gRows = h('input', { type: 'number', min: '1', max: String(grp ? Math.max(1, grp.cards) : 1), step: '1', value: '1', 'aria-label': 'عدد صفوف المجموعة' });
+    var gRowsLabel = h('label', {}, ['عدد الصفوف', gRows]), gHelp = h('div', { class: 'notice' });
+    var groupEditBox = h('div', { class: 'groupField groupEditBox' }, [h('div', { class: 'groupHead', text: 'طريقة عرض المجموعة كلها' }), h('div', { class: 'groupGrid' }, [h('label', {}, ['طريقة العرض', gShow]), gRowsLabel]), gHelp]);
+    if (grp) { gShow.value = grp.mode; gRows.value = String(grp.rows || 1); }
+    function groupChoice() { var rows = Math.min(Math.max(1, Math.round(+gRows.value) || 1), Math.max(1, grp ? grp.cards : 1)); return { mode: gShow.value, rows: gShow.value === 'grid' ? rows : 1 }; }
+    function groupChanged() { if (!grp) return false; var c = groupChoice(); return c.mode !== grp.mode || (c.mode === 'grid' && c.rows !== (grp.rows || 1)); }
+    function paintGroupEdit() {
+      if (!grp) return;
+      gRowsLabel.hidden = gShow.value !== 'grid';
+      var c = groupChoice(), n = grp.cards, words = c.rows === 1 ? 'صف واحد' : c.rows === 2 ? 'صفين' : c.rows + ' صفوف';
+      gHelp.textContent = (c.mode === 'strip' ? 'الـ' + n + ' كروت في صف واحد يتحرك بالسحب.' : c.mode === 'pager' ? 'الـ' + n + ' كروت، كل كارت في صفحة كاملة تتحرك بالسحب الأفقي، وتحتها نقطة لكل صفحة.' : 'الـ' + n + ' كروت في شبكة من ' + words + '.') + ' التغيير بيشمل كروت المجموعة كلها، ويثبت بزر «حفظ» في المحرر.';
+    }
+    gShow.addEventListener('change', paintGroupEdit); gRows.addEventListener('input', paintGroupEdit); paintGroupEdit();
     var editNote = h('div', { class: 'groupField notice', role: 'status' }, [editing ? 'جارٍ تحميل محتوى الكارت…' : '']);
     editNote.hidden = !editing;
 
@@ -418,7 +434,7 @@
     var actions = h('div', { class: 'actions' }, [save, cancel]);
     var title = editing ? (perfume ? 'تعديل محتوى إعلان العطر' : many ? 'تعديل محتوى كارت العطر' : 'تعديل محتوى السيكشن') : (perfume ? 'إنشاء إعلان عطر' : many ? 'إنشاء كارت عطر' : 'إنشاء سيكشن');
     var dlg = h('dialog', { class: 'sectionPanelClean', style: 'width:760px;max-height:90vh' }, [
-      h('h3', { text: title }), editing ? editNote : null, many ? perfumesBox : editing ? null : groupBox, editing || many ? null : stepper, basics, content, timerBox].concat(field ? [field.node] : [], [actions]));
+      h('h3', { text: title }), editing ? editNote : null, grp ? groupEditBox : null, many ? perfumesBox : editing ? null : groupBox, editing || many ? null : stepper, basics, content, timerBox].concat(field ? [field.node] : [], [actions]));
 
     function fail(text) { failure(dlg, actions, text); }
     function count() { return editing || many ? 1 : clampCount(howMany.value); }
@@ -602,10 +618,11 @@
       /* a card opened for editing whose lists could not be read keeps the filters it had: they are not guessed from empty fields */
       if (editing && !optionsReady && original && !perfume && !many) bodies[0].filters = original.filters || {};
       save.disabled = cancel.disabled = true; save.textContent = editing ? 'جارٍ الحفظ…' : 'جارٍ الإنشاء…';
-      var job = editing ? updateCard(edit.ref, bodies[0]).then(function () { return many && edit.id ? showInPage('perfumes.layout', { id: edit.id, layout: shown.layout, per: shown.per }) : null; })
+      var regroup = groupChanged() ? groupChoice() : null;
+      var job = editing ? updateCard(edit.ref, bodies[0]).then(function () { return many && edit.id ? showInPage('perfumes.layout', { id: edit.id, layout: shown.layout, per: shown.per }) : null; }).then(function () { return regroup ? showInPage('group.update', { id: grp.id, mode: regroup.mode, rows: regroup.rows }) : null; })
         : n === 1 ? commit(kind, bodies[0], at, field && field.get(), shown)
           : commitGroup(kind, bodies, made, at, field && field.get(), showing());
-      job.then(function () { closePanel(); toast(editing ? 'تم تعديل محتوى الكارت، وهو ظاهر في الموقع الآن.' : n > 1 ? 'تم إنشاء ' + n + ' كروت. اضغط حفظ لنشرها.' : (perfume ? 'تم إنشاء إعلان العطر.' : many ? 'تم إنشاء كارت العطر.' : 'تم إنشاء كارت السيكشن.') + ' اضغط حفظ لنشره.'); })
+      job.then(function () { closePanel(); toast(editing ? (regroup ? 'تم تعديل محتوى الكارت وطريقة عرض المجموعة. المحتوى ظاهر في الموقع الآن، وطريقة العرض تثبت بزر حفظ.' : 'تم تعديل محتوى الكارت، وهو ظاهر في الموقع الآن.') : n > 1 ? 'تم إنشاء ' + n + ' كروت. اضغط حفظ لنشرها.' : (perfume ? 'تم إنشاء إعلان العطر.' : many ? 'تم إنشاء كارت العطر.' : 'تم إنشاء كارت السيكشن.') + ' اضغط حفظ لنشره.'); })
         .catch(function (e) {
           fail((e && e.message) || (editing ? 'تعذر حفظ التعديل.' : 'تعذر الإنشاء.'));
           save.disabled = cancel.disabled = false; save.textContent = saveLabel();
@@ -671,7 +688,7 @@
   root.elanLiveEditContent = function (el) {
     var card = el && el.sectionCard;
     if (!card || !card.ref) throw new Error('الكارت ده مش كارت سيكشن ولا كارت عطر.');
-    open(card.kind === 'perfume' ? 'perfume' : card.kind === 'perfumes' ? 'perfumes' : 'section', null, null, { ref: String(card.ref), id: card.id ? String(card.id) : '', layout: card.layout, per: card.per });
+    open(card.kind === 'perfume' ? 'perfume' : card.kind === 'perfumes' ? 'perfumes' : 'section', null, null, { ref: String(card.ref), id: card.id ? String(card.id) : '', layout: card.layout, per: card.per, group: card.group || null });
   };
   root.elanLiveCreatePanels = { open: open, close: closePanel, helpers: helpers };
 })(typeof window !== 'undefined' ? window : null);

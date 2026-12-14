@@ -810,6 +810,7 @@ test('«تعديل المحتوى» opens the same panel filled with what the ca
     assert.equal((await dlg.locator('h3').textContent()).trim(), 'تعديل محتوى السيكشن');
     assert.equal(await dlg.locator(COUNT).count(), 0, 'no number of cards to choose: the card exists');
     assert.equal(await dlg.locator('.ratioField').count(), 0, 'the size is changed from «أبعاد العنصر»');
+    assert.equal(await dlg.locator('.groupEditBox').count(), 0, 'a card on its own has no group container to edit');
     assert.match(await dlg.locator('.groupField').first().textContent(), /فورًا/, 'it says the change shows in the site at once');
     assert.equal(await dlg.locator('.sectionGrid input').nth(0).inputValue(), 'عروض الأسبوع');
     assert.equal(await dlg.locator('.sectionGrid input').nth(1).inputValue(), 'عروض');
@@ -828,6 +829,47 @@ test('«تعديل المحتوى» opens the same panel filled with what the ca
     assert.deepEqual(sent.section.filters, { brand: 'براند أ', min: 100 }); assert.deepEqual(sent.section.timer, { mode: 'duration', duration_hours: 48 });
     assert.deepEqual(await frame.evaluate(() => window.__forgot), ['x-old1'], 'the page forgot what it remembered of the section and draws it again from the catalog');
     assert.equal(await page.locator('dialog.sectionPanelClean').count(), 0, 'the panel closed');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+/* «تعديل المحتوى» on a card of a group edits the group's container too (owner, 11 Dec 2026): rows, one strip or full pages with dots, for all its cards. */
+test('«تعديل المحتوى» of a card in a group shows the group\'s way of showing its cards, and changing it changes the whole group in the page in one step', async () => {
+  const saved = { ref: 'x-old1', name: 'عروض الأسبوع', purpose: 'عروض', selection_mode: 'auto', filters: { brand: 'براند أ', min: 100 }, timer: null, items: [] };
+  const lib = { media: [], archive: [], savedElements: [], sectionGet: saved, updateOk: true, bodies: [] };
+  const { context, page, frame, errors, calls } = await openEditor(null, lib);
+  try {
+    const made = await frame.evaluate(() => window.ElanEditMode.execute('group.create', { cards: [{ ref: 'x-old1' }, { ref: 'x-old2' }, { ref: 'x-old3' }, { ref: 'x-old4' }], mode: 'grid', rows: 2 }));
+    const groupDef = () => frame.evaluate((g) => window.ElanEditMode.state().design.groups[g], made.group);
+    assert.deepEqual(await groupDef(), { mode: 'grid', rows: 2 });
+    await page.evaluate((g) => window.elanLiveEditContent({ id: 'x', sectionCard: { ref: 'x-old1', kind: 'section', group: { id: g, mode: 'grid', rows: 2, cards: 4 } } }), made.group);
+    await page.waitForTimeout(900);
+    const dlg = page.locator('dialog.sectionPanelClean'), box = dlg.locator('.groupEditBox');
+    assert.equal(await box.count(), 1, 'the group box is in the panel');
+    assert.equal(await box.locator('select').inputValue(), 'grid', 'it shows how the group is laid out now');
+    assert.equal(await box.locator('input[type=number]').inputValue(), '2');
+    assert.equal(await box.locator('label').nth(1).isVisible(), true, 'the rows are asked for a grid');
+    assert.equal(await dlg.locator(COUNT).count(), 0, 'the number of cards is still not here: the cards exist');
+    assert.match(await dlg.locator('.groupField').first().textContent(), /فورًا/, 'the note about the content showing at once is still the first note');
+    await box.locator('select').selectOption('pager');
+    assert.equal(await box.locator('label').nth(1).isVisible(), false, 'full pages have no rows');
+    assert.match(await box.locator('.notice').textContent(), /صفحة كاملة[\s\S]*نقطة[\s\S]*حفظ/, 'it says what the choice does and that «حفظ» keeps it');
+    await dlg.locator('.actions .primary').click();
+    await page.waitForTimeout(1500);
+    assert.ok(calls.includes('section.update') && !calls.includes('section.create'), 'the content is saved into the same record: ' + calls.join(','));
+    assert.deepEqual(await groupDef(), { mode: 'pager', rows: 1 }, 'the group of four is now full pages');
+    assert.equal(await frame.evaluate((g) => window.ElanEditMode.state().design.blocks.filter((b) => b.group === g).length, made.group), 4, 'all four cards are still in it');
+    assert.equal(await page.locator('dialog.sectionPanelClean').count(), 0, 'the panel closed');
+    await frame.evaluate(() => window.ElanEditMode.execute('history.undo', {}));
+    assert.deepEqual(await groupDef(), { mode: 'grid', rows: 2 }, 'one undo brings the old way back');
+
+    /* nothing changed in the group box: the group is left alone (no extra step) */
+    const steps = () => frame.evaluate(() => window.ElanEditMode.state().canUndo);
+    await page.evaluate((g) => window.elanLiveEditContent({ id: 'x', sectionCard: { ref: 'x-old1', kind: 'section', group: { id: g, mode: 'grid', rows: 2, cards: 4 } } }), made.group);
+    await page.waitForTimeout(900);
+    await page.locator('dialog.sectionPanelClean .actions .primary').click();
+    await page.waitForTimeout(1200);
+    assert.deepEqual(await groupDef(), { mode: 'grid', rows: 2 }, 'saving the content alone does not touch the group');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

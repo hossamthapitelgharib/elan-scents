@@ -69,7 +69,7 @@ test('«تعديل المحتوى» on it changes only the layout (one undo step
   await assert.rejects(() => b.mode.execute('perfumes.layout', { id: made.elementId, layout: 'wall', per: 2 }));
   await assert.rejects(() => b.mode.execute('perfumes.layout', { id: sec.elementId, layout: 'strip', per: 2 }), /مش كارت عطر/);
   /* what the menu is told about the selected block (the page's elements are not drawn in this fixture): info() builds sectionCard from the block itself */
-  assert.match(read('edit-mode.js'), /sectionCard: blk && \(isMediaCard\(blk\) \|\| isPerfumesCard\(blk\)\) \? \{ ref: blk\.ref, kind: blk\.kind, id: blk\.id, layout: blk\.layout, per: blk\.per \} : null/);
+  assert.match(read('edit-mode.js'), /sectionCard: blk && \(isMediaCard\(blk\) \|\| isPerfumesCard\(blk\)\) \? \{ ref: blk\.ref, kind: blk\.kind, id: blk\.id, layout: blk\.layout, per: blk\.per, group: groupInfo\(blk\) \} : null/);
   const info = { id: made.elementId, kind: 'block', type: 'smart', isBlock: true, sectionCard: { ref: 'x-pc1', kind: 'perfumes', id: made.elementId, layout: 'rows', per: 2 } };
   const ids = plain(b.tools.menu(info).map((t) => t.id));
   assert.ok(ids.includes('edit_content'), '«تعديل المحتوى» is in its menu');
@@ -107,5 +107,5 @@ test('the panel source: a display box with the three ways, the number and the co
 });
 
 test('the page accepts the layout action from the editor window (the bridge keeps a list of actions)', () => {
-  assert.match(read('elan-host-bridge.js'), /'group\.create','perfumes\.layout','section\.refresh'/);
+  assert.match(read('elan-host-bridge.js'), /'group\.create','group\.update','perfumes\.layout','section\.refresh'/);
 });
