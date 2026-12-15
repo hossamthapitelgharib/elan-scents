@@ -75,6 +75,12 @@ test('counts products in the store\'s own order, the best place wins, and says w
   assert.ok(!best.z && !best.f, 'a "Hot Sales" section or a "Top Rated" label flags nothing');
   const sum = lines.find((l) => l.startsWith('SUM|emarati-scents|'));
   assert.equal(sum, 'SUM|emarati-scents|flagged=5|accepted=2|accepted_available=1|refused=3|perfumes=2|brands=2|brand_list=Brand A;Brand C');
+  // the minimal door item: the flag and the place, with price and availability, and nothing else (a field not sent is not touched)
+  const door = lines.filter((l) => l.startsWith('DOOR|')).map((l) => ({ store: l.split('|')[1], item: JSON.parse(l.split('|').slice(2).join('|')) }));
+  assert.equal(door.length, 3, 'only the accepted flagged products');
+  const dc = door.find((d) => d.item.name === 'Name C').item;
+  assert.deepEqual(dc, { brand: 'Brand C', name: 'Name C', size_ml: 50, price: 300, available: false, product_url: 'https://emaratiscents.com/products/c', best_seller: true, best_seller_rank: 1 });
+  for (const d of door) assert.deepEqual(Object.keys(d.item).filter((k) => !['brand', 'name', 'size_ml', 'price', 'available', 'product_url', 'best_seller', 'best_seller_rank'].includes(k)), []);
   assert.equal(lines.find((l) => l.startsWith('SUM|afnan-egypt|')), 'SUM|afnan-egypt|flagged=1|accepted=1|accepted_available=1|refused=0|perfumes=1|brands=1|brand_list=Afnan');
 });
 

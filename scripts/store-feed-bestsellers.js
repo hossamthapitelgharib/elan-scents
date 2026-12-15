@@ -11,14 +11,15 @@
            OUT|<store>|<handle>|<title>|products=<n>                    a section that has a best-sellers-looking word but is NOT accepted (the owner's exclusions and "contains" names)
            TAG|<store>|<label>|products=<n>                             a label (tag) the word list accepts
            BEST|<store>|<handle>|rank=<n|->|via=<sections / labels>|avail=<0|1>|accepted=<yes|no:<reason>>|<brand>|<name>|<size>
+           DOOR|<store>|<json>                                          the minimal item for the ONE door (brand, name, size, price, available, product_url, best_seller, best_seller_rank) of an accepted flagged product
            SUM|<store>|flagged=<n>|accepted=<n>|accepted_available=<n>|refused=<n>|perfumes=<n>|brands=<n>|brand_list=<a;b;c>   */
 const fs = require('fs');
 const path = require('path');
 const { describeProduct } = require('../lib/catalog-describe.js');
 
 const STORES = [
-  { slug: 'emarati-scents', name: 'Emarati Scents', base: 'https://emaratiscents.com', rej: 'emarati' },
-  { slug: 'afnan-egypt', name: 'Afnan Egypt', base: 'https://egypt.afnan.com', rej: 'afnan' }
+  { slug: 'emarati-scents', name: 'Emarati Scents', base: 'https://emaratiscents.com' },
+  { slug: 'afnan-egypt', name: 'Afnan Egypt', base: 'https://egypt.afnan.com' }
 ];
 const FEEDS = process.env.FEEDS_DIR || 'feeds';
 const UA = { 'user-agent': 'Mozilla/5.0 (compatible; elan-catalog-check)', accept: 'application/json' };
@@ -50,7 +51,7 @@ function readItems() {
   if (!file || !fs.existsSync(file)) return { accepted, refused, have: false };
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     if (line.startsWith('ITEM|')) {
-      try { const a = JSON.parse(line.slice(5)); accepted.set(a[6], { brand: a[0], name: a[1], size: a[2], avail: a[4] === 1, store: a[7] }); } catch (_) { /* skip */ }
+      try { const a = JSON.parse(line.slice(5)); accepted.set(a[6], { brand: a[0], name: a[1], size: a[2], price: a[3], avail: a[4] === 1, store: a[7] }); } catch (_) { /* skip */ }
     } else if (line.startsWith('REJ|')) {
       const p = line.split('|'); // REJ|store|handle|reasons|title
       refused.set(p[2], p[3] || 'other');
@@ -129,6 +130,13 @@ function readFeedTags(slug) {
       let verdict = 'unknown';
       if (have) verdict = it ? 'yes' : 'no:' + (refused.get(h) || 'not in the trial rules output');
       if (it) { acc++; if (it.avail) accAvail++; perfumes.add(it.brand + '||' + it.name); brands.add(it.brand); } else if (have) ref++;
+      // what the ONE door takes for this product, carrying ONLY what the load changes: the flag and the place (the store's own words) beside the price and availability the door always needs.
+      // No gender, no description, no picture: a field not sent is not touched. Printed so the load can be tried and made from exactly these lines; this script itself writes nothing.
+      if (it) {
+        const door = { brand: it.brand, name: it.name, size_ml: it.size, price: it.price, available: it.avail, product_url: st.base + '/products/' + h, best_seller: true };
+        if (d.bestSellerRank !== null) door.best_seller_rank = d.bestSellerRank;
+        console.log('DOOR|' + st.slug + '|' + JSON.stringify(door));
+      }
       console.log(['BEST', st.slug, clean(h), 'rank=' + (d.bestSellerRank == null ? '-' : d.bestSellerRank), 'via=' + via, 'avail=' + (it ? (it.avail ? 1 : 0) : '?'),
         'accepted=' + verdict, it ? clean(it.brand) : '', it ? clean(it.name) : '', it ? it.size : ''].join('|'));
     }
