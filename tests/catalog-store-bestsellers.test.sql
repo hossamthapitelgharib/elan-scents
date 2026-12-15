@@ -6,9 +6,11 @@
 --     own best-sellers section, 1 = first). Said now replaces what was kept; absent leaves it alone; a place alone says "in it"; a bad value never refuses the item
 --     (price and stock are saved, the mark is skipped, the answer says flag_invalid);
 --   * a perfume that waits for its brand card keeps the mark and gets it when the card is made;
---   * the sales rank of Masterpieces: real figures first, then the perfumes the stores' sections name, by the best place any store gives them (ties share a rank,
---     a mark without a place last); a perfume must be OFFERED (available, synced, priced, active store) and the mark counts only on an eligible offer, but not only
---     on the cheapest one; a sold-out offer, an inactive store and an unmarked perfume get no sales rank;
+--   * the sales rank of Masterpieces, as the owner's bar of 13 Dec 2026 changed it (supabase/migrations/20261214062904_best_seller_platform_bar.sql, tested with it below): first the
+--     perfumes ONE size of which the platform sold MORE than 50 bottles of (exactly 50 does not pass), then the perfumes a store sent a sales figure for, then the perfumes the
+--     stores' sections name, by the best place any store gives them (ties share a rank, a mark without a place last); a perfume under the bar that no store names has no sales rank;
+--     a perfume must be OFFERED (available, synced, priced, active store) and the mark counts only on an eligible offer, but not only on the cheapest one; a sold-out offer, an
+--     inactive store and an unmarked perfume get no sales rank;
 --   * views, searches and RATINGS are not touched by any of it;
 --   * only the platform writes the mark and its place: a store member (who has table-level write on his own rows) is refused by the guard, on update and on insert.
 begin;
@@ -32,7 +34,7 @@ declare
   v_brand text := 'Zzbest ' || v_tag;
   v_nocard text := 'Zznobestcard ' || v_tag;
   v_brand_id uuid;
-  v_res jsonb; v_row record; v_n integer; v_base integer;
+  v_res jsonb; v_row record; v_n integer; v_base integer; v_pass integer; v_fig integer;
   v_size uuid;
   s_one uuid; s_two uuid; s_three uuid; s_four uuid; s_five uuid; s_six uuid; s_seven uuid; s_eight uuid; s_nine uuid; s_ten uuid;
   p_one uuid; p_two uuid; p_three uuid; p_four uuid; p_five uuid; p_six uuid; p_seven uuid; p_eight uuid; p_nine uuid; p_ten uuid;
@@ -119,7 +121,8 @@ begin
   -- 3. The sales rank of Masterpieces.
   --    one (A, place 2)            two (A, place 1)            three (A, marked, no place)      four (A place 5 + B place 1)
   --    five (A, said "not in it")  six (A, place 1, SOLD OUT)  seven (store C, inactive, place 1) eight (A cheapest and unmarked, B dearer, marked place 4)
-  --    nine (real sales 9, not marked)                          ten (real sales 7, A place 1)
+  --    nine (the platform sold 60 of ONE size, not marked)      ten (the platform sold exactly 50 of one size, A place 1)
+  --    five also has platform sales (30, under the bar) and one also has a figure a store sent (8)
   -----------------------------------------------------------------------------------------------------------------------
   v_res := public.catalog_receive_items(v_a, jsonb_build_array(
     pg_temp.item(v_brand, 'RANK ONE', 900,   '{"best_seller": true, "best_seller_rank": 2}'),
@@ -152,35 +155,45 @@ begin
   perform pg_temp.must(p_one is not null and p_two is not null and p_three is not null and p_four is not null and p_five is not null and p_six is not null
                        and p_seven is not null and p_eight is not null and p_nine is not null and p_ten is not null, 'all the perfumes exist');
 
-  -- real sales figures for nine (9) and ten (7): they come first
-  insert into public.product_stats (product_id, sales_count, sales_source) values (p_nine, 9, 'customers'), (p_ten, 7, 'customers')
-  on conflict (product_id) do update set sales_count = excluded.sales_count, sales_source = excluded.sales_source;
+  -- the platform's own sales in public.product_stats: nine sold 60 of one size (more than the bar), ten sold exactly 50 of one size (the bar is "more than": it does not pass, only
+  -- its place in A's section speaks for it), five sold 30 (under the bar and unmarked: no sales rank at all), one has a figure a store sent (8)
+  insert into public.product_stats (product_id, sales_count, sales_source, platform_top_size_units) values
+    (p_nine, 60, 'customers', 51), (p_ten, 50, 'customers', 50), (p_five, 30, 'customers', 30), (p_one, 8, 'store_catalog', 0)
+  on conflict (product_id) do update set sales_count = excluded.sales_count, sales_source = excluded.sales_source, platform_top_size_units = excluded.platform_top_size_units;
+  perform pg_temp.must(private.best_seller_platform_bar() = 50, 'the bar is 50');
 
-  select count(*)::integer into v_n from public.product_stats s
-   where s.sales_source is not null and s.product_id in (select o.product_id from private.fn_catalog_public_platform_offers() o);
-  perform pg_temp.must(v_n >= 2, 'at least the two perfumes with figures are offered and counted: ' || v_n);
-  v_base := v_n;
+  select count(*)::integer into v_pass from public.product_stats s
+   where s.platform_top_size_units > private.best_seller_platform_bar() and s.product_id in (select o.product_id from private.fn_catalog_public_platform_offers() o);
+  perform pg_temp.must(v_pass >= 1, 'at least nine passed the bar and is offered: ' || v_pass);
+  select count(*)::integer into v_fig from public.product_stats s
+   where s.platform_top_size_units <= private.best_seller_platform_bar() and s.sales_source in ('store_catalog', 'combined')
+     and s.product_id in (select o.product_id from private.fn_catalog_public_platform_offers() o);
+  perform pg_temp.must(v_fig >= 1, 'at least one has a figure a store sent and is offered: ' || v_fig);
+  v_base := v_pass + v_fig;
 
   create temp table rk on commit drop as select * from public.storefront_product_rankings where product_id in
     (p_one, p_two, p_three, p_four, p_five, p_six, p_seven, p_eight, p_nine, p_ten);
 
   perform pg_temp.must((select sales_rank from rk where product_id = p_nine) = (select count(*) + 1 from public.storefront_product_rankings r2
-                         join public.product_stats s2 on s2.product_id = r2.product_id where s2.sales_count > 9 and s2.sales_source is not null)
-                       and (select sales_source from rk where product_id = p_nine) = 'customers', 'real figures keep their own rank and source');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_ten) > (select sales_rank from rk where product_id = p_nine)
-                       and (select sales_source from rk where product_id = p_ten) = 'customers',
-    'a perfume with real figures keeps its figures rank even when a store marks it too (ten: 7 sales, marked place 1)');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_two) = v_base + 1, 'the first perfume of a store section comes right after the real figures: ' ||
+                         join public.product_stats s2 on s2.product_id = r2.product_id where s2.platform_top_size_units > private.best_seller_platform_bar() and s2.sales_count > 60)
+                       and (select sales_source from rk where product_id = p_nine) = 'customers', 'a perfume with ONE size above the bar comes first, by its figure and with its source');
+  perform pg_temp.must((select sales_rank from rk where product_id = p_one) = v_pass + (select count(*) + 1 from public.storefront_product_rankings r2
+                         join public.product_stats s2 on s2.product_id = r2.product_id where s2.platform_top_size_units <= private.best_seller_platform_bar()
+                           and s2.sales_source in ('store_catalog', 'combined') and s2.sales_count > 8)
+                       and (select sales_source from rk where product_id = p_one) = 'store_catalog',
+    'a figure a store sent comes after the perfumes that passed the bar and before the stores'' sections (one: figure 8, also marked place 2)');
+  perform pg_temp.must((select sales_rank from rk where product_id = p_ten) = v_base + 1 and (select sales_source from rk where product_id = p_ten) = 'store_catalog',
+    'exactly 50 bottles of a size does not pass (the bar is MORE than 50): ten speaks only through its place in A''s section, shared with two and four');
+  perform pg_temp.must((select sales_rank from rk where product_id = p_two) = v_base + 1, 'the first perfume of a store section comes right after the perfumes above it: ' ||
     coalesce((select sales_rank::text from rk where product_id = p_two), 'null') || ' vs ' || v_base);
   perform pg_temp.must((select sales_source from rk where product_id = p_two) = 'store_catalog', 'its source says the stores'' catalogs');
   perform pg_temp.must((select sales_rank from rk where product_id = p_four) = v_base + 1, 'the best place any store gives counts (four: place 5 at A, place 1 at B) and ties share the rank');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_one) = v_base + 3, 'place 2 follows two tied at 1 (a tie shares the rank, the next is 3 after it)');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_eight) = v_base + 4, 'the mark counts on an eligible offer that is NOT the cheapest (eight: B is dearer than A)');
+  perform pg_temp.must((select sales_rank from rk where product_id = p_eight) = v_base + 4, 'place 4 follows three tied at 1 (and the mark counts on an eligible offer that is NOT the cheapest: eight, B is dearer than A)');
   perform pg_temp.must((select sales_rank from rk where product_id = p_three) = v_base + 5, 'a mark without a place comes after those that have one');
   perform pg_temp.must(not exists (select 1 from rk where product_id in (p_five, p_six, p_seven) and sales_rank is not null),
-    'unmarked, sold out and inactive-store perfumes get no sales rank');
+    'a perfume under the bar that no store names (five: 30 bottles), a sold-out one and an inactive-store one get no sales rank');
   perform pg_temp.must(not exists (select 1 from rk where views_rank is not null or searches_rank is not null or rating_rank is not null or views_source is not null or searches_source is not null or rating_source is not null),
-    'views, searches and ratings are not touched by the stores'' sections');
+    'views, searches and ratings are not touched by the stores'' sections or the bar');
 
   -- availability is the same rule as the shelf: a marked offer that sells out leaves the chip, and returns when it is back
   update public.store_products set is_available = false where store_id = v_a and product_size_id = private.catalog_size_id(v_brand_id, 'RANK TWO', 100);
@@ -190,7 +203,7 @@ begin
   -- a store that stops being active no longer speaks for its perfumes
   update public.stores set status = 'inactive' where id = v_b;
   perform pg_temp.must((select sales_rank from public.storefront_product_rankings where product_id = p_two) = v_base + 1
-                       and (select sales_rank from public.storefront_product_rankings where product_id = p_one) = v_base + 2
+                       and (select sales_rank from public.storefront_product_rankings where product_id = p_ten) = v_base + 1
                        and (select sales_rank from public.storefront_product_rankings where product_id = p_four) = v_base + 3
                        and (select sales_rank from public.storefront_product_rankings where product_id = p_three) = v_base + 4,
     'four keeps only store A''s place 5 when store B stops being active, and the others move up');
