@@ -160,6 +160,10 @@ for (const size of H.WIDTHS) {
       assert.ok(Math.abs(Math.abs(m.page2) - m.strip.w) < 2 && Math.abs(m.page1) < 2, 'a page is as wide as the strip, so the next page is a whole strip away');
       const across = m.first[0].l - m.first[1].l - m.first[1].w, down = m.first[3].t - m.first[0].t - m.first[0].h;
       assert.ok(Math.abs(across - m.gap) <= 1 && Math.abs(down - m.rgap) <= 1.5 && Math.abs(m.gap - m.rgap) < 0.5, 'the gap across (' + across.toFixed(1) + ') is the gap down (' + down.toFixed(1) + ')');
+      /* owner, 14 Dec 2026: «المسافات البينية بين صفوف وعمدان كروت البراندات… نفس المقاس الحالي بين كروت العطور» (--cg, the gap the perfume cards keep), and «تظل ثابتة لا تتأثر بتغير مقاس كروت البراندات» */
+      const cg = await page.evaluate(() => { const p = document.createElement('div'); p.style.cssText = 'position:absolute;visibility:hidden;width:var(--cg)'; document.body.appendChild(p); const w = p.getBoundingClientRect().width; p.remove(); return w; });
+      assert.ok(cg >= 8, 'the gap of the perfume cards was read (' + cg + ')');
+      assert.ok(Math.abs(across - cg) <= 1 && Math.abs(down - cg) <= 1.5, 'the gaps between the brand cards are the gap between the perfume cards (' + cg.toFixed(1) + '): across ' + across.toFixed(1) + ', down ' + down.toFixed(1));
       if (size.width <= 480) assert.ok(m.first[0].w >= 100 && m.first[0].w <= 125, 'on a phone three cards share the width: about 108px each (' + m.first[0].w + ')');
 
       /* a dot turns to its page, and the lit dot follows the strip */
@@ -183,13 +187,17 @@ for (const size of H.WIDTHS) {
       assert.equal([...new Set(after.first.map((c) => Math.round(c.t)))].length, 3, 'still three rows (no card was made to span two cells)');
       const down2 = after.first[3].t - after.first[0].t - after.first[0].h, across2 = after.first[0].l - after.first[1].l - after.first[1].w;
       assert.ok(Math.abs(down2 - down) <= 1.5 && Math.abs(across2 - across) <= 1, 'a lower card does not leave a wider gap: down ' + down.toFixed(1) + ' -> ' + down2.toFixed(1) + ', across ' + across.toFixed(1) + ' -> ' + across2.toFixed(1));
+      assert.ok(Math.abs(down2 - cg) <= 1.5 && Math.abs(across2 - cg) <= 1, 'and the gaps are still the perfume cards\' gap after the size was edited: ' + down2.toFixed(1) + ' / ' + across2.toFixed(1) + ' (' + cg.toFixed(1) + ')');
 
-      /* while no store is connected the sentence stands under each card, and the row below starts under it */
+      /* while no store is connected the sentence is written on the foot of each card, inside it (owner, 14 Dec 2026): the row below does not move for it, so the gap down is still the gap between perfume cards */
       await page.evaluate(() => { DATA_READY = true; PERFUMES.length = 0; render(); });
       await page.waitForFunction(() => document.querySelectorAll('#brands .brpage .card.brandc .st').length > 0);
       await H.quiet(page);
       const waiting = await read();
-      assert.ok(waiting.first[3].t - waiting.first[0].t - waiting.first[0].h > down + 20, 'the row below leaves room for the sentence under a card');
+      const downW = waiting.first[3].t - waiting.first[0].t - waiting.first[0].h;
+      assert.ok(Math.abs(downW - cg) <= 1.5, 'the row below does not leave extra room for the sentence: ' + downW.toFixed(1) + ' (' + cg.toFixed(1) + ')');
+      const inside = await page.evaluate(() => Array.from(document.querySelectorAll('#brands .brpage .card.brandc')).slice(0, 9).map((c) => { const r = c.getBoundingClientRect(), s = c.querySelector('.st'), sr = s && s.getBoundingClientRect(); return !!sr && sr.width > 0 && sr.top >= r.top - 0.5 && sr.bottom <= r.bottom + 0.5 && sr.left >= r.left - 0.5 && sr.right <= r.right + 0.5; }));
+      assert.ok(inside.length === 9 && inside.every(Boolean), 'the sentence is drawn inside its card: ' + JSON.stringify(inside));
       await page.evaluate(() => { DATA_READY = false; render(); });
       await H.quiet(page);
 
@@ -210,6 +218,7 @@ for (const size of H.WIDTHS) {
       assert.ok(Math.abs(pg.cs[0].w / pg.cs[0].h - 110 / 66) < 0.05, 'the shape picked on the home page is the shape here');
       assert.ok(Math.abs(pg.cs[0].w - after.first[0].w) <= 1 || size.width > 480, 'the same size as on the home page (a phone)');
       assert.ok(Math.abs((pg.cs[3].t - pg.cs[0].t - pg.cs[0].h) - pg.rgap) <= 1.5, 'the gap down is the gap across here too');
+      assert.ok(Math.abs(pg.gap - cg) <= 1 && Math.abs(pg.rgap - cg) <= 1, 'and on the page of Brands the gaps are the perfume cards\' gap too (' + pg.gap + ' / ' + pg.rgap + ' against ' + cg.toFixed(1) + ')');
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   });

@@ -1,7 +1,7 @@
 'use strict';
 /* Owner, 2026-11-21: the FRAME is the fixed thing and the picture (or video) adapts to it. A card or a banner keeps the size the page gives it (the same for every card of a kind), and the
    picture is resized, larger or smaller, to that width and height so it fills the whole frame: nothing is cut, no colour is made up behind it. A 9:16 picture in a 4:3 card fills the 4:3.
-   Brand cards: the card is the picture alone, the name and the «awaiting the stores» sentence are written below it, and the sentence is only written while no store catalog is linked.
+   Brand cards: the card is the picture alone, the name (editor only) and the «awaiting the stores» sentence are written on its foot, INSIDE it (owner, 14 Dec 2026: so the gap between two rows is the perfume cards' gap whatever the card's size), and the sentence is only written while no store catalog is linked.
    Real Chromium, made-up pictures. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ const settle = (page, ms) => page.waitForTimeout(ms || 300);
 const box = (r) => ({ w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 });
 
 for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
-  test('brand cards at ' + size.width + 'px: every card has the same frame whatever its picture\'s shape, the picture fills it, the name and the sentence are under it', async () => {
+  test('brand cards at ' + size.width + 'px: every card has the same frame whatever its picture\'s shape, the picture fills it, the sentence is on its foot inside it', async () => {
     const { context, page, errors } = await visit(size);
     try {
       await page.evaluate(() => {
@@ -41,15 +41,16 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
       });
       await settle(page);
       const cards = await page.evaluate(() => Array.from(document.querySelectorAll('#brands .card')).map((c) => {
-        const r = c.getBoundingClientRect(), cap = c.querySelector('.bcap').getBoundingClientRect(), h4 = c.querySelector('h4').getBoundingClientRect(), cs = getComputedStyle(c);
-        return { w: r.width, h: r.height, bgSize: cs.backgroundSize, bgRepeat: cs.backgroundRepeat, capTop: cap.top - r.bottom, h4Top: h4.top - r.bottom, h4W: h4.width, bgColor: cs.backgroundColor, sentence: (c.querySelector('.st') || {}).textContent || '', shape: c.style.getPropertyValue('--cr') };
+        const r = c.getBoundingClientRect(), cap = c.querySelector('.bcap').getBoundingClientRect(), h4 = c.querySelector('h4').getBoundingClientRect(), cs = getComputedStyle(c), st = c.querySelector('.st'), sr = st && st.getBoundingClientRect();
+        return { w: r.width, h: r.height, bgSize: cs.backgroundSize, bgRepeat: cs.backgroundRepeat, capInside: cap.top >= r.top - 0.5 && cap.bottom <= r.bottom + 0.5, stInside: !!sr && sr.width > 0 && sr.top >= r.top - 0.5 && sr.bottom <= r.bottom + 0.5 && sr.left >= r.left - 0.5 && sr.right <= r.right + 0.5, below: parseFloat(cs.marginBottom), h4W: h4.width, bgColor: cs.backgroundColor, sentence: (st || {}).textContent || '', shape: c.style.getPropertyValue('--cr') };
       }));
       assert.equal(cards.length, 4);
       cards.forEach((c, i) => {
         assert.ok(Math.abs(c.w - cards[0].w) < 1 && Math.abs(c.h - cards[0].h) < 1, 'every brand card has the same frame, whatever its picture: ' + JSON.stringify(cards.map(box)));
         assert.equal(c.shape, '', 'the frame does not take the picture\'s shape');
-        assert.ok(c.capTop >= 0 && c.h4Top >= 0, 'the name sits below the card, not inside it: ' + JSON.stringify([c.capTop, c.h4Top]));
-        assert.match(c.sentence, /بانتظار ربط كتالوج المتاجر/, 'while no store has linked its catalog, the sentence is written (under the card)');
+        assert.ok(c.capInside && c.stInside, 'the caption is on the foot of the card, inside it: it takes no room under the card, so the row gap is the perfume cards\' gap');
+        assert.ok(c.below < 1, 'and the card keeps no margin for it: ' + c.below);
+        assert.match(c.sentence, /بانتظار ربط كتالوج المتاجر/, 'while no store has linked its catalog, the sentence is written (on the card)');
         assert.ok(c.h4W <= 1.5, 'the brand name is not drawn for visitors (owner, 22 Nov 2026), it is still in the card: width ' + c.h4W);
         assert.equal(c.bgColor, 'rgb(255, 255, 255)', 'a brand card is a white card');
         if (i < 3) { assert.equal(c.bgSize, 'contain', 'a logo shows whole on its white card: never stretched (squeezed Armaf, Amouage, Maison Alhambra, Lattafa), never cut'); assert.equal(c.bgRepeat, 'no-repeat'); }
@@ -205,19 +206,20 @@ test('a card the owner gave a size in the editor keeps the width AND the height 
   } finally { await context.close(); }
 });
 
-test('while the page is being edited the brand names show under their cards as before (the editor marks the page <html class="elan-editing">)', async () => {
+test('while the page is being edited the brand names show on the foot of their cards, inside them, and take no room under them (the editor marks the page <html class="elan-editing">)', async () => {
   const { context, page } = await visit(H.WIDTHS[0]);
   try {
     await page.evaluate(() => { window.BR = ['AMOUAGE', 'ARMAF']; window.PERFUMES = [{ id: 'size-1', name: 'Test', brand: 'AMOUAGE' }]; window.DATA_READY = true; render(); });
-    const name = () => page.evaluate(() => { const c = document.querySelector('#brands .card'), h = c.querySelector('h4').getBoundingClientRect(), r = c.getBoundingClientRect(); return { w: h.width, h: h.height, below: h.top - r.bottom, gap: parseFloat(getComputedStyle(c).marginBottom), row: parseFloat(getComputedStyle(c.parentElement).rowGap) || 0, text: c.querySelector('h4').textContent }; });
+    const name = () => page.evaluate(() => { const c = document.querySelector('#brands .card'), h = c.querySelector('h4').getBoundingClientRect(), r = c.getBoundingClientRect(); return { w: h.width, h: h.height, inside: h.top >= r.top - 0.5 && h.bottom <= r.bottom + 0.5, gap: parseFloat(getComputedStyle(c).marginBottom), row: parseFloat(getComputedStyle(c.parentElement).rowGap) || 0, text: c.querySelector('h4').textContent }; });
+    const cg = await page.evaluate(() => { const p = document.createElement('div'); p.style.cssText = 'position:absolute;visibility:hidden;width:var(--cg)'; document.body.appendChild(p); const w = p.getBoundingClientRect().width; p.remove(); return w; });
     const visitor = await name();
     assert.ok(visitor.w <= 1.5 && visitor.text === 'AMOUAGE', 'a visitor sees no name, and the name is still there: ' + JSON.stringify(visitor));
-    assert.ok(visitor.gap < 30, 'no room is kept under the card for a name that is not drawn: ' + visitor.gap);
+    assert.ok(visitor.gap < 1, 'no room is kept under the card for a name that is not drawn: ' + visitor.gap);
     await page.evaluate(() => document.documentElement.classList.add('elan-editing'));
     const editor = await name();
-    assert.ok(editor.w > 30 && editor.below >= 0, 'the editor shows the name under the card: ' + JSON.stringify(editor));
-    /* the cards sit in pages whose row gap is the gap between brands: the room under a card is its margin plus that gap, and it has to hold the name (the brand pages, 13 Dec 2026) */
-    assert.ok(editor.gap + editor.row >= editor.below + editor.h + 4, 'and keeps the room for it: ' + JSON.stringify(editor));
+    assert.ok(editor.w > 30 && editor.inside, 'the editor shows the name on the foot of the card, inside it: ' + JSON.stringify(editor));
+    /* owner, 14 Dec 2026: the gap between two rows of brand cards is the perfume cards\' gap, in the editor too, so a name must not push the next row down */
+    assert.ok(editor.gap < 1 && Math.abs(editor.row - cg) <= 1, 'and it takes no room under the card, the row gap stays the perfume cards\' gap (' + cg.toFixed(1) + '): ' + JSON.stringify(editor));
   } finally { await context.close(); }
 });
 

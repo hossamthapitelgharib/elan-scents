@@ -125,4 +125,27 @@ async function quiet(page, frame, options) {
   }
 }
 
-module.exports = { SITE, WIDTHS, loadPlaywright, startServer, openContext, watchErrors, safeFulfill, loginAsOwner, quiet };
+/* A finger on a touch screen (a real touch sequence through the browser, not a scrollLeft written by a script): from the middle of (x, y), dx px in `steps` moves, `gapMs` apart. dx > 0 is a finger
+   moving right, which on this right-to-left page turns to the NEXT page or card. */
+const touchSessions = new WeakMap();
+async function touchSwipe(page, x, y, dx, steps, gapMs) {
+  let cdp = touchSessions.get(page);
+  if (!cdp) { cdp = await page.context().newCDPSession(page); touchSessions.set(page, cdp); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / steps, y }] }); await new Promise((r) => setTimeout(r, gapMs)); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+/* Waits until `read()` (evaluated in the page) has said the same thing for `quietMs`, and returns it: a swipe that is still gliding to its stop is not read half way. */
+async function settled(page, read, arg, opts) {
+  const quietMs = (opts && opts.quietMs) || 400, timeout = (opts && opts.timeout) || 5000, t0 = Date.now();
+  let last = JSON.stringify(await page.evaluate(read, arg)), since = Date.now();
+  for (;;) {
+    await page.waitForTimeout(60);
+    const now = JSON.stringify(await page.evaluate(read, arg));
+    if (now !== last) { last = now; since = Date.now(); } else if (Date.now() - since >= quietMs) return JSON.parse(now);
+    if (Date.now() - t0 > timeout) return JSON.parse(now);
+  }
+}
+
+module.exports = { SITE, WIDTHS, loadPlaywright, startServer, openContext, watchErrors, safeFulfill, loginAsOwner, quiet, touchSwipe, settled };

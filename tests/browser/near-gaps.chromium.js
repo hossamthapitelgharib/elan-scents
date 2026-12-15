@@ -65,13 +65,14 @@ for (const size of H.WIDTHS) {
     try {
       const m = await page.evaluate(() => {
         const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { t: r.top + scrollY, b: r.bottom + scrollY }; };
+        const textBottom = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect().bottom + scrollY; };
         const q = (s, root) => (root || document).querySelector(s), pf = (blockId) => R(q('.elan-block[data-elan-id="' + blockId + '"] .card.pf'));
         const cards = Array.from(document.querySelectorAll('#cats .cb > .card'));
         return {
           near: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--elan-near-gap')),
           master: { card: R(q('#master .card.msel')), pf: R(q('#master .strip .card.pf')) },
-          intro: { title: R(q('#intro .magic h2')), arrow: R(q('#intro .sub')), pf: pf('x-pi') },
-          fresh: { title: R(q('#new h3')), arrow: R(q('#new .sub')), card: R(q('#new .strip .card')) },
+          intro: { title: R(q('#intro .magic h2')), titleText: textBottom(q('#intro .magic h2')), arrow: R(q('#intro .sub')), pf: pf('x-pi') },
+          fresh: { title: R(q('#new h3')), titleText: textBottom(q('#new h3')), arrow: R(q('#new .sub')), card: R(q('#new .strip .card')) },
           cats: { last: R(cards[cards.length - 1]), pf: pf('x-pc') },
           occ: { card: R(q('#occ .strip .card')), pf: pf('x-po') },
           shown: { soon: getComputedStyle(q('#soon')).display }
@@ -81,11 +82,36 @@ for (const size of H.WIDTHS) {
       near(m.master.pf.t - m.master.card.b, m.near, 'Masterpieces card ↔ its strip');
       near(m.intro.arrow.t - m.intro.title.b, m.near, '«سحر الخليج بين يديك» ↔ its oval arrow');
       near(m.intro.pf.t - m.intro.arrow.b, m.near, 'the oval arrow ↔ the strip of perfumes under it');
-      near(m.fresh.arrow.t - m.fresh.title.b, m.near, '«وصل حديثًا» ↔ its oval arrow');
+      /* «وصل حديثًا» ↔ its arrow is «سحر الخليج» ↔ its arrow (owner, 14 Dec 2026): the h3 of a section carries an invisible 11px under its text that the h2 of #intro does not, so the two are compared from the TEXT of the title, not from the bottom of its box */
+      near(m.fresh.arrow.t - m.fresh.titleText, m.intro.arrow.t - m.intro.titleText, '«وصل حديثًا» ↔ its oval arrow is «سحر الخليج بين يديك» ↔ its oval arrow (title text to arrow)');
       near(m.fresh.card.t - m.fresh.arrow.b, m.near, 'the oval arrow ↔ the strip under it');
       near(m.cats.pf.t - m.cats.last.b, m.near, 'the card «للجنسين» ↔ the strip of perfumes under it');
       assert.equal(m.shown.soon, 'none', 'the test page has no «قريبًا» section, so the occasions strip is followed straight by the strip of perfumes');
       near(m.occ.pf.t - m.occ.card.b, m.near, 'the occasions card ↔ the strip of perfumes under it');
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
+/* The name under the title of Notes and of Occasions (owner, 14 Dec 2026: «المسافة بين عنوان السكاشن (ابداعات سبقت حضورها و لكل لحظة حكاية) وبين اسم الكارت أسفلها كما هي المسافة بين سحر الخليج بين يديك والسهم»):
+   the arrow stands 11px under the TEXT of its title; the name's line is pulled up so that its letters (which start about 6px under the top of their 26px line: 3-9px by which letters the name has)
+   stand there too. Measured from the text of the title (range rect), not from the bottom of its box, which has the invisible 11px of h3:after under it; so a title the owner makes bigger carries its name with it. */
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px the name under the title of Notes and of Occasions stands as far under the title\'s text as the arrow of «سحر الخليج بين يديك» does (the letters of the name, within the 3px their shapes change)', async () => {
+    const { context, page, errors } = await openHome(size);
+    try {
+      await page.evaluate(() => document.querySelectorAll('#main section.elan-nodata').forEach((s) => s.classList.remove('elan-nodata')));
+      const m = await page.evaluate(() => {
+        const textBottom = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect().bottom + scrollY; }, q = (s) => document.querySelector(s), top = (e) => e.getBoundingClientRect().top + scrollY;
+        return { arrow: top(q('#intro .sub')) - textBottom(q('#intro .magic h2')), ink: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--name-ink')),
+          names: ['notes', 'occ'].map((id) => ({ id, gap: top(q('#' + id + ' .strip-name')) - textBottom(q('#' + id + ' h3')), shown: q('#' + id).getBoundingClientRect().height > 0 })) };
+      });
+      assert.ok(m.arrow >= 8 && m.arrow <= 14, 'the arrow\'s distance from its title was read (' + m.arrow + 'px)');
+      assert.equal(m.ink, 6, 'the blank above the letters of a name (the average of the names) is the one the stylesheet takes off the margin');
+      for (const n of m.names) {
+        assert.ok(n.shown, n.id + ' is on the page');
+        assert.ok(Math.abs((n.gap + m.ink) - m.arrow) <= 3, 'the letters of the name under the title of ' + n.id + ' start as far under the text of the title as the arrow does: ' + JSON.stringify({ arrow: m.arrow, name: n }));
+      }
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   });

@@ -422,7 +422,7 @@ test('the brand cards are pages of three rows of three in one strip with a dot f
 });
 test('one «near» gap: title ↔ arrow ↔ strip, and a card ↔ the strip of perfumes under it, is what Masterpieces has, 10px (owner, 12 Dec 2026: «اجعل المسافة بين كارت ماستر بيسز وشريط العطور مقياسًا ثابتًا… بين كارت للجنسين وشريطه وكارت المناسبات وشريطه»)', () => {
   const css = read('style.css'), dl = read('design-layer.js');
-  assert.match(css, /:root \{ --elan-near-gap: 10px; \}/, 'one variable, the 10px that Masterpieces has between its card and its strip');
+  assert.match(css, /:root \{ --elan-near-gap: 10px;/, 'one variable, the 10px that Masterpieces has between its card and its strip');
   assert.match(css, /#main > section > \.sub \{ margin: var\(--elan-near-gap\) auto 0; \}/, 'the oval arrow is that far under its title and that far above its strip (no 16–18px under it any more)');
   assert.match(css, /#intro \.magic p\.sub \{[^}]*margin: var\(--elan-near-gap\) auto 0;[^}]*\}/, 'and so is the arrow of «سحر الخليج بين يديك» (in its one rule, which storefront-owner-tweaks reads as the last one for that selector)');
   assert.match(css, /#main > section \.strip \{ padding-top: var\(--elan-near-gap\); \}/, 'the strip starts that far under whatever is above it (Masterpieces card, the arrow)');
@@ -433,7 +433,7 @@ test('one «near» gap: title ↔ arrow ↔ strip, and a card ↔ the strip of p
 test('the cards of Notes and Occasions carry no writing and the name of the card in view shows above their strip, changing as it scrolls (owner, 12 Dec 2026: «احذف الكتابة من كروت النوتات والمناسبات… واسم الكارت الحالي يظهر تحت «إبداعات سبقت حضورها» / «لكل لحظة حكاية» فوق الكارت ويتغير بالاسكرول»)', () => {
   const css = read('style.css'), core = read('app-core.js');
   assert.match(css, /#notes \.strip \.card h4,\s*#notes \.strip \.card small,\s*#notes \.strip \.card \.st,\s*#occ \.strip \.card h4,[^{]*\{\s*position: absolute !important;[^}]*clip: rect\(0 0 0 0\) !important;/, 'the words on the cards are hidden visually, not deleted: a screen reader still reads them, and the pages of Notes and Occasions keep theirs');
-  assert.match(css, /\.strip-name \{\s*margin: var\(--elan-near-gap\) auto 0;\s*min-height: 26px;/, 'the name line keeps its height even while empty, so nothing under it moves when the name changes');
+  assert.match(css, /\.strip-name \{[^}]*margin: calc\(var\(--elan-near-gap\) - var\(--title-tail\) - var\(--name-ink\)\) auto 0;\s*min-height: 26px;/, 'the name line keeps its height even while empty, so nothing under it moves when the name changes (and since 14 Dec its margin takes off the title\'s invisible tail and the blank above the letters)');
   assert.match(core, /<div class="strip-name" aria-live="polite"><\/div>/, 'the line is announced politely to a screen reader');
   assert.match(core, /function nameStrips\(\)/, 'and a scroll of the strip rewrites it with the card nearest its middle');
   assert.match(read('tests/browser/strip-names.chromium.js'), /strip-name/, 'the browser test exists at three widths');
@@ -454,4 +454,40 @@ test('«تعديل المحتوى» on a card of a group also edits the group\'s
   assert.match(em, /case 'group\.update': return updateGroup\(p\);/, 'it is an action of the page');
   assert.match(bridge, /'group\.create',\s*'group\.update'/, 'the host lets it through');
   assert.match(read('tests/browser/panels.chromium.js'), /shows the group\\'s way of showing its cards, and changing it changes the whole group/, 'the browser test exists');
+});
+
+test('«وصل حديثًا» and the name under the titles of Notes and Occasions stand as far under their title as the arrow of «سحر الخليج بين يديك» does, measured from the TEXT of the title, which the h3\'s invisible 11px must not add to (owner, 14 Dec 2026: «اجعل المسافة بين وصل حديثا والسهم… كما هي المسافة بين سحر الخليج بين يديك والسهم»، «المسافة بين عنوان السكاشن وبين اسم الكارت أسفلها كما هي…»)', () => {
+  const css = read('style.css');
+  assert.match(css, /:root \{ --elan-near-gap: 10px; --title-tail: 11px; --name-ink: 6px; \}/, 'the tail the h3 keeps under its text (h3:after, 2px + 9px of margin, kept so no spacing moved when the gold line went) and the blank above the letters of a name are two numbers, not a guess in each rule');
+  assert.match(css, /#main > section > \.sub \{ margin: var\(--elan-near-gap\) auto 0; \}/, 'the arrow keeps the near gap under whatever stands above it');
+  assert.match(css, /#main > section > h3 \+ \.sub \{ margin-top: calc\(var\(--elan-near-gap\) - var\(--title-tail\)\); \}/, 'but under an h3 it takes the tail off, so «وصل حديثًا» ↔ its arrow reads as «سحر الخليج» ↔ its arrow (the h2 of #intro has no tail)');
+  assert.match(read('style-3.css'), /h3:after\{content:'';display:block;width:42px;height:2px;margin:9px auto 0;background:none/, 'the tail is still the one the number says (style-3.css, 2px + 9px of margin): a change there changes --title-tail with it');
+  const near = read('tests/browser/near-gaps.chromium.js');
+  assert.match(near, /title text to arrow/, 'the browser test compares the two arrows from the text of their titles');
+  assert.match(near, /stands as far under the title.{1,2}s text as the arrow of «سحر الخليج بين يديك» does/, 'and the names of Notes and Occasions the same, at three widths');
+});
+test('the brand cards keep the perfume cards\' gap across and down in the page, in the editor and while the sentence shows, whatever size the owner gives a card: the caption is written on the foot of the card, inside it (owner, 14 Dec 2026: «المسافات البينية بين صفوف وعمدان كروت البراندات… نفس المقاس الحالي بين كروت العطور… ولما اعدل مقاس كروت البراندات تظل ثابتة»)', () => {
+  const css = read('style.css');
+  assert.match(css, /:root \{ --brand-gap: var\(--cg\); \}/, 'the gap of the brand cards IS the gap of the perfume cards (--cg), not a number of its own');
+  assert.match(css, /#brands \.brpage \.card\.brandc \.bcap,\s*#view \.brands-grid \.card\.brandc \.bcap \{[^}]*top: auto;[^}]*bottom: 3px;/, 'the name (editor) and the «بانتظار ربط كتالوج المتاجر» sentence sit on the foot of the card...');
+  assert.doesNotMatch(css, /#brands \.brpage \.card\.brandc[^{]*\{[^}]*margin-bottom:\s*(26|32|54)px/, '...so no card keeps room under itself for them: a card never pushes the row under it down');
+  const sf = read('tests/browser/storefront.chromium.js'), cf = read('tests/browser/card-fit.chromium.js');
+  assert.match(sf, /the gaps between the brand cards are the gap between the perfume cards/, 'the browser test measures the gaps against --cg in the page');
+  assert.match(sf, /and the gaps are still the perfume cards.{1,2} gap after the size was edited/, 'after a size is edited');
+  assert.match(sf, /the row below does not leave extra room for the sentence/, 'while the sentence shows');
+  assert.match(sf, /on the page of Brands the gaps are the perfume cards.{1,2} gap too/, 'and on the page of Brands');
+  assert.match(cf, /it takes no room under the card, the row gap stays the perfume cards.{1,2} gap/, 'in the editor too');
+});
+test('a swipe turns exactly one page of brands, and one card of Notes or of Occasions, and the card stops in the middle under the title with its name above it (owner, 14 Dec 2026: «لما اسحب الصفحة يمين فالصفحة بالكامل تنسحب»، «الكارت يفرمل ويقف تحت العنوان وفوقه اسمه… ٥ سحبات لعرض الـ٥ كروت»)', () => {
+  const css = read('style.css'), core = read('app-core.js');
+  assert.match(css, /#brands \.bpager \.card \{ scroll-snap-align: none; \}/, 'the cards of a brand page are not stops: every card carries scroll-snap-align:center (style-3.css) and inside a snapping strip any descendant with a snap align is a stop, so the pager halted at the middle of a column, not at a page\'s edge (only a finger shows it)');
+  assert.match(css, /html #main #notes \.strip,\s*html #main #occ \.strip \{\s*scroll-snap-type: x mandatory;\s*padding-inline: var\(--strip-pad, 0px\);/, 'the strips of Notes and Occasions stop on a card...');
+  assert.match(css, /html #main #notes \.strip \.card,\s*html #main #occ \.strip \.card \{\s*scroll-snap-align: center;\s*scroll-snap-stop: always;/, '...in the middle, and a quick swipe does not run past the next one');
+  assert.match(core, /pad=function\(\)\{var c=strip\.querySelector\('\.card'\)[^}]*setProperty\('--strip-pad',v\)\}/, 'the strip carries half of what is left beside a card (--strip-pad, read from the card, which the owner may resize), so the first and the last card can reach the middle');
+  assert.match(read('style-3.css'), /\n\.strip\{[^}]*scroll-snap-type:none;/, 'the perfume strips keep the free scroll of 13 Dec');
+  const t = read('tests/browser/swipe-pages.chromium.js');
+  assert.match(t, /Input\.dispatchTouchEvent|touchSwipe/, 'the browser test uses a real touch sequence, not a scrollLeft written by a script');
+  assert.match(t, /every swipe, short or long, slow or quick, turns exactly one whole page/, 'for the brand pages');
+  assert.match(t, /the strip stops on a card in the middle, under the title, one card for each swipe/, 'and for Notes and Occasions');
+  assert.match(t, /the perfume strips keep the free scroll/, 'and that the perfume strips are still free');
 });

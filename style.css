@@ -850,8 +850,7 @@ html.hero-pending #hero .hero-overlay {
    A page is three columns across the container whatever the screen (the container is at most 538px wide, so a card is never more than 170px), the cards fill their cells at 5:4 (the shape the owner picks from «أبعاد العنصر»
    changes the card's HEIGHT only, the width being the cell's: design-layer.js fitBrandCards), and the gap between cards is ONE value across and down (--brand-gap), the same on the page of Brands (.brands-grid),
    so a card that is made lower does not leave a wider gap under it (it did when the rows were sized by hand). The strip snaps a whole page at a time; a dot under it for each page. */
-:root { --brand-gap: 12px; }
-@media (min-width: 680px) { :root { --brand-gap: 14px; } }
+:root { --brand-gap: var(--cg); }   /* the gap between the perfume cards of the platform (style-3.css: 2.6vw on a phone, 16px from 680px), across and down, and the same on the page of Brands (owner, 14 Dec 2026) */
 #brands .bpager {
   display: flex;
   flex-wrap: nowrap;
@@ -874,6 +873,7 @@ html.hero-pending #hero .hero-overlay {
 }
 #brands .bpager.jump { scroll-snap-type: none; }   /* a dot goes straight to its page: with a stop at every page a tap on the third dot would halt at the second */
 #brands .brpage { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+#brands .bpager .card { scroll-snap-align: none; }   /* every box inside a snapping strip is a stop of its own, and .card carries `scroll-snap-align: center` (style-3.css): without this the strip stopped at the middle of a CARD, a third of a page along, and three swipes were needed to turn two pages (owner, 14 Dec 2026) */
 #view .brands-grid { max-width: 538px; margin-inline: auto; }
 html #brands .brpage .card.brandc,
 html #view .brands-grid .card.brandc {
@@ -884,14 +884,28 @@ html #view .brands-grid .card.brandc {
   margin: 0;
   aspect-ratio: 5 / 4;
 }
-html #brands .brpage .card.brandc:not(.nw),
-html #view .brands-grid .card.brandc:not(.nw) { margin-bottom: 32px; }   /* room for the sentence that stands under a card until a store is connected */
-html.elan-editing #brands .brpage .card.brandc,
-html.elan-editing #view .brands-grid .card.brandc { margin-bottom: 26px; }
-html.elan-editing #brands .brpage .card.brandc:not(.nw),
-html.elan-editing #view .brands-grid .card.brandc:not(.nw) { margin-bottom: 54px; }
+/* A card's own writing (the name the editor shows, the sentence «بانتظار ربط كتالوج المتاجر» while no store is connected) lives INSIDE the card, along its bottom edge, and never takes room around it: the gap between
+   two cards is --brand-gap and nothing else, in the page, in the editor and while the sentence shows, so it does not grow when a card is made lower or a caption appears (owner, 14 Dec 2026). */
 #brands .brpage .card.brandc .bcap,
-#view .brands-grid .card.brandc .bcap { width: calc(100% + var(--brand-gap)); }
+#view .brands-grid .card.brandc .bcap {
+  top: auto;
+  bottom: 3px;
+  left: 3px;
+  right: 3px;
+  width: auto;
+  transform: none;
+  pointer-events: none;
+}
+#brands .brpage .card.brandc .bcap .st,
+#view .brands-grid .card.brandc .bcap .st,
+html.elan-editing #brands .brpage .card.brandc .bcap h4,
+html.elan-editing #view .brands-grid .card.brandc .bcap h4 {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .9);
+  font-size: 11px !important;
+  line-height: 1.4;
+}
 #brands .bdots { display: flex; justify-content: center; gap: 8px; }
 #brands .bdots:not(:empty) { padding-top: 4px; padding-bottom: 12px; }
 #brands .bdot { position: relative; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: #d9cdb0; cursor: pointer; transition: width .2s, background-color .2s; }
@@ -1001,8 +1015,12 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
    The gap between the card of Masterpieces and the strip of perfumes under it is 10px (the strip's own top padding). The owner asked for that one measure everywhere a card, a title or an arrow is
    followed by a strip: «سحر الخليج بين يديك» ↔ its oval arrow ↔ the strip under it, «وصل حديثًا» ↔ its arrow ↔ its strip, the card «للجنسين» ↔ the strip under it, the occasions card ↔ the strip under it.
    It is this one variable: the strip's top padding, the arrow's margin above and below, and (design-layer.js, spaceRows) the gap before a strip of perfumes that follows #intro, #cats or #occ. */
-:root { --elan-near-gap: 10px; }
+:root { --elan-near-gap: 10px; --title-tail: 11px; --name-ink: 6px; }
 #main > section > .sub { margin: var(--elan-near-gap) auto 0; }
+/* The h3 of a section carries an invisible block under its text (h3:after, 2px + 9px of margin, kept so no spacing moved when the gold line was removed), and the h2 of «سحر الخليج» does not.
+   So from the text of «وصل حديثًا» to its arrow there were 22px and from the text of «سحر الخليج» to its own 11px (owner, 14 Dec 2026: «اجعل المسافة بين وصل حديثا والسهم… كما هي»):
+   the arrow after an h3 takes the tail off its margin, and both read the same (--title-tail is that tail). */
+#main > section > h3 + .sub { margin-top: calc(var(--elan-near-gap) - var(--title-tail)); }
 #main > section .strip { padding-top: var(--elan-near-gap); }
 /* A strip with nothing in it (the perfumes under the Masterpieces card while no perfume is flagged for it; it used to hold an «awaiting» sentence 38px tall, the owner's 1 Dec 2026 objection to that
    wording) keeps only its 12px under the card, so the way to the next section is the same 54px, not 10px more for the padding above cards that are not there. */
@@ -1245,7 +1263,8 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
   border: 0 !important;
 }
 .strip-name {
-  margin: var(--elan-near-gap) auto 0;
+  /* The name sits under the title as the arrow of «سحر الخليج» sits under its own: the tail of the h3 and the blank above the letters (--name-ink, the average of the names) come off the margin */
+  margin: calc(var(--elan-near-gap) - var(--title-tail) - var(--name-ink)) auto 0;
   min-height: 26px;
   line-height: 26px;
   text-align: center;
@@ -1256,6 +1275,19 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* One swipe = one card (owner, 14 Dec 2026: «عايز اسحب شريط الكروت يمين فالكارت يفرمل ويقف تحت العنوان وفوق الكارت اسمه… ٥ سحبات لعرض الـ٥ كروت»): the strip stops on a card, in the middle of the
+   strip (under the title and the name), and never runs past it (stop: always). app-core.js (nameStrips) writes --strip-pad = half of what is left of the strip beside one card, so the first and the last card can
+   reach the middle too. The perfume strips keep their free scroll (owner, 13 Dec: «ممتازة»). */
+html #main #notes .strip,
+html #main #occ .strip {
+  scroll-snap-type: x mandatory;
+  padding-inline: var(--strip-pad, 0px);
+}
+html #main #notes .strip .card,
+html #main #occ .strip .card {
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
 }
 
 /* Art cards use their uploaded image without a blanket dark fade. Readability comes from the text shadow, while the image remains

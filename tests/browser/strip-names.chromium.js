@@ -38,7 +38,9 @@ for (const size of H.WIDTHS) {
         assert.ok(m.names.every((n) => n.length > 1), 'the names are still in the cards for a screen reader');
         assert.ok(m.names.includes(m.label), 'the label names a card of the strip (' + m.label + ')');
         assert.equal(m.live, 'polite');
-        assert.ok(Math.abs((m.lab.t - m.title.b) - m.near) <= 1.2 && Math.abs((m.first.t - m.lab.b) - m.near) <= 1.2, 'one near gap under the title and one above the card: ' + JSON.stringify({ title: m.title, lab: m.lab, first: m.first }));
+        /* owner, 14 Dec 2026: the name stands as far under the title as the arrow of «سحر الخليج» (what is seen, not the boxes: the h3 keeps an invisible 11px under its text, and the letters of the name start a few px under the top of its line), measured in near-gaps; the box is pulled up by that room, so it overlaps the title's own box by no more than the room and no more than that, and the card under it keeps the near gap */
+        assert.ok(m.lab.t - m.title.b <= 0 && m.lab.t - m.title.b >= -16, 'the name\'s line begins inside the room the title keeps under its text, not under it: ' + JSON.stringify({ title: m.title, lab: m.lab }));
+        assert.ok(Math.abs((m.first.t - m.lab.b) - m.near) <= 1.2, 'one near gap between the name and the card: ' + JSON.stringify({ title: m.title, lab: m.lab, first: m.first }));
         assert.ok(m.lab.h >= 20, 'the label keeps its own line');
 
         /* bring each card to the middle of the strip: the label is that card's name */
