@@ -1,0 +1,39 @@
+name: Store best sellers dry run
+
+# DRY RUN of loading the stores' "best sellers" sections (owner, 12–15 Dec 2026). Reads the PUBLIC pages and sections of the two trial stores from a GitHub runner (the Claude
+# sandbox cannot reach them), applies the platform's own word list (lib/catalog-describe.js) and the trial rules (tools/catalog-trial), and prints text lines: which sections are
+# accepted, which look like sales but are left out, and every flagged product with its place and whether the platform's rules accept it. It reads no secret, writes nothing
+# anywhere (not the database, not the repository) and never fails the run. Run it by hand from the Actions tab, or it runs when its script changes.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/store-feed-bestsellers.js
+      - .github/workflows/store-feed-bestsellers.yml
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Read the stores' public product pages and apply the trial rules
+        shell: bash
+        run: |
+          FEEDS_DIR=feeds node scripts/store-feed-gap.js > /dev/null 2>&1 || true
+          mkdir work && cd work
+          export CATALOG_FEEDS_DIR=../feeds
+          python3 -I ../tools/catalog-trial/extract.py > /dev/null
+          python3 -I ../tools/catalog-trial/report2.py > /dev/null
+          python3 -I ../tools/catalog-trial/plan.py > /dev/null
+          python3 -I ../tools/catalog-trial/print_items.py > ../items.txt
+      - name: Best sellers sections, their products and what the platform's rules say about each
+        shell: bash
+        run: FEEDS_DIR=feeds ITEMS_FILE=items.txt node scripts/store-feed-bestsellers.js 2>&1 | tee store-feed-bestsellers.log
