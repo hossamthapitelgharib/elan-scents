@@ -89,7 +89,8 @@ test('a picture in a resized element adapts to the fixed frame: it is resized to
 test('the stylesheet keeps the picture whole without a crop or artificial background, and the corner drag no longer pins the opposite edge', () => {
   const css = read('design-layer.js'), mode = read('edit-mode.js');
   assert.match(css, /\[data-elan-fit\] img,\[data-elan-fit\] video\{[^}]*object-fit:contain/);
-  assert.doesNotMatch(css, /filter:blur\(|\.elan-fit-back/);
+  /* no blurred copy of the picture behind it (owner, 21 Nov 2026); the only blur in the layer is the carousels' (owner, 15 Dec 2026, «كاروسيل التركيز بجوانب مضبّبة»): the side CARDS go soft, through their own variable */
+  assert.doesNotMatch(css, /filter:blur\((?!var\(--car-blur\))|\.elan-fit-back/);
   const step = mode.slice(mode.indexOf('function stepResize'), mode.indexOf('function showSize'));
   assert.ok(!/translate\(/.test(step) && !/g\.dx =|g\.dy =/.test(step), 'the element stays where the page put it and everything around it makes room (no compensating offset)');
   assert.match(mode, /handleEl\.setAttribute\('data-h', rtl \? 'sw' : 'se'\)/, 'the handle is on the corner that moves');

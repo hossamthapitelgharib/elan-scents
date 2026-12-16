@@ -49,6 +49,25 @@ test('a pager is one row like a strip, whatever rows were sent, and the mode is 
   assert.equal(ED.normalize(design(b), { strict: true }).ok, true, 'and the design is valid');
 });
 
+test('the three carousels are group modes: one row whatever rows were sent, the mode is kept, a bad mode is refused, and group.update switches between them in one undo step (owner, 15 Dec)', async () => {
+  const b = await editor();
+  for (const mode of ['focus', 'hero', 'center']) {
+    const made = plain(await b.mode.execute('group.create', { cards: refs(3), mode, rows: 3, size: { ratio: [4, 5] } }));
+    assert.deepEqual(design(b).groups[made.group], { mode, rows: 1, ratio: [4, 5] }, mode + ': kept, one row');
+    assert.equal(ED.normalize(design(b), { strict: true }).ok, true, mode + ': and the design is valid');
+  }
+  const made = plain(await b.mode.execute('group.create', { cards: refs(3), mode: 'grid', rows: 2, size: { ratio: [1, 1] } }));
+  const before = JSON.stringify(design(b));
+  await b.mode.execute('group.update', { id: made.group, mode: 'hero' });
+  assert.deepEqual(design(b).groups[made.group], { mode: 'hero', rows: 1, ratio: [1, 1] }, 'a grid turned into the hero carousel, its shape kept');
+  await b.mode.execute('group.update', { id: made.group, mode: 'center' });
+  assert.equal(design(b).groups[made.group].mode, 'center');
+  await assert.rejects(b.mode.execute('group.update', { id: made.group, mode: 'cube' }), /طريقة العرض غير صالحة/);
+  assert.equal(design(b).groups[made.group].mode, 'center', 'a refused mode changes nothing');
+  await b.mode.execute('history.undo', {}); await b.mode.execute('history.undo', {});
+  assert.equal(JSON.stringify(design(b)), before, 'each switch is one undo step');
+});
+
 test('the cards of a perfume group are perfume cards, each with its picture or video when one was chosen', async () => {
   const b = await editor();
   const made = plain(await b.mode.execute('group.create', { semanticKind: 'perfume', cards: [{ ref: 'p-1', image: '/assets/a.webp' }, { ref: 'p-2', image: '/assets/v.mp4' }, { ref: 'p-3' }], mode: 'strip' }));

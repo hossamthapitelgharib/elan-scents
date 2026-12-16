@@ -773,7 +773,7 @@ test('the way to show several cards has «صفحات كاملة بتمرير أ�
       await chooseTool(page, frame, tool);
       await setNumber(page, COUNT, 3);
       const opts = await page.locator(SHOW + ' option').evaluateAll((os) => os.map((o) => [o.value, o.textContent.trim()]));
-      assert.deepEqual(opts, [['grid', 'شبكة (صفوف)'], ['strip', 'شريط واحد قابل للتمرير'], ['pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم']], 'the page choice is written in Arabic, under the strip');
+      assert.deepEqual(opts, [['grid', 'شبكة (صفوف)'], ['strip', 'شريط واحد قابل للتمرير'], ['pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم'], ['focus', 'كاروسيل التركيز بجوانب مضبّبة'], ['hero', 'كاروسيل الكارت البطل'], ['center', 'صورة مركزية باسمها أسفلها']], 'the page choice is written in Arabic, under the strip');
       await page.locator(SHOW).selectOption('pager');
       assert.equal(await page.locator(ROWS).isVisible(), false, 'a pager has no rows to choose');
       assert.match(await page.locator('dialog.sectionPanelClean .groupField .notice').first().textContent(), /3 كروت، كل كارت في صفحة كاملة تتحرك بالسحب الأفقي، وتحتها نقطة لكل صفحة/);
@@ -793,6 +793,38 @@ test('the way to show several cards has «صفحات كاملة بتمرير أ�
     const g = await groupOf(frame, known);
     assert.deepEqual(g.cards.map((c) => c.kind), ['perfume', 'perfume']);
     assert.deepEqual(g.groups[g.cards[0].group], { mode: 'pager', rows: 1 }, 'saved as a pager of one row');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('the three carousels are in «طريقة العرض» after the pager, each says in a line what it looks like, and each is saved as its own mode (owner, 15 Dec)', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [] };
+  const { context, page, frame, errors } = await openEditor(null, lib);
+  try {
+    const help = { focus: /الكارت اللي في النص كبير وواضح واسمه عليه، وجنبيه كروت أصغر ومموّهة/, hero: /باسمه وزر «تسوّق الآن»/, center: /واسم الكارت تحتها/ };
+    await chooseTool(page, frame, /إنشاء سيكشن/);
+    await setNumber(page, COUNT, 3);
+    for (const mode of Object.keys(help)) {
+      await page.locator(SHOW).selectOption(mode);
+      assert.equal(await page.locator(ROWS).isVisible(), false, mode + ': a carousel has no rows to choose');
+      assert.match(await page.locator('dialog.sectionPanelClean .groupField .notice').first().textContent(), help[mode], mode + ': the line under the choice tells what it looks like');
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('dialog.sectionPanelClean', { state: 'detached', timeout: 3000 }).catch(() => {});
+    for (const mode of ['focus', 'hero', 'center']) {
+      const known = await idsNow(frame);
+      await chooseTool(page, frame, /إنشاء إعلان عطر/);
+      await setNumber(page, COUNT, 2);
+      await page.locator(SHOW).selectOption(mode);
+      for (let i = 0; i < 2; i++) {
+        if (i) await page.locator('dialog.sectionPanelClean .cardStepper button', { hasText: 'التالي' }).click();
+        await page.locator('dialog.sectionPanelClean [data-per-perfume]').nth(i).locator('button').click();
+      }
+      await page.locator('dialog.sectionPanelClean .actions .primary').click();
+      await page.waitForTimeout(1500);
+      const g = await groupOf(frame, known);
+      assert.deepEqual(g.groups[g.cards[0].group], { mode, rows: 1 }, mode + ': saved as its own mode, one row');
+    }
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

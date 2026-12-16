@@ -421,7 +421,7 @@
     var all = entries(), dev = device(), list = [];
     layer.topNodes(main).forEach(function (n) {
       var hit = all.filter(function (x) { return x.el === n && (x.kind === 'section' || x.kind === 'block'); })[0];
-      if (hit && boxOf(n) && !(n.parentNode && n.parentNode.hasAttribute && (n.parentNode.hasAttribute('data-elan-group-box') || (n.parentNode.classList && n.parentNode.classList.contains('elan-pager-track'))))) list.push(hit);   // the cards of a group are laid out by the group, not joined into rows
+      if (hit && boxOf(n) && !(n.parentNode && n.parentNode.hasAttribute && (n.parentNode.hasAttribute('data-elan-group-box') || (n.parentNode.classList && (n.parentNode.classList.contains('elan-pager-track') || n.parentNode.classList.contains('elan-car-track')))))) list.push(hit);   // the cards of a group are laid out by the group, not joined into rows
     });
     var mw = main.getBoundingClientRect().width || 0, joins = [], run = 1, i;
     function offset(id) { return ['all', dev].some(function (d) { var b = work.edits && work.edits[d], t = b && b[id]; return !!(t && (t.dx || t.dy)); }); }
@@ -1041,11 +1041,12 @@
     return { id: b.group, mode: def.mode, rows: def.rows, cards: (work.blocks || []).filter(function (x) { return x.group === b.group; }).length };
   }
   /* «تعديل المحتوى» on a card of a group also edits the group's own container (owner, 11 Dec 2026): rows, one strip, or full pages with dots, for ALL its cards at once, in one undo step. */
+  var GROUP_MODE_LIST = ED.GROUP_MODES || ['grid', 'strip', 'pager'];   // grid first: the schema's own list, so a new way of showing a group is added in one place
   function updateGroup(p) {
     var gid = String(p && p.id || ''), cur = work && work.groups && work.groups[gid];
     if (!cur) throw new Error('المجموعة دي مش موجودة.');
     var n = (work.blocks || []).filter(function (b) { return b.group === gid; }).length;
-    if (p.mode !== 'grid' && p.mode !== 'strip' && p.mode !== 'pager') throw new Error('طريقة العرض غير صالحة.');
+    if (GROUP_MODE_LIST.indexOf(p.mode) === -1) throw new Error('طريقة العرض غير صالحة.');
     var next = { mode: p.mode, rows: p.mode === 'grid' ? Math.min(Math.max(1, Math.round(+p.rows || 1)), Math.max(1, n)) : 1 };
     if (cur.ratio) next.ratio = cur.ratio.slice();
     var probe = ED.normalize({ version: ED.VERSION, blocks: clone(work.blocks), groups: (function () { var g = clone(work.groups); g[gid] = next; return g; })() }, { strict: true });
@@ -1057,7 +1058,7 @@
   function createGroup(p) {
     var cards = Array.isArray(p.cards) ? p.cards : [], max = ED.GROUP_LIMITS.cards, kind = p.semanticKind === 'perfume' ? 'perfume' : 'section';
     if (cards.length < 1 || cards.length > max) throw new Error('عدد الكروت من 1 إلى ' + max + '.');
-    var mode = p.mode === 'strip' || p.mode === 'pager' ? p.mode : 'grid', def = { mode: mode, rows: mode === 'grid' ? Math.min(Math.max(1, Math.round(+p.rows || 1)), cards.length) : 1 };
+    var mode = GROUP_MODE_LIST.indexOf(p.mode) > 0 ? p.mode : 'grid', def = { mode: mode, rows: mode === 'grid' ? Math.min(Math.max(1, Math.round(+p.rows || 1)), cards.length) : 1 };
     var shape = p.size && p.size.ratio, a = Math.round(+(shape && shape[0])), c = Math.round(+(shape && shape[1]));
     if (a >= 1 && c >= 1 && a <= ED.GROUP_LIMITS.ratio && c <= ED.GROUP_LIMITS.ratio) def.ratio = [a, c];
     else if (p.size) throw new Error('أبعاد غير صالحة.');   // one shape for all the cards: a ratio; refused before anything is made

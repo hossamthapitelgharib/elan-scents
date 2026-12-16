@@ -57,6 +57,36 @@
     '.elan-pager-dots[hidden]{display:none}',
     '.elan-pager-dot{width:8px;height:8px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(138,94,12,.28);cursor:pointer;transition:background-color .2s,width .2s,border-radius .2s}',
     '.elan-pager-dot[aria-current="true"]{width:22px;border-radius:4px;background:#c8962a}',
+    /* The three carousels (owner, 2026-12-15, from the screenshots of a reference site: «كاروسيل التركيز بجوانب مضبّبة» = focus, «كاروسيل الكارت البطل» = hero, «صورة مركزية باسمها أسفلها» = center).
+       One card is in the middle at its full size; the cards at its sides are smaller (and blurred in focus and center, shorter in hero) and peek in from the edges; a swipe is one card (snap, stop always),
+       a tap on a side card brings it to the middle, a dot for each card, and round arrows at the edges. The card in the middle is `.is-active` (wireCarousel); the states are switched, not tweened with
+       the scroll, so a swipe costs a class change and not a blur recomputed on every frame. The box runs edge to edge so the side cards come out of the screen's edge. The width is the card's (--fw) and
+       the track's side padding is what leaves the first and the last card in the middle. */
+    '.elan-car{position:relative;max-width:none;padding-inline:0}',
+    '.elan-group-focus{--fw:min(300px,66vw);--car-blur:2.5px;--car-small:.84 .84}',
+    '.elan-group-hero{--fw:min(340px,76vw);--car-blur:0px;--car-small:.94 .8}',
+    '.elan-group-center{--fw:min(460px,74vw);--car-blur:3px;--car-small:.86 .86}',
+    '.elan-car-track{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--cg,16px);overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:14px;padding-inline:calc((100% - var(--fw)) / 2)}',
+    '.elan-car-track::-webkit-scrollbar{display:none}',
+    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:.82;filter:blur(var(--car-blur));transition:scale .3s ease,opacity .3s ease,filter .3s ease}',
+    '.elan-car-track>.is-active{scale:1;opacity:1;filter:none}',
+    'html.elan-editing .elan-car-track>*{filter:none}',
+    '.elan-car .elan-pager-dots{padding-top:2px}',
+    '.elan-car-arrow{position:absolute;z-index:3;width:38px;height:38px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.95);color:#8a5e0c;box-shadow:0 0 0 1px rgba(200,150,42,.5),0 2px 8px rgba(60,40,10,.18);cursor:pointer;transform:translateY(-50%);transition:opacity .2s}',
+    '.elan-car-arrow[disabled]{opacity:.35;cursor:default}',
+    '.elan-car-arrow svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}',
+    '.elan-car-prev{inset-inline-start:8px}.elan-car-next{inset-inline-end:8px}',
+    '.elan-car-arrow[hidden]{display:none}',
+    /* the name: on the card in the middle only, in a white pill (no dark veil over a picture, owner 2026-12-02) */
+    '.elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:static;width:auto;height:auto;max-width:100%;margin:0;padding:8px 16px;overflow:visible;clip:auto;white-space:normal;border-radius:999px;background:rgba(255,255,255,.92);color:#3a2a10;font:700 16px/1.4 "IBM Plex Sans Arabic",sans-serif;text-align:center}',
+    '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain){padding-bottom:16px;gap:8px}',
+    '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>.st{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:nowrap;padding:9px 24px;border-radius:999px;background:#3a2410;color:#fff;font:700 14px/1 "IBM Plex Sans Arabic",sans-serif}',
+    /* center: the name is under the picture, not on it, so the card lets it out (the picture itself still has its rounded corners) */
+    '.elan-group-center .elan-car-track{padding-bottom:62px}',
+    '.elan-group-center .elan-car-track>.elan-block.elan-smartcard{overflow:visible;border-radius:18px}',
+    '.elan-group-center .elan-car-track>.elan-smartcard>.elan-bgvideo{border-radius:inherit}',
+    '.elan-group-center .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:absolute;top:calc(100% + 16px);inset-inline:0;width:auto;margin-inline:auto;max-width:90%;background:none;padding:0;border-radius:0;font-size:20px}',
+    '@media (prefers-reduced-motion:reduce){.elan-car-track>*,.elan-car-arrow{transition:none}}',
     '.elan-float{position:relative;height:0;max-width:none;margin:0;padding:0;overflow:visible;z-index:100}',
     '.elan-float p{position:absolute;top:0;inset-inline-start:16px;width:320px;min-height:90px;max-width:calc(100% - 32px);margin:0;padding:8px;box-sizing:border-box}'
   ].join('\n');
@@ -203,12 +233,14 @@
       if (loose) { try { applyEdits(); } catch (e) { /* the cards stay where they are */ } }
     }, 0);
   }
+  /* the track a pager or a carousel keeps its cards in (the group's box holds the track and the dots, and for a carousel the arrows) */
+  function isTrack(n) { return !!(n && n.classList && (n.classList.contains('elan-pager-track') || n.classList.contains('elan-car-track'))); }
   function dropCard(root) {
     /* The answer "no such section" can come from the cache at once, while the card is still being built and is not on the page yet: taking it off then does nothing, and the empty card (a dead
        340px square) would land on the page right after. It goes the moment it is on the page. */
     if (!root.parentNode) { Promise.resolve().then(function () { if (root.parentNode) dropCard(root); }); return; }
     var row = root.parentNode;
-    if (row && row.classList && row.classList.contains('elan-pager-track')) row = row.parentNode;   // a pager's cards are in its track, inside the group's box
+    if (row && isTrack(row)) row = row.parentNode;   // a pager's (or a carousel's) cards are in its track, inside the group's box
     root.remove();
     if (row && row.hasAttribute && (row.hasAttribute('data-elan-row') || row.hasAttribute('data-elan-group-box'))) {
       if (!membersOf(row).length && row.parentNode) row.parentNode.removeChild(row);
@@ -232,7 +264,7 @@
       Array.prototype.slice.call(root.children).forEach(function (n) { if (n.tagName !== 'VIDEO') root.removeChild(n); });
       var h4 = el('h4'); h4.textContent = name || ''; root.appendChild(h4);
       if (sub) { var sm = el('small'); sm.textContent = sub; root.appendChild(sm); }
-      var st = el('span', 'st'); try { st.textContent = T().view; } catch (e) { st.textContent = 'عرض'; } root.appendChild(st);
+      var st = el('span', 'st'); try { var gd = b.group && design && design.groups && design.groups[b.group]; st.textContent = gd && gd.mode === 'hero' ? T().shop : T().view; } catch (e) { st.textContent = 'عرض'; } root.appendChild(st);   // the card in front of a hero carousel has a button: «تسوّق الآن»
       if (target) root.setAttribute('data-go', target); else root.removeAttribute('data-go');
       if (count !== undefined) root.setAttribute('data-elan-count', String(count)); else root.removeAttribute('data-elan-count');
       var gone = count === 0;   // nothing to open: a visitor does not see a dead end, the editor shows the card faded so the owner can fix it
@@ -542,7 +574,7 @@
   /* The page's top-level things in the order they are read, a row's (or a group's) members in place of the row. */
   /* The things a row or a group box holds: its children, except in a pager, where they are the cards in its track (the box also holds the dots). */
   function membersOf(box) {
-    var kids = Array.prototype.slice.call(box.children), track = kids.filter(function (k) { return k.classList && k.classList.contains('elan-pager-track'); })[0];
+    var kids = Array.prototype.slice.call(box.children), track = kids.filter(isTrack)[0];
     return track ? Array.prototype.slice.call(track.children) : kids;
   }
   function topNodes(main) {
@@ -643,28 +675,93 @@
     track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
     paint();
   }
+  /* The dots, the arrows and the card in the middle of a carousel (focus, hero, center). The card whose centre is nearest the middle of the track is the one in front (`.is-active`, `data-elan-active` on the
+     box); a tap on a dot, or on a card at the side, or on an arrow, brings that card to the middle (a scroll by the distance between the two centres, so it is the same in a right-to-left track, whose
+     scroll positions are negative). Opening the card of a section or a perfume is only for the card in front, as in any carousel: the first tap on a card at the side is for bringing it forward. In the
+     editor a tap selects the card, as everywhere else. */
+  function chevron(toEnd, rtl) {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path'), left = rtl ? toEnd : !toEnd;
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', left ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'); svg.appendChild(path);
+    return svg;
+  }
+  function wireCarousel(track, dots, box) {
+    var raf = 0, rtl = getComputedStyle(track).direction === 'rtl', prev = document.createElement('button'), next = document.createElement('button');
+    prev.type = next.type = 'button'; prev.className = 'elan-car-arrow elan-car-prev'; next.className = 'elan-car-arrow elan-car-next';
+    prev.setAttribute('aria-label', lang() === 'en' ? 'Previous' : 'السابق'); next.setAttribute('aria-label', lang() === 'en' ? 'Next' : 'التالي');
+    prev.appendChild(chevron(false, rtl)); next.appendChild(chevron(true, rtl));
+    box.appendChild(prev); box.appendChild(next);
+    function cards() { return Array.prototype.filter.call(track.children, shown); }
+    function middle(r) { return r.left + r.width / 2; }
+    function nearest(list) {
+      var c = middle(track.getBoundingClientRect()), best = 0, bd = Infinity;
+      list.forEach(function (n, i) { var d = Math.abs(middle(n.getBoundingClientRect()) - c); if (d < bd) { bd = d; best = i; } });
+      return best;
+    }
+    function goTo(i) {
+      var list = cards(), n = list[Math.max(0, Math.min(list.length - 1, i))];
+      if (!n) return;
+      var by = middle(n.getBoundingClientRect()) - middle(track.getBoundingClientRect());
+      try { track.scrollTo({ left: track.scrollLeft + by, behavior: 'smooth' }); } catch (_) { track.scrollLeft += by; }
+    }
+    function paint() {
+      var list = cards(), n = list.length, now = n ? nearest(list) : 0;
+      if (dots.children.length !== n) {
+        dots.textContent = '';
+        for (var i = 0; i < n; i++) (function (at) {
+          var d = document.createElement('button'); d.type = 'button'; d.className = 'elan-pager-dot'; d.setAttribute('data-page', String(at));
+          d.setAttribute('aria-label', 'الكارت ' + (at + 1) + ' من ' + n);
+          d.addEventListener('click', function () { goTo(at); });
+          dots.appendChild(d);
+        })(i);
+      }
+      dots.hidden = n < 2; prev.hidden = next.hidden = n < 2;
+      Array.prototype.forEach.call(dots.children, function (d, i) { d.setAttribute('aria-current', i === now ? 'true' : 'false'); });
+      list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); });
+      Array.prototype.forEach.call(track.children, function (c) { if (list.indexOf(c) === -1) c.classList.remove('is-active'); });
+      box.setAttribute('data-elan-active', String(now));
+      prev.disabled = now <= 0; next.disabled = now >= n - 1;
+      var front = list[now];
+      if (front) { var br = box.getBoundingClientRect(), fr = front.getBoundingClientRect(); var top = fr.top + fr.height / 2 - br.top; if (top > 0) { prev.style.top = next.style.top = Math.round(top) + 'px'; } }   // the arrows sit at the middle of the picture in front
+    }
+    dots.__elanPaint = paint;
+    prev.addEventListener('click', function () { goTo(nearest(cards()) - 1); });
+    next.addEventListener('click', function () { goTo(nearest(cards()) + 1); });
+    track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
+    track.addEventListener('click', function (e) {
+      if (window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing')) return;
+      var c = e.target && e.target.closest ? e.target.closest('.elan-smartcard') : null;
+      if (!c || c.parentNode !== track || c.classList.contains('is-active')) return;
+      var at = cards().indexOf(c);
+      if (at < 0) return;
+      e.preventDefault(); e.stopPropagation(); goTo(at);
+    }, true);
+    paint();
+  }
   /* A group of cards made together: the cards that name a group in `group` are gathered, in the order they have on the page, into one box at the place of the first of them. A grid is `rows` rows
      (so ceil(cards / rows) columns), a strip one row that scrolls. Each card keeps its own picture and its own place in the page's order; the width is the box's and the shape is the card's own
      saved size if it has one, else the one the group was made with, else the card's usual 4:3. Everything done here is undone with the rows (unrows), and a card that leaves the page takes an empty box with it. */
+  var CAROUSELS = ['focus', 'hero', 'center'], CAROUSEL_SHAPE = { focus: '4 / 3', hero: '4 / 5', center: '3 / 2' };   // the shape each carousel is drawn in until the owner picks another size
   function buildGroups(rebuild) {
     var main = document.getElementById('main'), defs = (design && design.groups) || {};
     if (!main || (document.body.classList.contains('inner') && !rebuild) || !Object.keys(defs).length) return;
     Object.keys(defs).forEach(function (gid) {
       var def = defs[gid], list = Array.prototype.filter.call(main.children, function (c) { return c.getAttribute && c.getAttribute('data-elan-group') === gid && c.hasAttribute('data-elan-id') && (shown(c) || c.classList.contains('elan-plain')); });   // a visible plain card must stay in its group while its media/display state settles
       if (!list.length) return;
-      var strip = def.mode === 'strip', pager = def.mode === 'pager', rows = Math.min(Math.max(1, def.rows || 1), list.length), box = document.createElement('div'), host = box;
-      box.className = 'elan-group elan-group-' + (pager ? 'pager' : strip ? 'strip' : 'grid'); box.setAttribute('data-elan-group-box', gid);
-      if (!strip && !pager) box.style.setProperty('--gcols', String(Math.ceil(list.length / rows)));
-      if (pager) { host = document.createElement('div'); host.className = 'elan-pager-track'; box.appendChild(host); }
+      var car = CAROUSELS.indexOf(def.mode) !== -1, strip = def.mode === 'strip', pager = def.mode === 'pager', rows = Math.min(Math.max(1, def.rows || 1), list.length), box = document.createElement('div'), host = box;
+      box.className = 'elan-group elan-group-' + (car || pager || strip ? def.mode : 'grid') + (car ? ' elan-car' : ''); box.setAttribute('data-elan-group-box', gid);
+      if (!strip && !pager && !car) box.style.setProperty('--gcols', String(Math.ceil(list.length / rows)));
+      if (pager || car) { host = document.createElement('div'); host.className = car ? 'elan-car-track' : 'elan-pager-track'; box.appendChild(host); }
       main.insertBefore(box, list[0]);
       var moved = list.map(function (el) { var ph = document.createComment('elan-group'); main.replaceChild(ph, el); host.appendChild(el); return { el: el, ph: ph }; });
-      if (pager) { var dots = document.createElement('div'); dots.className = 'elan-pager-dots'; box.appendChild(dots); wirePager(host, dots); }
+      if (pager || car) { var dots = document.createElement('div'); dots.className = 'elan-pager-dots'; box.appendChild(dots); if (car) wireCarousel(host, dots, box); else wirePager(host, dots); }
       rowUndo.push(function () { moved.forEach(function (m) { if (!m.ph.parentNode) return; if (box.contains(m.el)) m.ph.parentNode.replaceChild(m.el, m.ph); else m.ph.parentNode.removeChild(m.ph); }); if (box.parentNode) box.parentNode.removeChild(box); });
       list.forEach(function (el) {
         rowKeep(el); el.style.transform = '';
         var rw = parseFloat(el.style.getPropertyValue('width')), rh = parseFloat(el.style.getPropertyValue('height'));
-        var shape = rw > 0 && rh > 0 ? rw + ' / ' + rh : def.ratio ? def.ratio[0] + ' / ' + def.ratio[1] : '';
-        if (strip) el.style.setProperty('width', 'var(--elan-strip-w)', 'important');
+        var shape = rw > 0 && rh > 0 ? rw + ' / ' + rh : def.ratio ? def.ratio[0] + ' / ' + def.ratio[1] : car ? CAROUSEL_SHAPE[def.mode] : '';
+        if (car) { el.style.setProperty('width', 'var(--fw)', 'important'); var st = el.querySelector(':scope > .st'); if (st && def.mode === 'hero') { try { st.textContent = T().shop; } catch (e) { /* the card's own words stay */ } } }
+        else if (strip) el.style.setProperty('width', 'var(--elan-strip-w)', 'important');
         else if (pager) el.style.setProperty('width', 'min(340px, 100%)', 'important');
         else if (el.style.getPropertyValue('width')) el.style.setProperty('width', 'auto', 'important');
         if (el.style.getPropertyValue('height')) el.style.setProperty('height', 'auto', 'important');

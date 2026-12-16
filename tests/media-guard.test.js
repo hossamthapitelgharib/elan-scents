@@ -262,7 +262,7 @@ test('«الصورة كما رفعتها» (owner, 2 Dec 2026): a picture goes u
 
 test('ملاحظات المالك 7 ديسمبر 2026: كارت العطر بعرض كارت المنصة وحد 20 وصفحات بنقاط ترقيم ونسب الشعار موحدة', () => {
   const schema = read('design-schema.js'), layer = read('design-layer.js'), panel = read('editor/editor-live-create.js');
-  assert.match(schema, /GROUP_MODES = \['grid', 'strip', 'pager'\]/, 'a group can be shown as a pager');
+  assert.match(schema, /GROUP_MODES = \['grid', 'strip', 'pager', 'focus', 'hero', 'center'\]/, 'a group can be shown as a pager or as one of the three carousels');
   assert.match(layer, /function wirePager\(track, dots\)/, 'the dots of a pager');
   assert.match(layer, /\.elan-pager-track>\*\{[^}]*scroll-snap-align:center/, 'a page snaps by its centre (a start snap would take the side margin off every page)');
   assert.match(panel, /option\('strip', 'شريط واحد قابل للتمرير'\), option\('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم'\)/, 'the Arabic option is right under the strip');
@@ -490,4 +490,18 @@ test('a swipe turns exactly one page of brands, and one card of Notes or of Occa
   assert.match(t, /every swipe, short or long, slow or quick, turns exactly one whole page/, 'for the brand pages');
   assert.match(t, /the strip stops on a card in the middle, under the title, one card for each swipe/, 'and for Notes and Occasions');
   assert.match(t, /the perfume strips keep the free scroll/, 'and that the perfume strips are still free');
+});
+
+test('ملاحظات المالك 15 ديسمبر 2026: ثلاثة كاروسيلات بأسمائها العربية في «طريقة العرض»، سحبة = كارت، والاسم على الكارت الأمامي وحده بكبسولة بيضاء', () => {
+  const schema = read('design-schema.js'), layer = read('design-layer.js'), panel = read('editor/editor-live-create.js'), mode = read('edit-mode.js');
+  assert.match(schema, /GROUP_MODES = \['grid', 'strip', 'pager', 'focus', 'hero', 'center'\]/, 'the three carousels are group modes');
+  ['كاروسيل التركيز بجوانب مضبّبة', 'كاروسيل الكارت البطل', 'صورة مركزية باسمها أسفلها'].forEach((name) => assert.ok(panel.includes(name), name + ' is an option in the panels (created and edited), by its Arabic name'));
+  assert.match(panel, /GROUP_MODES|SHOW_MODES/, 'the panel reads the schema\'s own list of modes'); assert.match(mode, /ED\.GROUP_MODES/, 'and so does the editor action that creates and updates a group');
+  assert.match(layer, /\.elan-car-track>\*\{[^}]*scroll-snap-align:center;scroll-snap-stop:always/, 'a card is a stop and a quick swipe does not run past the next one');
+  assert.doesNotMatch(layer, /backdrop-filter/, 'no backdrop blur in the layer: it was the brake of the strips (owner, 13 Dec)');
+  assert.match(layer, /filter:blur\(var\(--car-blur\)\)/, 'the soft sides are the cards\' own blur, switched off in the editor');
+  assert.match(layer, /html\.elan-editing \.elan-car-track>\*\{filter:none\}/, 'the editor shows the cards sharp');
+  assert.match(layer, /\.elan-group-hero \.elan-car-track>\.elan-smartcard\.is-active:not\(\.elan-plain\)>\.st\{[^}]*background:#3a2410/, 'the hero button is dark brown: readable on any picture');
+  assert.match(read('texts.js'), /shop:'تسوّق الآن'/, 'its words');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js')), 'the carousels have their browser test');
 });

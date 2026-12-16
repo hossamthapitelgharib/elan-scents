@@ -20,6 +20,17 @@ test('a strip needs no shape, and a group with no mode is a grid of one row', ()
   assert.equal(ok({ blocks: [card('x-a', 'x-r1', 'g-1')], groups: { 'g-1': {} } }).design.groups['g-1'].mode, 'grid');
 });
 
+test('the carousels are group modes too (owner, 15 Dec): focus, hero and center are valid, survive saving, and an unknown mode is refused', () => {
+  ['focus', 'hero', 'center'].forEach((mode) => {
+    const n = ok({ blocks: [card('x-a', 'x-r1', 'g-1'), card('x-b', 'x-r2', 'g-1')], groups: { 'g-1': { mode, rows: 1, ratio: [4, 5] } } });
+    assert.equal(n.ok, true, mode); assert.equal(n.design.groups['g-1'].mode, mode);
+    assert.equal(ED.normalize(JSON.parse(ED.serialize(n.design)), { strict: true }).design.groups['g-1'].mode, mode, mode + ' survives saving');
+  });
+  assert.deepEqual(ED.GROUP_MODES, ['grid', 'strip', 'pager', 'focus', 'hero', 'center'], 'the schema\'s own list, grid first (the editor reads it)');
+  const bad = ED.normalize({ version: 1, blocks: [card('x-a', 'x-r1', 'g-1'), card('x-b', 'x-r2', 'g-1')], groups: { 'g-1': { mode: 'cube', rows: 1 } } }, { strict: true });
+  assert.equal(bad.ok, false, 'a mode that does not exist is an error');
+});
+
 test('a pager is a group mode: one card to a full page with dots (owner, 7 Dec); it keeps one row like a strip and survives saving', () => {
   const n = ok({ blocks: [card('x-a', 'x-r1', 'g-1'), card('x-b', 'x-r2', 'g-1')], groups: { 'g-1': { mode: 'pager', rows: 4, ratio: [4, 5] } } });
   assert.equal(n.ok, true); assert.equal(n.design.groups['g-1'].mode, 'pager');

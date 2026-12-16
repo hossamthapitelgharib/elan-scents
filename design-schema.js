@@ -30,7 +30,9 @@
   /* A group of cards made together («إنشاء سيكشن» / «إنشاء كارت عطر» with more than one card, owner 2026-11-30): its cards stay separate blocks (each with its own picture, its own size, its own place in
      `order`) and name the group in `group`; the layout (a grid of `rows` rows, or one strip) and the shape all of them take unless one is resized on its own live once in `groups`. */
   var GROUP_ID_RE = /^g-[a-z0-9_-]{1,36}$/;
-  var GROUP_MODES = ['grid', 'strip', 'pager'];
+  /* grid, strip and pager are the first three ways; focus, hero and center are the carousels the owner chose on 15 Dec 2026 from the screenshots of a reference site: «كاروسيل التركيز بجوانب مضبّبة»
+     (Blurred-Edge Focus Carousel), «كاروسيل الكارت البطل» (Hero Card Carousel) and «صورة مركزية باسمها أسفلها» (Centered Picture with Caption). */
+  var GROUP_MODES = ['grid', 'strip', 'pager', 'focus', 'hero', 'center'];
   var GROUP_LIMITS = { cards: 12, rows: 12, ratio: 64 };
   var COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
   var HREF_RE = /^(?:\/(?!\/)|#|https:\/\/)[^\s"'<>\\]*$/;
@@ -261,7 +263,8 @@
     return out;
   }
 
-  /* groups: { "g-abc": { mode: 'grid' | 'strip' | 'pager', rows: 1..12, ratio: [w, h] } } (a pager is one card to a full page, swiped sideways, with a dot for each page); the ratio is optional (without it the cards keep the card's own 4:3) */
+  /* groups: { "g-abc": { mode: 'grid' | 'strip' | 'pager' | 'focus' | 'hero' | 'center', rows: 1..12, ratio: [w, h] } } (a pager is one card to a full page, swiped sideways, with a dot for each page; the three carousels
+     show the card in the middle big and its neighbours smaller at the sides); the ratio is optional (without it the cards keep the card's own 4:3, or the shape that carousel is drawn in) */
   function groupsOf(raw, errors) {
     var out = {};
     if (raw === undefined) return out;
@@ -490,7 +493,7 @@
 
   return {
     VERSION: VERSION, BUILTIN: BUILTIN, TEXT_KEYS: TEXT_KEYS, LIMITS: LIMITS, isVideoUrl: isVideoUrl,
-    GROUP_ID_RE: GROUP_ID_RE, GROUP_LIMITS: GROUP_LIMITS, PERFUMES_LAYOUTS: PERFUMES_LAYOUTS, PERFUMES_PER_MAX: PERFUMES_PER_MAX,
+    GROUP_ID_RE: GROUP_ID_RE, GROUP_LIMITS: GROUP_LIMITS, GROUP_MODES: GROUP_MODES, PERFUMES_LAYOUTS: PERFUMES_LAYOUTS, PERFUMES_PER_MAX: PERFUMES_PER_MAX,
     DEVICES: DEVICES, FONTS: FONTS, DEVICE_FONTS: DEVICE_FONTS, LOCAL_FONTS: LOCAL_FONTS, WEB_FONTS: WEB_FONTS, EFFECTS: EFFECTS, BREAKPOINTS: BREAKPOINTS, EDIT_ID_RE: EDIT_ID_RE,
     normalize: normalize, isEmpty: isEmpty, serialize: serialize, plan: plan, applyTexts: applyTexts,
     deviceOf: deviceOf, editFor: editFor,

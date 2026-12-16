@@ -96,6 +96,13 @@
   /* «إنشاء كارت عطر» (owner, 2026-12-05): perfumes picked one by one, shown as one row, as rows or as a strip. The same limits the design keeps (design-schema.js PERFUMES_PER_MAX): at most 20 cards on a line
      (so one row holds 20; the owner raised it from 6 on 2026-12-07), and a block holds at most PICKS_MAX perfumes. */
   var PER_MAX = 20, PICKS_MAX = 24, LAYOUTS = ['rows', 'row', 'strip'];
+  /* the ways a group of cards can be shown, the schema's own list (grid first); the three carousels each say in one line what the visitor will see */
+  var SHOW_MODES = (root && root.ElanDesign && root.ElanDesign.GROUP_MODES) || ['grid', 'strip', 'pager', 'focus', 'hero', 'center'];
+  var CAROUSEL_HELP = {
+    focus: 'الكارت اللي في النص كبير وواضح واسمه عليه، وجنبيه كروت أصغر ومموّهة، وتحتها نقطة لكل كارت.',
+    hero: 'الكارت اللي في النص كبير باسمه وزر «تسوّق الآن»، وجنبيه كروت أقصر ظاهر جزء منها، وتحتها نقطة لكل كارت.',
+    center: 'صورة في النص بجوانب مموّهة وأسهم على الحافتين، واسم الكارت تحتها، وتحتها نقطة لكل كارت.'
+  };
   function clampPer(v) { var n = Math.round(+v); return n >= 1 ? Math.min(PER_MAX, n) : 1; }
   /* The way the perfumes are laid out, as the design stores it: { layout, per }. A single row has no per (it holds every card). */
   function displayChoice(layout, per) { var l = LAYOUTS.indexOf(layout) === -1 ? 'rows' : layout; return { layout: l, per: clampPer(per) }; }
@@ -397,7 +404,7 @@
 
     /* how many cards, and how they are shown (.groupField: the part that is not in the original panel; it is only in the panel when cards are being made) */
     var howMany = h('input', { type: 'number', min: '1', max: String(GROUP_MAX), step: '1', value: '1', 'aria-label': 'عدد الكروت' });
-    var howShow = h('select', { 'aria-label': 'طريقة العرض' }, [option('grid', 'شبكة (صفوف)'), option('strip', 'شريط واحد قابل للتمرير'), option('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم')]);
+    var howShow = h('select', { 'aria-label': 'طريقة العرض' }, [option('grid', 'شبكة (صفوف)'), option('strip', 'شريط واحد قابل للتمرير'), option('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم'), option('focus', 'كاروسيل التركيز بجوانب مضبّبة'), option('hero', 'كاروسيل الكارت البطل'), option('center', 'صورة مركزية باسمها أسفلها')]);
     var rowsInput = h('input', { type: 'number', min: '1', max: String(GROUP_MAX), step: '1', value: '1', 'aria-label': 'عدد الصفوف' });
     var showLabel = h('label', {}, ['طريقة العرض', howShow]), rowsLabel = h('label', {}, ['عدد الصفوف', rowsInput]);
     var groupHelp = h('div', { class: 'notice' });
@@ -412,7 +419,7 @@
     var perfumesBox = h('div', { class: 'groupField perfumesBox' }, [h('div', { class: 'groupHead', text: 'طريقة عرض العطور' }), h('div', { class: 'groupGrid' }, [h('label', {}, ['طريقة العرض', showHow]), perLabel]), pickedCount]);
     /* «تعديل المحتوى» on a card that belongs to a group (owner, 11 Dec 2026): the group's own container can be edited too, how ALL its cards are laid out (rows, one strip, or full pages with dots); it is the group.update action, one undo step, and it is kept by the editor's «حفظ» like any change of the page */
     var grp = editing && edit.group && edit.group.id ? edit.group : null;
-    var gShow = h('select', { 'aria-label': 'طريقة عرض المجموعة' }, [option('grid', 'شبكة (صفوف)'), option('strip', 'شريط واحد قابل للتمرير'), option('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم')]);
+    var gShow = h('select', { 'aria-label': 'طريقة عرض المجموعة' }, [option('grid', 'شبكة (صفوف)'), option('strip', 'شريط واحد قابل للتمرير'), option('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم'), option('focus', 'كاروسيل التركيز بجوانب مضبّبة'), option('hero', 'كاروسيل الكارت البطل'), option('center', 'صورة مركزية باسمها أسفلها')]);
     var gRows = h('input', { type: 'number', min: '1', max: String(grp ? Math.max(1, grp.cards) : 1), step: '1', value: '1', 'aria-label': 'عدد صفوف المجموعة' });
     var gRowsLabel = h('label', {}, ['عدد الصفوف', gRows]), gHelp = h('div', { class: 'notice' });
     var groupEditBox = h('div', { class: 'groupField groupEditBox' }, [h('div', { class: 'groupHead', text: 'طريقة عرض المجموعة كلها' }), h('div', { class: 'groupGrid' }, [h('label', {}, ['طريقة العرض', gShow]), gRowsLabel]), gHelp]);
@@ -423,7 +430,7 @@
       if (!grp) return;
       gRowsLabel.hidden = gShow.value !== 'grid';
       var c = groupChoice(), n = grp.cards, words = c.rows === 1 ? 'صف واحد' : c.rows === 2 ? 'صفين' : c.rows + ' صفوف';
-      gHelp.textContent = (c.mode === 'strip' ? 'الـ' + n + ' كروت في صف واحد يتحرك بالسحب.' : c.mode === 'pager' ? 'الـ' + n + ' كروت، كل كارت في صفحة كاملة تتحرك بالسحب الأفقي، وتحتها نقطة لكل صفحة.' : 'الـ' + n + ' كروت في شبكة من ' + words + '.') + ' التغيير بيشمل كروت المجموعة كلها، ويثبت بزر «حفظ» في المحرر.';
+      gHelp.textContent = (c.mode === 'strip' ? 'الـ' + n + ' كروت في صف واحد يتحرك بالسحب.' : c.mode === 'pager' ? 'الـ' + n + ' كروت، كل كارت في صفحة كاملة تتحرك بالسحب الأفقي، وتحتها نقطة لكل صفحة.' : CAROUSEL_HELP[c.mode] ? 'الـ' + n + ' كروت. ' + CAROUSEL_HELP[c.mode] : 'الـ' + n + ' كروت في شبكة من ' + words + '.') + ' التغيير بيشمل كروت المجموعة كلها، ويثبت بزر «حفظ» في المحرر.';
     }
     gShow.addEventListener('change', paintGroupEdit); gRows.addEventListener('input', paintGroupEdit); paintGroupEdit();
     var editNote = h('div', { class: 'groupField notice', role: 'status' }, [editing ? 'جارٍ تحميل محتوى الكارت…' : '']);
@@ -438,7 +445,7 @@
 
     function fail(text) { failure(dlg, actions, text); }
     function count() { return editing || many ? 1 : clampCount(howMany.value); }
-    function showing() { var n = count(); return { mode: n > 1 && (howShow.value === 'strip' || howShow.value === 'pager') ? howShow.value : 'grid', rows: Math.min(n, clampCount(rowsInput.value)) }; }
+    function showing() { var n = count(); return { mode: n > 1 && SHOW_MODES.indexOf(howShow.value) > 0 ? howShow.value : 'grid', rows: Math.min(n, clampCount(rowsInput.value)) }; }
     function saveLabel() { var n = count(); return editing ? 'حفظ التعديل' : n > 1 ? 'حفظ ' + n + ' كروت' : (perfume ? 'حفظ إعلان العطر' : many ? 'حفظ كارت العطر' : 'حفظ السيكشن'); }
     function filled(c) { return perfume || many ? c.picks.length > 0 : !!(c.name.trim() && c.purpose.trim() && (c.mode === 'automatic' || c.picks.length)); }
     function currentFilters() {
@@ -467,7 +474,7 @@
     function paintGroup() {
       var n = count(), many = n > 1, s = showing(), words = s.rows === 1 ? 'صف واحد' : s.rows === 2 ? 'صفين' : s.rows + ' صفوف';
       showLabel.hidden = !many; rowsLabel.hidden = !many || howShow.value !== 'grid';
-      groupHelp.textContent = !many ? '' : s.mode === 'strip' ? n + ' كروت في صف واحد يتحرك بالسحب.' : s.mode === 'pager' ? n + ' كروت، كل كارت في صفحة كاملة تتحرك بالسحب الأفقي، وتحتها نقطة لكل صفحة.' : n + ' كروت في ' + words + '، بحد أقصى ' + Math.ceil(n / s.rows) + ' في الصف.';
+      groupHelp.textContent = !many ? '' : s.mode === 'strip' ? n + ' كروت في صف واحد يتحرك بالسحب.' : s.mode === 'pager' ? n + ' كروت، كل كارت في صفحة كاملة تتحرك بالسحب الأفقي، وتحتها نقطة لكل صفحة.' : CAROUSEL_HELP[s.mode] ? n + ' كروت. ' + CAROUSEL_HELP[s.mode] : n + ' كروت في ' + words + '، بحد أقصى ' + Math.ceil(n / s.rows) + ' في الصف.';
       stepper.hidden = editing || !many;
       stepLabel.textContent = 'كارت ' + (idx + 1) + ' من ' + n; prev.disabled = idx === 0; next.disabled = idx >= n - 1;
       chips.textContent = '';
