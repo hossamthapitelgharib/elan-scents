@@ -65,7 +65,7 @@
      the screen and nothing to say it was moving): the same file as the body, the same headers and the same answer as before, only the percentage is told. */
   /* A picture over this size (the server's own limit for a picture sent through it, MAX_BYTES in railway/editor-media.js) goes straight to the storage bucket exactly as a video does, up to
      the bucket's 50 MB (owner, 2026-12-04: «لايقبل جودة عالية»: a picture of full quality from a phone or a design tool is often 12-30 MB, and the picker used to refuse everything over 10 MB). */
-  var VIA_SERVER = 10 * 1024 * 1024;
+  var VIA_SERVER = window.ELAN_IMAGEKIT_ENABLED ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
   /* A picture or video put on the face of a section card or a perfume card is NOT recorded in the media library (owner, 2026-12-09: the card faces were filling the library and nobody
      asked for them to be kept there): `skipLibrary` sends «X-Media-Library: skip» (a direct upload: library: 'skip' in the done call) and the server stores the file and gives its address
      but adds no media_library row. The file is used by the card in the design; to use it somewhere else the owner uploads it again from that element. */

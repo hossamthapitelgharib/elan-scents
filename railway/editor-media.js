@@ -24,6 +24,7 @@ const FOLDERS = ['section', 'brand', 'store', 'perfume', 'banner', 'text', 'hero
 const folderOf = (value) => (FOLDERS.indexOf(String(value || '')) !== -1 ? String(value) : 'banners');
 const kindOf = (type) => (VIDEO_TYPES[type] ? 'video' : IMAGE_TYPES[type] ? 'image' : null);
 const limitFor = (type) => (kindOf(type) === 'video' ? MAX_VIDEO_BYTES : MAX_BYTES);
+const uploadLimitFor = (c, type) => (kindOf(type) === 'image' && c.imagekitPrivateKey ? MAX_IMAGE_DIRECT_BYTES : limitFor(type));
 /* The most a file of this type may be when it goes straight to storage. */
 const directLimitFor = (type) => (kindOf(type) === 'video' ? MAX_VIDEO_BYTES : kindOf(type) === 'image' ? MAX_IMAGE_DIRECT_BYTES : 0);
 /* MP4 files whose first box declares one of these brands are plain video (not an AVIF/HEIC picture or audio-only file). */
@@ -120,7 +121,7 @@ async function upload(session, buf, type, fileName, folder, skip) {
   if (!ext) return { status: 415, error: 'unsupported_type' };
   if (kindOf(type) === 'video') return { status: 415, error: 'video_needs_direct_upload' };
   if (!buf || !buf.length) return { status: 400, error: 'empty_file' };
-  if (buf.length > MAX_BYTES) return { status: 413, error: 'file_too_large' };
+  if (buf.length > uploadLimitFor(c, type)) return { status: 413, error: 'file_too_large' };
   if (!looksLike(buf, type)) return { status: 415, error: 'file_does_not_match_type' };
   const imagekit = await uploadToImageKit(c, buf, type, fileName, folder);
   if (imagekit) {
@@ -198,4 +199,4 @@ async function finishDirectUpload(session, path, type, fileName, folder, skip) {
 /* The earlier names (the direct upload was for videos only): kept so nothing that calls them breaks. */
 const signVideoUpload = signDirectUpload, finishVideoUpload = finishDirectUpload;
 
-module.exports = { FOLDERS, folderOf, list, upload, signDirectUpload, finishDirectUpload, signVideoUpload, finishVideoUpload, looksLike, kindOf, limitFor, directLimitFor, MAX_BYTES, MAX_VIDEO_BYTES, MAX_IMAGE_DIRECT_BYTES, IMAGE_TYPES, VIDEO_TYPES, TYPES };
+module.exports = { FOLDERS, folderOf, list, upload, signDirectUpload, finishDirectUpload, signVideoUpload, finishVideoUpload, looksLike, kindOf, limitFor, uploadLimitFor, directLimitFor, MAX_BYTES, MAX_VIDEO_BYTES, MAX_IMAGE_DIRECT_BYTES, IMAGE_TYPES, VIDEO_TYPES, TYPES };
