@@ -29,7 +29,14 @@ const directLimitFor = (type) => (kindOf(type) === 'video' ? MAX_VIDEO_BYTES : k
 /* MP4 files whose first box declares one of these brands are plain video (not an AVIF/HEIC picture or audio-only file). */
 const MP4_BRANDS = ['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'dash', 'msdh', 'msnv', 'M4V '];
 
-function cfg() { return { url: String(process.env.SUPABASE_URL || '').replace(/\/+$/, ''), anon: process.env.SUPABASE_ANON_KEY }; }
+function cfg() {
+  return {
+    url: String(process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
+    anon: process.env.SUPABASE_ANON_KEY,
+    imagekitPrivateKey: String(process.env.IMAGEKIT_PRIVATE_KEY || '').trim(),
+    imagekitEndpoint: String(process.env.IMAGEKIT_URL_ENDPOINT || 'https://ik.imagekit.io/ntifme4dm').replace(/\/+$/, '')
+  };
+}
 function headers(session, extra) { return Object.assign({ apikey: cfg().anon, Authorization: 'Bearer ' + session.token }, extra || {}); }
 
 /* The bytes must really be the type (picture or video) that was claimed. */
@@ -79,6 +86,32 @@ async function record(session, c, url, path, type, size, fileName, folder, skip)
   return row.ok ? null : { status: 502, error: 'library_record_failed' };
 }
 
+/* When configured, image bytes go to ImageKit and Supabase stores only the URL in media_library. */
+async function uploadToImageKit(c, buf, type, fileName, folder) {
+  if (!c.imagekitPrivateKey) return null;
+  const body = new FormData();
+  const safeName = String(fileName || 'image').replace(/[\\/\0\r\n]+/g, '-').slice(0, 180) || 'image';
+  body.append('file', new Blob([buf], { type }), safeName);
+  body.append('fileName', safeName);
+  body.append('useUniqueFileName', 'true');
+  body.append('folder', '/elan-scents/' + folderOf(folder));
+  let response;
+  try {
+    response = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + Buffer.from(c.imagekitPrivateKey + ':').toString('base64') },
+      body
+    });
+  } catch (_) {
+    return { status: 502, error: 'imagekit_unreachable' };
+  }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || typeof result.url !== 'string' || !/^https:\/\/ik\.imagekit\.io\//.test(result.url)) {
+    return { status: 502, error: 'imagekit_upload_failed' };
+  }
+  return { status: 200, url: result.url, size: Number(result.size) || buf.length };
+}
+
 /* A picture up to 10 MB, sent through the server. (A video, or a bigger picture, is too big for that: see signDirectUpload.) */
 async function upload(session, buf, type, fileName, folder, skip) {
   const c = cfg();
@@ -89,6 +122,12 @@ async function upload(session, buf, type, fileName, folder, skip) {
   if (!buf || !buf.length) return { status: 400, error: 'empty_file' };
   if (buf.length > MAX_BYTES) return { status: 413, error: 'file_too_large' };
   if (!looksLike(buf, type)) return { status: 415, error: 'file_does_not_match_type' };
+  const imagekit = await uploadToImageKit(c, buf, type, fileName, folder);
+  if (imagekit) {
+    if (imagekit.error) return imagekit;
+    const failed = await record(session, c, imagekit.url, null, type, imagekit.size, fileName, folder, skip);
+    return failed || { status: 200, url: imagekit.url };
+  }
   const path = newPath(ext);
   let up;
   try { up = await fetch(c.url + '/storage/v1/object/' + BUCKET + '/' + path, { method: 'POST', headers: headers(session, { 'Content-Type': type, 'x-upsert': 'false', 'cache-control': FOREVER }), body: buf }); }

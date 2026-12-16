@@ -81,6 +81,37 @@ test('uploads accept picture and video MIME with matching magic bytes only (vide
   }
 });
 
+test('configured ImageKit receives a picture and media_library stores only its external URL', async () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
+  const previous = { url: process.env.SUPABASE_URL, anon: process.env.SUPABASE_ANON_KEY, key: process.env.IMAGEKIT_PRIVATE_KEY, fetch: global.fetch };
+  const calls = [];
+  process.env.SUPABASE_URL = 'https://sb.example.test';
+  process.env.SUPABASE_ANON_KEY = 'anon';
+  process.env.IMAGEKIT_PRIVATE_KEY = 'imagekit-test-secret';
+  global.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).startsWith('https://upload.imagekit.io/')) return { ok: true, status: 200, json: async () => ({ url: 'https://ik.imagekit.io/ntifme4dm/elan-scents/banner/picture.png', size: png.length }) };
+    return { ok: true, status: 201, json: async () => ({}) };
+  };
+  try {
+    const result = await media.upload({ token: 'admin' }, png, 'image/png', 'picture.png', 'banner');
+    assert.equal(result.status, 200);
+    assert.equal(result.url, 'https://ik.imagekit.io/ntifme4dm/elan-scents/banner/picture.png');
+    assert.equal(calls.length, 2);
+    assert.match(calls[0].url, /^https:\/\/upload\.imagekit\.io\/api\/v1\/files\/upload$/);
+    assert.match(calls[0].init.headers.Authorization, /^Basic /);
+    assert.equal(calls[1].url, 'https://sb.example.test/rest/v1/media_library');
+    const row = JSON.parse(calls[1].init.body);
+    assert.equal(row.file_url, result.url);
+    assert.equal(row.storage_path, null);
+  } finally {
+    global.fetch = previous.fetch;
+    if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
+    if (previous.anon === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.anon;
+    if (previous.key === undefined) delete process.env.IMAGEKIT_PRIVATE_KEY; else process.env.IMAGEKIT_PRIVATE_KEY = previous.key;
+  }
+});
+
 test('the library lists pictures by default and videos on request', async () => {
   const previous = { url: process.env.SUPABASE_URL, anon: process.env.SUPABASE_ANON_KEY, fetch: global.fetch };
   process.env.SUPABASE_URL = 'https://sb.example.test'; process.env.SUPABASE_ANON_KEY = 'anon';
