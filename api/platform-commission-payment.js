@@ -23,6 +23,7 @@ module.exports = async function platformCommissionPayment(req, res) {
       const message = result && typeof result.message === 'string' ? result.message : '';
       if (message === 'Commission not found') return reply(res, 404, { ok: false, error: 'commission_not_found' });
       if (message === 'Commission is not payable') return reply(res, 409, { ok: false, error: 'commission_not_payable' });
+      if (/belongs to a claim/i.test(message)) return reply(res, 409, { ok: false, error: 'commission_belongs_to_claim' });
       if (message === 'Payment reference is required') return reply(res, 400, { ok: false, error: 'payment_reference_required' });
       return reply(res, 502, { ok: false, error: 'commission_payment_record_failed' });
     }

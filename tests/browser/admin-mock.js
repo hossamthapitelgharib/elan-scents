@@ -3,7 +3,7 @@
    Used by tests/browser/admin-shell.chromium.js (against the local site) and by scripts/admin-live-check.js (against the published site from a
    GitHub runner), so both check the same screens with the same data. Nothing here reaches Supabase, a store or a real customer. */
 const SUPABASE = 'https://' + 'sbgdtuqfrnfeggkwqtrw.supabase.co';
-const PAGES = ['overview', 'first-notices', 'payments', 'messages', 'customers', 'stores', 'settlements', 'rankings', 'audit'];
+const PAGES = ['overview', 'first-notices', 'payments', 'messages', 'customers', 'stores', 'settlements', 'claims', 'rankings', 'audit'];
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ago = mins => new Date(Date.now() - mins * 60000).toISOString();
 const token = 'h.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 86400, sub: id(1) })).toString('base64url') + '.s';
@@ -111,6 +111,17 @@ async function installFakeServer(context, world, options = {}) {
         { id: id(522), storeName: EVIL, trackingNumber: 'ELN-TEST-0003', kind: 'notice_mismatch', evidenceType: 'corrected_notice', status: 'open', openedAt: ago(60), detail: {} }
       ].filter(item => !world.closedCases.includes(item.id));
       return json(route, { ok: true, total: open.length, hasMore: false, discrepancies: open });
+    }
+    if (pathName === '/api/platform-commission-claims') {
+      if (method !== 'GET') return json(route, { ok: true, accepted: false, reason: 'amount_mismatch' });
+      const claims = [
+        { id: id(601), storeId: id(91), storeName: EVIL, claimNumber: 'CLM-000001', trackingNumber: '12-20261205-ELAN-AFNAN-000123-0045', amount: '120.50', rate: 10, status: 'overdue', basis: 'return_window_ended', dueAt: ago(60), sendCount: 3, lastSendOutcome: 'responded', payment: null },
+        { id: id(602), storeId: id(92), storeName: 'VeryLongStoreNameWithoutAnySpaceInItAtAll_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', claimNumber: 'CLM-000002', trackingNumber: '12-20261205-ELAN-AFNAN-000124-0046', amount: '80', rate: 10, status: 'issued', basis: 'platform_data', dueAt: ago(-3000), sendCount: 0, lastSendOutcome: null, payment: null }
+      ];
+      return json(route, { ok: true, claims, debts: [
+        { storeId: id(91), storeName: EVIL, claims: 1, amount: '120.50', overdueClaims: 1, overdueAmount: '120.50', frozenFor: ['claim_unpaid'] },
+        { storeId: id(92), storeName: 'VeryLongStoreNameWithoutAnySpaceInItAtAll_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', claims: 1, amount: '80', overdueClaims: 0, overdueAmount: '0', frozenFor: [] }
+      ], debtsTruncated: false, limit: 50, offset: 0, hasMore: false });
     }
     if (pathName === '/api/platform-store-unlinked') return json(route, { notices: [], events: [] });
     return json(route, { ok: true });

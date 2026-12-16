@@ -153,6 +153,7 @@ Portal.errorMessages = {
   payment_reference_required: 'أدخل مرجع التحويل/التسوية (حتى 160 حرفًا).',
   commission_not_found: 'سجل العمولة غير موجود.',
   commission_not_payable: 'لا يمكن تسجيل التسوية قبل أن تصبح العمولة مستحقة.',
+  commission_belongs_to_claim: 'هذه العمولة داخل مطالبة طلبها؛ يُسجَّل سدادها من صفحة «المطالبات والمديونيات».',
   commission_payment_record_failed: 'تعذر تسجيل تسوية العمولة.',
   settlement_data_unavailable: 'تعذر تحميل تسويات العمولات الآن، حاول بعد قليل.',
   invalid_settlement_status: 'حالة التسوية المطلوبة غير صحيحة.',

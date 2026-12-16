@@ -32,6 +32,7 @@ module.exports = {
     'platform-carrier-channels': () => require('../api/platform-carrier-channels.js'),
     'platform-commission-payment': () => require('../api/platform-commission-payment.js'),
     'platform-commission-settlement': () => require('../api/platform-commission-settlement.js'),
+    'platform-commission-claims': () => require('../api/platform-commission-claims.js'),
     'platform-customer-detail': () => require('../api/platform-customer-detail.js'),
     'platform-customer-summary': () => require('../api/platform-customer-summary.js'),
     'platform-customers': () => require('../api/platform-customers.js'),

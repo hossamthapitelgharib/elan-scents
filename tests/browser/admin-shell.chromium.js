@@ -67,7 +67,7 @@ test('an account that is not a platform admin, and a session that has ended, are
   } finally { await ended.context.close(); }
 });
 
-test('moving through all nine pages never reloads the document, and each shows its own heading and menu mark', async () => {
+test('moving through all ten pages never reloads the document, and each shows its own heading and menu mark', async () => {
   const panel = await openPanel(H.WIDTHS[2]);
   try {
     await open(panel);
@@ -365,6 +365,7 @@ for (const size of H.WIDTHS) {
         if (key === 'first-notices') { await panel.page.waitForSelector('.notice-row'); await panel.page.click('.notice-row >> nth=0'); await panel.page.waitForSelector('#noticeDetail .slip-head, #noticeDetail header'); }
         if (key === 'stores') { await panel.page.waitForSelector('#page-stores tbody tr, #page-stores .store-row'); }
         if (key === 'payments') { await panel.page.waitForSelector('#channelList .channel-card'); await panel.page.waitForSelector('#carrierList .channel-card'); }
+        if (key === 'claims') { await panel.page.waitForSelector('#claimsList .activity-table'); await panel.page.waitForSelector('#claimsDebts .activity-table'); }
         await panel.page.waitForTimeout(250);
         assert.equal(await overflow(panel.page), 0, `${key} scrolls sideways at ${size.width}px`);
       }

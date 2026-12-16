@@ -141,6 +141,7 @@ module.exports = async function platformCommissionSettlement(req, res) {
         await storageRequest(context, `/object/${EVIDENCE_BUCKET}/${uploaded.record.storage_path}`, { method: 'DELETE' }).catch(() => {});
       }
       const message = result && typeof result.message === 'string' ? result.message : '';
+      if (/belongs to a claim/i.test(message)) return reply(res, 409, { ok: false, error: 'commission_belongs_to_claim' });
       if (/not found/i.test(message)) return reply(res, 404, { ok: false, error: 'settlement_or_commission_not_found' });
       if (/not payable|not awaiting|not submitted|not verified|evidence is required/i.test(message)) return reply(res, 409, { ok: false, error: 'settlement_state_conflict' });
       if (/reference is required/i.test(message)) return reply(res, 400, { ok: false, error: 'payment_reference_required' });

@@ -134,6 +134,7 @@ async function fakeSession(browser, size, label) {
       await goTo(key);
       if (key === 'first-notices') await page.waitForSelector('.notice-row', { timeout: 10000 });
       if (key === 'payments') await page.waitForSelector('#channelList .channel-card', { timeout: 10000 });
+      if (key === 'claims') await page.waitForSelector('#claimsList .activity-table', { timeout: 10000 });
       if (key === 'messages') await page.waitForSelector('.message', { timeout: 10000 });
       if (key === 'stores') await page.waitForSelector('#page-stores tbody tr, #page-stores .store-row', { timeout: 10000 });
       await page.waitForTimeout(250);
@@ -145,7 +146,7 @@ async function fakeSession(browser, size, label) {
   await step(`${label}: no reload`, async () => {
     expect(await page.evaluate(() => window.__kept) === 1, `${label}: moving through the pages never reloaded the document`);
     const asked = new Set(world.calls.map(call => call.replace(/^[A-Z]+ /, '')));
-    for (const endpoint of ['/api/platform-first-notices', '/api/platform-customers', '/api/platform-stores', '/api/platform-audit-log', '/api/platform-commission-settlement', '/api/platform-product-rankings']) {
+    for (const endpoint of ['/api/platform-first-notices', '/api/platform-customers', '/api/platform-stores', '/api/platform-audit-log', '/api/platform-commission-settlement', '/api/platform-commission-claims', '/api/platform-product-rankings']) {
       expect(asked.has(endpoint), `${label}: the pages asked ${endpoint}`);
     }
   });
