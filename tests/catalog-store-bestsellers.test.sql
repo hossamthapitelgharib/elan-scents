@@ -6,11 +6,12 @@
 --     own best-sellers section, 1 = first). Said now replaces what was kept; absent leaves it alone; a place alone says "in it"; a bad value never refuses the item
 --     (price and stock are saved, the mark is skipped, the answer says flag_invalid);
 --   * a perfume that waits for its brand card keeps the mark and gets it when the card is made;
---   * the sales rank of Masterpieces, as the owner's bar of 13 Dec 2026 changed it (supabase/migrations/20261214062904_best_seller_platform_bar.sql, tested with it below): first the
---     perfumes ONE size of which the platform sold MORE than 50 bottles of (exactly 50 does not pass), then the perfumes a store sent a sales figure for, then the perfumes the
---     stores' sections name, by the best place any store gives them (ties share a rank, a mark without a place last); a perfume under the bar that no store names has no sales rank;
---     a perfume must be OFFERED (available, synced, priced, active store) and the mark counts only on an eligible offer, but not only on the cheapest one; a sold-out offer, an
---     inactive store and an unmarked perfume get no sales rank;
+--   * the sales rank of Masterpieces, as the owner's bar of 13 Dec 2026 and his price order of 16 Dec 2026 made it (supabase/migrations/20261214062904_best_seller_platform_bar.sql and
+--     supabase/migrations/20261216062136_best_seller_price_order.sql, tested with them below): first the perfumes ONE size of which the platform sold MORE than 50 bottles of (exactly 50
+--     does not pass), then the perfumes a store sent a sales figure for, then the perfumes the stores' sections name, by their PRICE, the dearest first (the price the platform
+--     shows: the cheapest eligible offer of each size, the dearest of a perfume's sizes; ties share a rank; the place a store gives no longer orders anything); a perfume under the
+--     bar that no store names has no sales rank; a perfume must be OFFERED (available, synced, priced, active store) and the mark counts only on an eligible offer, but not only on
+--     the cheapest one; a sold-out offer, an inactive store and an unmarked perfume get no sales rank;
 --   * views, searches and RATINGS are not touched by any of it;
 --   * only the platform writes the mark and its place: a store member (who has table-level write on his own rows) is refused by the guard, on update and on insert.
 begin;
@@ -37,7 +38,7 @@ declare
   v_res jsonb; v_row record; v_n integer; v_base integer; v_pass integer; v_fig integer;
   v_size uuid;
   s_one uuid; s_two uuid; s_three uuid; s_four uuid; s_five uuid; s_six uuid; s_seven uuid; s_eight uuid; s_nine uuid; s_ten uuid;
-  p_one uuid; p_two uuid; p_three uuid; p_four uuid; p_five uuid; p_six uuid; p_seven uuid; p_eight uuid; p_nine uuid; p_ten uuid;
+  p_one uuid; p_two uuid; p_three uuid; p_four uuid; p_five uuid; p_six uuid; p_seven uuid; p_eight uuid; p_nine uuid; p_ten uuid; p_eleven uuid;
   v_member uuid := gen_random_uuid();
   v_stranger uuid := gen_random_uuid();
   v_sp uuid;
@@ -118,23 +119,29 @@ begin
   select id into v_brand_id from public.brands where slug = 'zzbest-' || v_tag;
 
   -----------------------------------------------------------------------------------------------------------------------
-  -- 3. The sales rank of Masterpieces.
-  --    one (A, place 2)            two (A, place 1)            three (A, marked, no place)      four (A place 5 + B place 1)
-  --    five (A, said "not in it")  six (A, place 1, SOLD OUT)  seven (store C, inactive, place 1) eight (A cheapest and unmarked, B dearer, marked place 4)
-  --    nine (the platform sold 60 of ONE size, not marked)      ten (the platform sold exactly 50 of one size, A place 1)
+  -- 3. The sales rank of Masterpieces (the stores' sections are ordered by PRICE, the dearest first: owner, 16 Dec 2026; the place a store gives orders nothing).
+  --    one (A, place 2, 900)        two (A, place 1, 900)       three (A, marked, no place, 800)  four (A place 5, 900 + B place 1, 950)
+  --    five (A, said "not in it")   six (A, place 1, SOLD OUT)  seven (store C, inactive, place 1) eight (A cheapest, 100, unmarked; B dearer, 200, marked place 4)
+  --    nine (the platform sold 60 of ONE size, not marked)      ten (the platform sold exactly 50 of one size, A place 1, 600)
+  --    eleven (A, two sizes, 300 and 1200, both marked)
   --    five also has platform sales (30, under the bar) and one also has a figure a store sent (8)
   -----------------------------------------------------------------------------------------------------------------------
+  -- the live catalog carries the stores' real best-sellers marks (loaded 15 Dec 2026): this section counts only its own fixtures, so every mark that is not a fixture's is cleared
+  -- here, inside the transaction that the final ROLLBACK discards
+  update public.store_products set is_catalog_bestseller = false, catalog_bestseller_rank = null where is_catalog_bestseller;
   v_res := public.catalog_receive_items(v_a, jsonb_build_array(
     pg_temp.item(v_brand, 'RANK ONE', 900,   '{"best_seller": true, "best_seller_rank": 2}'),
     pg_temp.item(v_brand, 'RANK TWO', 900,   '{"best_seller": true, "best_seller_rank": 1}'),
-    pg_temp.item(v_brand, 'RANK THREE', 900, '{"best_seller": true}'),
+    pg_temp.item(v_brand, 'RANK THREE', 800, '{"best_seller": true}'),
     pg_temp.item(v_brand, 'RANK FOUR', 900,  '{"best_seller": true, "best_seller_rank": 5}'),
     pg_temp.item(v_brand, 'RANK FIVE', 900,  '{"best_seller": false}'),
     pg_temp.item(v_brand, 'RANK SIX', 900,   '{"best_seller": true, "best_seller_rank": 1, "available": false}'),
     pg_temp.item(v_brand, 'RANK EIGHT', 100, '{"best_seller": false}'),
     pg_temp.item(v_brand, 'RANK NINE', 900,  '{}'),
-    pg_temp.item(v_brand, 'RANK TEN', 900,   '{"best_seller": true, "best_seller_rank": 1}')), 'trial_catalog');
-  perform pg_temp.must((v_res ->> 'placed')::int = 9, 'nine placed in store A: ' || v_res::text);
+    pg_temp.item(v_brand, 'RANK TEN', 600,   '{"best_seller": true, "best_seller_rank": 1}'),
+    pg_temp.item(v_brand, 'RANK ELEVEN', 300,  '{"best_seller": true, "best_seller_rank": 6}'),
+    pg_temp.item(v_brand, 'RANK ELEVEN', 1200, '{"best_seller": true, "best_seller_rank": 7, "size_ml": 200}')), 'trial_catalog');
+  perform pg_temp.must((v_res ->> 'placed')::int = 11, 'eleven placed in store A: ' || v_res::text);
   v_res := public.catalog_receive_items(v_b, jsonb_build_array(
     pg_temp.item(v_brand, 'RANK FOUR', 950,  '{"best_seller": true, "best_seller_rank": 1}'),
     pg_temp.item(v_brand, 'RANK EIGHT', 200, '{"best_seller": true, "best_seller_rank": 4}')), 'trial_catalog');
@@ -152,8 +159,9 @@ begin
   select p.id into p_eight from public.products p where p.brand_id = v_brand_id and p.name ilike 'Rank Eight';
   select p.id into p_nine from public.products p where p.brand_id = v_brand_id and p.name ilike 'Rank Nine';
   select p.id into p_ten from public.products p where p.brand_id = v_brand_id and p.name ilike 'Rank Ten';
+  select p.id into p_eleven from public.products p where p.brand_id = v_brand_id and p.name ilike 'Rank Eleven';
   perform pg_temp.must(p_one is not null and p_two is not null and p_three is not null and p_four is not null and p_five is not null and p_six is not null
-                       and p_seven is not null and p_eight is not null and p_nine is not null and p_ten is not null, 'all the perfumes exist');
+                       and p_seven is not null and p_eight is not null and p_nine is not null and p_ten is not null and p_eleven is not null, 'all the perfumes exist');
 
   -- the platform's own sales in public.product_stats: nine sold 60 of one size (more than the bar), ten sold exactly 50 of one size (the bar is "more than": it does not pass, only
   -- its place in A's section speaks for it), five sold 30 (under the bar and unmarked: no sales rank at all), one has a figure a store sent (8)
@@ -172,7 +180,7 @@ begin
   v_base := v_pass + v_fig;
 
   create temp table rk on commit drop as select * from public.storefront_product_rankings where product_id in
-    (p_one, p_two, p_three, p_four, p_five, p_six, p_seven, p_eight, p_nine, p_ten);
+    (p_one, p_two, p_three, p_four, p_five, p_six, p_seven, p_eight, p_nine, p_ten, p_eleven);
 
   perform pg_temp.must((select sales_rank from rk where product_id = p_nine) = (select count(*) + 1 from public.storefront_product_rankings r2
                          join public.product_stats s2 on s2.product_id = r2.product_id where s2.platform_top_size_units > private.best_seller_platform_bar() and s2.sales_count > 60)
@@ -182,14 +190,20 @@ begin
                            and s2.sales_source in ('store_catalog', 'combined') and s2.sales_count > 8)
                        and (select sales_source from rk where product_id = p_one) = 'store_catalog',
     'a figure a store sent comes after the perfumes that passed the bar and before the stores'' sections (one: figure 8, also marked place 2)');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_ten) = v_base + 1 and (select sales_source from rk where product_id = p_ten) = 'store_catalog',
-    'exactly 50 bottles of a size does not pass (the bar is MORE than 50): ten speaks only through its place in A''s section, shared with two and four');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_two) = v_base + 1, 'the first perfume of a store section comes right after the perfumes above it: ' ||
-    coalesce((select sales_rank::text from rk where product_id = p_two), 'null') || ' vs ' || v_base);
-  perform pg_temp.must((select sales_source from rk where product_id = p_two) = 'store_catalog', 'its source says the stores'' catalogs');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_four) = v_base + 1, 'the best place any store gives counts (four: place 5 at A, place 1 at B) and ties share the rank');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_eight) = v_base + 4, 'place 4 follows three tied at 1 (and the mark counts on an eligible offer that is NOT the cheapest: eight, B is dearer than A)');
-  perform pg_temp.must((select sales_rank from rk where product_id = p_three) = v_base + 5, 'a mark without a place comes after those that have one');
+  -- the stores' sections are ordered by PRICE, the dearest first (owner, 16 Dec 2026): eleven 1200 (its dearest size), two and four 900 (tied), three 800, ten 600, eight 100
+  perform pg_temp.must((select sales_rank from rk where product_id = p_eleven) = v_base + 1 and (select sales_source from rk where product_id = p_eleven) = 'store_catalog',
+    'the dearest perfume of the stores'' sections comes right after the perfumes above it, and a perfume with several sizes counts by its dearest size (eleven: 300 and 1200): ' ||
+    coalesce((select sales_rank::text from rk where product_id = p_eleven), 'null') || ' vs ' || v_base);
+  perform pg_temp.must((select sales_rank from rk where product_id = p_two) = v_base + 2 and (select sales_source from rk where product_id = p_two) = 'store_catalog',
+    'two (900) follows eleven (1200), and its source says the stores'' catalogs: ' || coalesce((select sales_rank::text from rk where product_id = p_two), 'null') || ' vs ' || v_base);
+  perform pg_temp.must((select sales_rank from rk where product_id = p_four) = v_base + 2,
+    'four is 900 at A (950 at B): the price is the one the platform shows, the cheapest, so four ties with two whatever its places (5 at A, 1 at B)');
+  perform pg_temp.must((select sales_rank from rk where product_id = p_three) = v_base + 4,
+    'a mark with no place is no longer last: three (800) is behind the two tied at 900 and ahead of ten (600), which has place 1');
+  perform pg_temp.must((select sales_rank from rk where product_id = p_ten) = v_base + 5 and (select sales_source from rk where product_id = p_ten) = 'store_catalog',
+    'exactly 50 bottles of a size does not pass (the bar is MORE than 50): ten speaks only through A''s section, where its price (600) puts it behind three although its place is 1');
+  perform pg_temp.must((select sales_rank from rk where product_id = p_eight) = v_base + 6,
+    'eight is marked only by B, the dearer store: the mark counts on an eligible offer that is NOT the cheapest, and its price is what the platform shows (100 at A), so it is last');
   perform pg_temp.must(not exists (select 1 from rk where product_id in (p_five, p_six, p_seven) and sales_rank is not null),
     'a perfume under the bar that no store names (five: 30 bottles), a sold-out one and an inactive-store one get no sales rank');
   perform pg_temp.must(not exists (select 1 from rk where views_rank is not null or searches_rank is not null or rating_rank is not null or views_source is not null or searches_source is not null or rating_source is not null),
@@ -199,14 +213,15 @@ begin
   update public.store_products set is_available = false where store_id = v_a and product_size_id = private.catalog_size_id(v_brand_id, 'RANK TWO', 100);
   perform pg_temp.must(not exists (select 1 from public.storefront_product_rankings where product_id = p_two and sales_rank is not null), 'a marked perfume that is sold out leaves the chip');
   update public.store_products set is_available = true where store_id = v_a and product_size_id = private.catalog_size_id(v_brand_id, 'RANK TWO', 100);
-  perform pg_temp.must((select sales_rank from public.storefront_product_rankings where product_id = p_two) = v_base + 1, 'and returns when it is back');
+  perform pg_temp.must((select sales_rank from public.storefront_product_rankings where product_id = p_two) = v_base + 2, 'and returns when it is back');
   -- a store that stops being active no longer speaks for its perfumes
   update public.stores set status = 'inactive' where id = v_b;
-  perform pg_temp.must((select sales_rank from public.storefront_product_rankings where product_id = p_two) = v_base + 1
-                       and (select sales_rank from public.storefront_product_rankings where product_id = p_ten) = v_base + 1
-                       and (select sales_rank from public.storefront_product_rankings where product_id = p_four) = v_base + 3
-                       and (select sales_rank from public.storefront_product_rankings where product_id = p_three) = v_base + 4,
-    'four keeps only store A''s place 5 when store B stops being active, and the others move up');
+  perform pg_temp.must((select sales_rank from public.storefront_product_rankings where product_id = p_eleven) = v_base + 1
+                       and (select sales_rank from public.storefront_product_rankings where product_id = p_two) = v_base + 2
+                       and (select sales_rank from public.storefront_product_rankings where product_id = p_four) = v_base + 2
+                       and (select sales_rank from public.storefront_product_rankings where product_id = p_three) = v_base + 4
+                       and (select sales_rank from public.storefront_product_rankings where product_id = p_ten) = v_base + 5,
+    'four keeps only store A''s mark when store B stops being active (its price at A is the same 900), and the others stay where the prices put them');
   perform pg_temp.must(not exists (select 1 from public.storefront_product_rankings where product_id = p_eight and sales_rank is not null),
     'eight was marked only by store B: it leaves the chip when B is no longer active');
   update public.stores set status = 'active' where id = v_b;
