@@ -926,12 +926,16 @@ test('perfume cards panel: the display box says how, the number follows the way,
     assert.equal(await dlg.locator('fieldset', { hasText: 'توقيت السيكشن' }).isVisible(), false, 'no timer');
     assert.equal(await dlg.locator(COUNT).count(), 0, 'no number of cards: this is one block');
     assert.equal(await dlg.locator('.cardStepper').count(), 0);
-    assert.deepEqual(await dlg.locator('.perfumesBox select option').allTextContents(), ['صفوف', 'صف واحد', 'شريط أفقي قابل للتمرير']);
+    assert.deepEqual(await dlg.locator('.perfumesBox select option').allTextContents(), ['صفوف', 'صف واحد', 'شريط أفقي قابل للتمرير', 'بطاقات زجاجية على خلفية صورة']);
     assert.equal(await page.locator(PSHOW).inputValue(), 'rows', 'rows are the default way');
     assert.match(await dlg.locator('.perfumesBox label').nth(1).textContent(), /عدد العطور في كل صف/);
     await page.locator(PSHOW).selectOption('strip');
     assert.match(await dlg.locator('.perfumesBox label').nth(1).textContent(), /عدد العطور الظاهرة في الشريط/);
+    await page.locator(PSHOW).selectOption('glass');
+    assert.match(await dlg.locator('.perfumesBox label').nth(1).textContent(), /عدد العطور الظاهرة في الشريط/, 'the glass cards are a strip: the same number');
+    assert.match(await dlg.locator('[data-picked-count]').textContent(), /رفع صورة أو فيديو/, 'the panel says the picture is put on after the card is made, from the mouse menu (owner, 15 Dec)');
     await page.locator(PSHOW).selectOption('row');
+    assert.doesNotMatch(await dlg.locator('[data-picked-count]').textContent(), /رفع صورة/, 'the other ways say nothing about a picture');
     assert.equal(await page.locator(PPER).isVisible(), false, 'one row holds every perfume: no number to choose');
     await page.locator(PSHOW).selectOption('rows');
     assert.equal((await dlg.locator('[data-picked-count]').textContent()).trim(), 'عدد العطور المختارة: 0');
@@ -990,6 +994,25 @@ test('perfume cards panel: a strip with 4 cards showing is saved as a strip of 4
     await page.waitForTimeout(1500);
     blocks = await perfumeBlocks(frame);
     assert.deepEqual(blocks.map((b) => b.layout), ['strip', 'row']);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+/* «بطاقات زجاجية على خلفية صورة» (owner, 15 Dec 2026): picked like the other ways and saved as a block of kind perfumes whose layout is `glass`, with no picture yet (it is put on afterwards from the menu) */
+test('perfume cards panel: the glass cards are saved as one block of kind perfumes with layout glass and the number showing, with no picture yet', async () => {
+  const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [], perfumes: MANY };
+  const { context, page, frame, errors } = await openEditor(null, lib);
+  try {
+    await chooseTool(page, frame, /إنشاء كارت عطر/);
+    await page.waitForSelector(PDLG + ' [data-per-perfume]');
+    for (const n of [0, 1, 2, 3]) await addPerfume(page, n);
+    await page.locator(PSHOW).selectOption('glass');
+    await page.locator(PPER).fill('3'); await page.locator(PPER).press('Tab');
+    await page.locator(PDLG + ' .actions .primary').click();
+    await page.waitForTimeout(1500);   // the editor window closes the panel and the page draws the block; there is no event to wait for
+    const blocks = await perfumeBlocks(frame);
+    assert.deepEqual(blocks.map((b) => [b.layout, b.per]), [['glass', 3]]);
+    assert.deepEqual(await frame.evaluate(() => window.ElanEditMode.state().design.blocks.filter((b) => b.kind === 'perfumes' && (window.__basePerfumeIds || []).indexOf(b.id) === -1).map((b) => [b.image || null, b.video || null])), [[null, null]], 'no picture yet');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

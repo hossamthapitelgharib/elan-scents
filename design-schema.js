@@ -11,7 +11,7 @@
   var BUILTIN = ['brands', 'offers', 'new', 'cats', 'master', 'occ', 'notes', 'soon', 'stores'];
   var TEXT_KEYS = ['magic', 'view', 'explore', 'contactT', 'send'];
   var TYPES = ['text', 'banner', 'image', 'smart'];
-  var PERFUMES_LAYOUTS = ['row', 'rows', 'strip'], PERFUMES_PER_MAX = 20;
+  var PERFUMES_LAYOUTS = ['row', 'rows', 'strip', 'glass'], PERFUMES_PER_MAX = 20;
   var SIZES = ['sm', 'md', 'lg', 'xl'];
   var ALIGNS = ['start', 'center', 'end'];
   var LIMITS = { bytes: 200000, blocks: 60, order: 100, text: 600, title: 160, url: 500 };
@@ -162,6 +162,15 @@
         if (raw.layout !== undefined && PERFUMES_LAYOUTS.indexOf(raw.layout) === -1) errors.push(where + ': invalid layout');
         var per = raw.per === undefined ? 2 : intIn(raw.per, 1, PERFUMES_PER_MAX);
         if (per === null) errors.push(where + ': invalid cards per row'); else b.per = per;
+        /* «بطاقات زجاجية على خلفية صورة» (`glass`, owner 2026-12-15): the strip's cards over a picture or a video the owner puts behind them (a banner's own fields); ignored by the other layouts */
+        if (raw.image !== undefined && raw.image !== '') {
+          var pimg = mediaUrl(raw.image);
+          if (pimg) b.image = pimg; else errors.push(where + ': image not allowed');
+        }
+        if (raw.video !== undefined && raw.video !== '') {
+          var pvid = videoUrl(raw.video);
+          if (pvid) b.video = pvid; else errors.push(where + ': video not allowed');
+        }
         if (raw.group !== undefined) errors.push(where + ': a perfumes card cannot be in a group');
       } else if (raw.group !== undefined) errors.push(where + ': only a section or perfume card can be in a group');
     } else {

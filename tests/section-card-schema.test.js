@@ -38,7 +38,7 @@ test('a picture or a video from anywhere but the platform\'s own library is refu
 
 test('the editor treats the card of a section or of a perfume like a banner for its picture: set, replace-refused, remove', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'edit-mode.js'), 'utf8');
-  assert.match(src, /function isMediaCard\(b\) \{ return !!b && b\.type === 'smart' && \(b\.kind === 'section' \|\| b\.kind === 'perfume'\); \}/);
+  assert.match(src, /function isMediaCard\(b\) \{ return !!b && b\.type === 'smart' && \(b\.kind === 'section' \|\| b\.kind === 'perfume' \|\| \(b\.kind === 'perfumes' && b\.layout === 'glass'\)\); \}/, 'a section card, a perfume card, and the glass perfume cards (15 Dec) hold a picture or a video');
   assert.equal((src.match(/b\.type === 'banner' \|\| isMediaCard\(b\)/g) || []).length, 1, 'setMedia checks the form it is given');
   assert.equal((src.match(/t\.type === 'banner' \|\| isMediaCard\(t\)/g) || []).length, 1, 'and the block it changes');
   assert.match(src, /block\.type === 'banner' \|\| isMediaCard\(block\)\) && \(block\.image \|\| block\.video\)/, 'deleteMedia takes the picture off and keeps the card');

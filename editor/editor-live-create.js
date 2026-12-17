@@ -95,9 +95,10 @@
   function clampCount(v) { var n = Math.round(+v); return n >= 1 ? Math.min(GROUP_MAX, n) : 1; }
   /* «إنشاء كارت عطر» (owner, 2026-12-05): perfumes picked one by one, shown as one row, as rows or as a strip. The same limits the design keeps (design-schema.js PERFUMES_PER_MAX): at most 20 cards on a line
      (so one row holds 20; the owner raised it from 6 on 2026-12-07), and a block holds at most PICKS_MAX perfumes. */
-  var PER_MAX = 20, PICKS_MAX = 24, LAYOUTS = ['rows', 'row', 'strip'];
+  var PER_MAX = 20, PICKS_MAX = 24, LAYOUTS = ['rows', 'row', 'strip', 'glass'];
   /* the ways a group of cards can be shown, the schema's own list (grid first); the three carousels each say in one line what the visitor will see */
   var SHOW_MODES = (root && root.ElanDesign && root.ElanDesign.GROUP_MODES) || ['grid', 'strip', 'pager', 'focus', 'hero', 'center'];
+  var GLASS_HELP = 'العطور على بطاقات زجاجية فوق صورة أو فيديو ترفعه بعد الإنشاء من قائمة الماوس (رفع صورة أو فيديو)، وتتحرك بالسحب وبالسهمين.';
   var CAROUSEL_HELP = {
     focus: 'الكارت اللي في النص كبير وواضح واسمه عليه، وجنبيه كروت أصغر ومموّهة، وتحتها نقطة لكل كارت.',
     hero: 'الكارت اللي في النص كبير باسمه وزر «تسوّق الآن»، وجنبيه كروت أقصر ظاهر جزء منها، وتحتها نقطة لكل كارت.',
@@ -412,7 +413,7 @@
     var prev = h('button', { type: 'button', text: 'السابق' }), next = h('button', { type: 'button', text: 'التالي' }), stepLabel = h('span', { class: 'stepLabel' }), chips = h('div', { class: 'cardChips' });
     var stepper = h('div', { class: 'groupField cardStepper', hidden: true }, [prev, stepLabel, next, chips]);
     /* how the picked perfumes are shown (kind perfumes): rows with N cards each, one row holding them all, or a horizontal strip with N cards showing; and how many were picked */
-    var showHow = h('select', { 'aria-label': 'طريقة العرض' }, [option('rows', 'صفوف'), option('row', 'صف واحد'), option('strip', 'شريط أفقي قابل للتمرير')]);
+    var showHow = h('select', { 'aria-label': 'طريقة العرض' }, [option('rows', 'صفوف'), option('row', 'صف واحد'), option('strip', 'شريط أفقي قابل للتمرير'), option('glass', 'بطاقات زجاجية على خلفية صورة')]);
     var perInput = h('input', { type: 'number', min: '1', max: String(PER_MAX), step: '1', value: '2', 'aria-label': 'عدد العطور' });
     var perLabel = h('label', {}, ['عدد العطور في كل صف', perInput]);
     var pickedCount = h('div', { class: 'notice', 'data-picked-count': 'true', role: 'status' });
@@ -491,8 +492,8 @@
       if (!many) return;
       var how = showHow.value, n = picks.length;
       perLabel.hidden = how === 'row';
-      perLabel.firstChild.textContent = how === 'strip' ? 'عدد العطور الظاهرة في الشريط' : 'عدد العطور في كل صف';
-      pickedCount.textContent = 'عدد العطور المختارة: ' + n + (how === 'row' && n > PER_MAX ? ' — الصف الواحد يتسع لـ ' + PER_MAX + ' عطور فقط' : '');
+      perLabel.firstChild.textContent = how === 'strip' || how === 'glass' ? 'عدد العطور الظاهرة في الشريط' : 'عدد العطور في كل صف';
+      pickedCount.textContent = 'عدد العطور المختارة: ' + n + (how === 'row' && n > PER_MAX ? ' — الصف الواحد يتسع لـ ' + PER_MAX + ' عطور فقط' : '') + (how === 'glass' ? ' — ' + GLASS_HELP : '');
     }
     function paintChosen() {
       chosen.textContent = '';

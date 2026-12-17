@@ -1210,6 +1210,26 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid { justify-content: flex-start; padding-inline: 0 !important; }
 .elan-block.elan-pcards.elan-unavail { display: none; }
 .elan-block.elan-pcards.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
+/* «بطاقات زجاجية على خلفية صورة» (owner, 15 Dec 2026, from the screenshots of a reference site; the layout idea only, our colours and our pictures): the picked perfumes in a strip on a frosted tray over a
+   picture or a video the owner puts behind them (a block's `image` / `video`, filling the frame: 100% 100%, no crop, like every picture the owner gives an element). The photo shows above the tray (--glass-top)
+   and around it; with no photo yet the panel is a soft grey-white, never beige. The frost belongs to the tray, which stays put while the cards move over it, so a swipe costs no blur; the cards on it are lighter
+   panels with no blur of their own. The cards are the platform's own (`.card.pf`), so price, cart, favourites and the click that opens the perfume are untouched. */
+.elan-block.elan-pcards.elan-glass {
+  --glass-top: clamp(96px, 30vw, 240px);
+  position: relative; isolation: isolate; width: auto; max-width: none; margin-inline: var(--cp, 16px); padding: var(--glass-top) 14px 18px;
+  border-radius: 24px; overflow: hidden; box-sizing: border-box; background: linear-gradient(135deg, #e9e8e5 0%, #f8f8f6 100%);
+}
+.elan-glass > .elan-glass-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; background-position: center; background-repeat: no-repeat; background-size: 100% 100%; object-fit: fill; }
+.elan-glass .elan-glass-tray {
+  position: relative; width: 100%; max-width: calc(var(--cols, 2) * var(--cw) + (var(--cols, 2) - 1) * var(--cg) + 28px); margin-inline: auto; box-sizing: border-box;
+  border-radius: 22px; border: 1px solid rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .26); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .elan-glass .elan-glass-tray { background: rgba(255, 255, 255, .72); } }
+.elan-pcards.elan-glass .elan-glass-tray > .grid.section-perfume-grid { width: 100%; max-width: none; margin: 0; padding: 12px 14px !important; box-sizing: border-box; }
+.elan-pcards.elan-glass .grid.section-perfume-grid > .card.pf { background: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .8); border-radius: 18px; box-shadow: 0 6px 18px rgba(20, 12, 4, .12); }
+.elan-glass .elan-glass-tray > .elan-car-arrow { top: 50%; }
+.elan-glass .elan-glass-tray > .elan-car-prev { inset-inline-start: 4px; }
+.elan-glass .elan-glass-tray > .elan-car-next { inset-inline-end: 4px; }
 /* «قريبًا» / «إصدارات مرتقب وصولها» (owner, 30 Nov 2026): the section exists only while at least one store announces a NEW perfume (one no store sells now and the platform never showed before). With none, a visitor
    does not see the section at all (no title, no empty strip); the editor shows it faded so the owner can still move and style it. */
 #main > section.elan-nodata { display: none; }

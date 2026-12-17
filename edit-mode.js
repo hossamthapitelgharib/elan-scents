@@ -1209,8 +1209,8 @@
     return { elementId: id };
   }
   /* the card made by «إنشاء سيكشن» or «إنشاء كارت عطر» holds a picture or a video of its own, like a banner (owner, 2026-11-28) */
-  function isMediaCard(b) { return !!b && b.type === 'smart' && (b.kind === 'section' || b.kind === 'perfume'); }
-  /* «إنشاء كارت عطر» (kind perfumes): the platform's own perfume cards, no picture of its own (each card has its perfume's), so it is not a media card; it still has content to edit (the perfumes and how they are laid out) */
+  function isMediaCard(b) { return !!b && b.type === 'smart' && (b.kind === 'section' || b.kind === 'perfume' || (b.kind === 'perfumes' && b.layout === 'glass')); }   // the glass perfume cards hold a picture or a video behind them (owner, 2026-12-15)
+  /* «إنشاء كارت عطر» (kind perfumes): the platform's own perfume cards, no picture of its own (each card has its perfume's), so it is not a media card — except in the glass layout, where the owner puts a picture or a video behind the cards (isMediaCard); it has content to edit either way (the perfumes and how they are laid out) */
   function isPerfumesCard(b) { return !!b && b.type === 'smart' && b.kind === 'perfumes'; }
   function deleteMedia(c) {
     var block = work.blocks.filter(function (b) { return b.id === c.id; })[0], here = entryById(c.id);

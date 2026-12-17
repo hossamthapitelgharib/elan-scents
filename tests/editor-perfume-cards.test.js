@@ -109,3 +109,44 @@ test('the panel source: a display box with the three ways, the number and the co
 test('the page accepts the layout action from the editor window (the bridge keeps a list of actions)', () => {
   assert.match(read('elan-host-bridge.js'), /'group\.create','group\.update','perfumes\.layout','section\.refresh'/);
 });
+
+/* «بطاقات زجاجية على خلفية صورة» (`glass`, owner 2026-12-15, from the layouts of another store; only the idea of the layout is taken): the perfumes on frosted cards over a picture or a video
+   the owner puts behind them. It is a fourth way to lay the picked perfumes out; the picture goes in and out through the card's menu exactly like a banner's. */
+test('the schema knows the glass layout, takes a picture or a video behind the cards, and still refuses a layout it does not know or a file from another host', () => {
+  assert.deepEqual(ED.PERFUMES_LAYOUTS, ['row', 'rows', 'strip', 'glass']);
+  const base = { id: 'x-gl', type: 'smart', ref: 'x-pc1', kind: 'perfumes', layout: 'glass', per: 3 };
+  const ok = (extra) => ED.normalize({ version: 1, blocks: [Object.assign({}, base, extra)], order: ['x-gl'] }, { strict: true });
+  assert.equal(ok({}).ok, true, 'glass without a picture is fine (the card then has its plain light base)');
+  const withPic = ok({ image: '/assets/hero-poster.jpg' });
+  assert.equal(withPic.ok, true); assert.equal(plain(withPic.design).blocks[0].image, '/assets/hero-poster.jpg');
+  const withVideo = ok({ video: '/assets/hero.mp4' });
+  assert.equal(withVideo.ok, true); assert.equal(plain(withVideo.design).blocks[0].video, '/assets/hero.mp4');
+  assert.equal(ok({ image: 'https://elsewhere.example/p.jpg' }).ok, false, 'a picture from another host is refused');
+  assert.equal(ok({ video: '/assets/clip.mov' }).ok, false, 'a video that is not mp4 or webm is refused');
+  assert.equal(ok({ layout: 'columns' }).ok, false, 'a layout the design does not know is still refused');
+});
+
+test('«إنشاء كارت عطر» can make the glass layout, «تعديل المحتوى» can switch to it and back (one undo step each), and the other layouts keep their old behaviour', async () => {
+  const b = await editor();
+  const made = await make(b, { layout: 'glass', per: 3 });
+  const blk = () => design(b).blocks.find((x) => x.id === made.elementId);
+  assert.equal(blk().layout, 'glass'); assert.equal(blk().per, 3);
+  assert.equal(ED.normalize(design(b), { strict: true }).ok, true, 'the editor saves a valid design');
+  const other = await make(b, { ref: 'x-pc2', layout: 'rows', per: 2 });
+  const before = JSON.stringify(design(b));
+  await b.mode.execute('perfumes.layout', { id: other.elementId, layout: 'glass', per: 4 });
+  const sw = design(b).blocks.find((x) => x.id === other.elementId);
+  assert.equal(sw.layout, 'glass'); assert.equal(sw.per, 4);
+  await b.mode.execute('history.undo', {});
+  assert.equal(JSON.stringify(design(b)), before, 'one undo brings the old layout back');
+  await assert.rejects(() => b.mode.execute('perfumes.layout', { id: other.elementId, layout: 'glassy', per: 2 }), /غير صالحة/);
+});
+
+test('the panel offers «بطاقات زجاجية على خلفية صورة» and says where the picture comes from; the layout list is the design\'s own', () => {
+  const src = read('editor/editor-live-create.js');
+  assert.ok(src.includes("option('glass', 'بطاقات زجاجية على خلفية صورة')"), 'the option is in «طريقة عرض العطور» between the strip and nothing else');
+  assert.ok(src.includes('GLASS_HELP'), 'the panel says the picture is put on after the card is made, from the mouse menu');
+  assert.deepEqual(panel.displayChoice('glass', 3), { layout: 'glass', per: 3 });
+  assert.deepEqual(panel.displayChoice('glass', 99), { layout: 'glass', per: 20 });
+  assert.match(read('edit-mode.js'), /b\.kind === 'perfumes' && b\.layout === 'glass'/, 'only the glass layout counts as a card with a picture of its own');
+});

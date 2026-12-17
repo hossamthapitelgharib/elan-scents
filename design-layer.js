@@ -292,13 +292,39 @@
       })(0);
     });
   }
+  /* «بطاقات زجاجية على خلفية صورة» (owner, 2026-12-15, from the screenshots of a reference site): the picked perfumes' cards in a strip on a frosted tray over a picture or a video the owner
+     puts behind them, with a round arrow at each side that moves the strip by one card (a swipe is free, as in every perfume strip). The arrows are there only while there is more than the tray holds,
+     and an end of the strip disables its arrow. The frost is the tray's (it does not move when the cards do, so a swipe costs no blur) and the cards on it are lighter panels, never a blur of their own. */
+  function wireGlass(tray, grid) {
+    var rtl = getComputedStyle(grid).direction === 'rtl', prev = document.createElement('button'), next = document.createElement('button'), raf = 0;
+    prev.type = next.type = 'button'; prev.className = 'elan-car-arrow elan-car-prev'; next.className = 'elan-car-arrow elan-car-next';
+    prev.setAttribute('aria-label', lang() === 'en' ? 'Previous' : 'السابق'); next.setAttribute('aria-label', lang() === 'en' ? 'Next' : 'التالي');
+    prev.appendChild(chevron(false, rtl)); next.appendChild(chevron(true, rtl));
+    tray.appendChild(prev); tray.appendChild(next);
+    function pitch() { var c = grid.querySelector('.card.pf'); return c ? c.getBoundingClientRect().width + (parseFloat(getComputedStyle(grid).columnGap) || 0) : 0; }
+    function go(toEnd) {
+      var d = pitch(); if (!d) return;
+      var by = (toEnd ? 1 : -1) * (rtl ? -1 : 1) * d;
+      try { grid.scrollBy({ left: by, behavior: 'smooth' }); } catch (_) { grid.scrollLeft += by; }
+    }
+    function paint() {
+      var room = grid.scrollWidth - grid.clientWidth, at = Math.abs(grid.scrollLeft);
+      prev.hidden = next.hidden = room <= 2; prev.disabled = at <= 2; next.disabled = at >= room - 2;
+    }
+    prev.addEventListener('click', function () { go(false); }); next.addEventListener('click', function () { go(true); });
+    grid.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
+    if (typeof ResizeObserver === 'function') { try { new ResizeObserver(paint).observe(grid); } catch (_) { /* optional */ } }
+    paint(); requestAnimationFrame(paint);
+  }
   /* «إنشاء كارت عطر» (owner, 2026-12-05): the perfumes the owner picked, as the platform's own perfume cards (picture, price, favourites, cart; a click opens the perfume's page), laid out the way the owner chose:
      one row (every card in it), rows with `per` cards in each, or a horizontal strip with `per` cards showing and the rest a swipe away. The words and the data are the card's own (pc()), nothing is written on
      them by the editor. `--cols` is how many cards one line holds (the single row: all of them), and what it holds decides the widest the block gets: that many cards at the platform's card width, so on a wide
      screen the cards keep their size and the block is centred, and on a phone they share the width. A block with nothing to show leaves a visitor's page (the editor shows it faded). */
   function fillSmartPerfumes(root, b) {
-    var layout = b.layout === 'row' || b.layout === 'strip' ? b.layout : 'rows', per = Math.max(1, Math.min(20, Math.round(+b.per) || 2)), shown = -1;
-    root.classList.add('elan-pcards'); root.setAttribute('data-elan-kind', 'perfumes'); root.setAttribute('data-elan-layout', layout);
+    var glass = b.layout === 'glass', layout = glass || b.layout === 'strip' ? 'strip' : b.layout === 'row' ? 'row' : 'rows', per = Math.max(1, Math.min(20, Math.round(+b.per) || 2)), shown = -1;
+    root.classList.add('elan-pcards'); root.setAttribute('data-elan-kind', 'perfumes'); root.setAttribute('data-elan-layout', layout);   // the glass cards ARE a strip (same scrolling, same card width); the glass is the look on top
+    root.classList.toggle('elan-glass', glass);
+    if (glass) { root.setAttribute('data-elan-glass', '1'); if (b.image) warm(b.image); if (b.image || b.video) root.setAttribute('data-elan-media', b.video ? 'video' : 'image'); } else { root.removeAttribute('data-elan-glass'); root.removeAttribute('data-elan-media'); }
     function ready() { try { return typeof DATA_READY !== 'undefined' && !!DATA_READY; } catch (e) { return false; } }
     loadSection(b.ref, function (hit) {
       if (!hit) { dropCard(root); return; }
@@ -310,7 +336,12 @@
           shown = n;
           var g = el('div', 'grid section-perfume-grid');
           g.innerHTML = list.map(function (x) { return pc(x); }).join('');   // pc() output is built from the storefront's own escaped data
-          root.textContent = ''; root.appendChild(g);
+          root.textContent = '';
+          if (glass) {
+            if (b.video) { var gv = videoNode(b.video); gv.className = 'elan-glass-bg'; root.appendChild(gv); playQuietly(gv); }
+            else if (b.image) { var gi = el('div', 'elan-glass-bg'); gi.style.backgroundImage = 'url("' + b.image + '")'; root.appendChild(gi); }
+            var tray = el('div', 'elan-glass-tray'); tray.appendChild(g); root.appendChild(tray); wireGlass(tray, g);
+          } else root.appendChild(g);
         }
         root.style.setProperty('--cols', String(layout === 'row' ? Math.max(1, n) : per));
         if (known) root.setAttribute('data-elan-count', String(n)); else root.removeAttribute('data-elan-count');

@@ -172,3 +172,109 @@ test('a block whose perfumes are not for sale is not on a visitor\'s page, and a
     assert.deepEqual(s, { shown: true, empty: true, lost: true }, JSON.stringify(s));
   } finally { await context.close(); }
 });
+
+/* «بطاقات زجاجية على خلفية صورة» (`glass`, owner 15 Dec 2026, the layout idea of another store's screenshots; our colours, our pictures): the picked perfumes' cards in a strip on a frosted tray over a picture or a video
+   the owner puts behind them. What is guarded, on the page, at the three widths:
+   - the picture fills the block's frame (no crop, no second blurred copy, no dark veil), the photo shows above and around the tray, and a block with no picture is a light grey-white panel, never beige and never hidden;
+   - the cards are still the platform's own cards at the platform's card width (a strip), and no card carries a blur of its own: the frost belongs to the tray, which stays put while the cards move (a swipe costs no blur);
+   - the arrows exist only while there is more than the tray holds, the next arrow moves the strip by one card, an end of the strip disables its arrow, and the last card can be reached;
+   - a video behind the cards is a muted looping video that fills the frame like a picture. */
+const glassFacts = (page, bid) => page.evaluate((b) => {
+  const root = document.querySelector('[data-elan-id="' + b + '"]'), rect = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };
+  const bg = root.querySelector(':scope > .elan-glass-bg'), tray = root.querySelector(':scope > .elan-glass-tray'), grid = root.querySelector('.section-perfume-grid'), cs = (n) => getComputedStyle(n);
+  const cards = Array.from(grid.querySelectorAll(':scope > .card.pf'));
+  const arrows = Array.from(root.querySelectorAll('.elan-car-arrow')).map((a) => ({ cls: a.className, hidden: a.hidden || cs(a).display === 'none', disabled: a.disabled, rect: rect(a) }));
+  return {
+    cls: root.className, layout: root.getAttribute('data-elan-layout'), glass: root.getAttribute('data-elan-glass'), media: root.getAttribute('data-elan-media'), display: cs(root).display, rootBg: cs(root).backgroundImage, rootRadius: cs(root).borderRadius,
+    root: rect(root), bg: bg && { tag: bg.tagName, rect: rect(bg), image: cs(bg).backgroundImage, size: cs(bg).backgroundSize, fit: cs(bg).objectFit, src: bg.getAttribute('src'), muted: bg.muted, loop: bg.loop, filter: cs(bg).filter, backdrop: cs(bg).backdropFilter },
+    tray: tray && { rect: rect(tray), backdrop: cs(tray).backdropFilter || cs(tray).webkitBackdropFilter, pos: cs(tray).position }, grid: rect(grid), gridScrolls: grid.scrollWidth > grid.clientWidth + 2, count: cards.length,
+    cardBackdrops: Array.from(new Set(cards.map((c) => cs(c).backdropFilter || 'none'))), cardFilters: Array.from(new Set(cards.map((c) => cs(c).filter))), cardW: cards.length ? Math.round(cards[0].getBoundingClientRect().width) : 0,
+    lastCard: cards.length ? rect(cards[cards.length - 1]) : null, firstCard: cards.length ? rect(cards[0]) : null, arrows, veil: Array.from(root.querySelectorAll('*')).some((n) => /rgba?\(\s*(?:[0-3]?\d)\s*,\s*(?:[0-3]?\d)\s*,\s*(?:[0-3]?\d)\s*,\s*0?\.[3-9]/.test(cs(n).backgroundColor) && n.getBoundingClientRect().width > root.getBoundingClientRect().width * 0.9)
+  };
+}, bid);
+const pushStrip = (page, bid, which) => page.evaluate(async ([b, k]) => {
+  const g = document.querySelector('[data-elan-id="' + b + '"] .section-perfume-grid'), btn = document.querySelector('[data-elan-id="' + b + '"] .elan-car-' + k);
+  const start = Math.abs(g.scrollLeft); btn.click();
+  let last = -1, same = 0;
+  for (let i = 0; i < 60 && same < 3; i++) { await new Promise((r) => setTimeout(r, 80)); const now = Math.abs(g.scrollLeft); same = now === last ? same + 1 : 0; last = now; }
+  const c = g.querySelector('.card.pf').getBoundingClientRect().width, gap = parseFloat(getComputedStyle(g).columnGap) || 0;
+  const prev = document.querySelector('[data-elan-id="' + b + '"] .elan-car-prev'), next = document.querySelector('[data-elan-id="' + b + '"] .elan-car-next');
+  return { start, end: last, pitch: c + gap, prevDisabled: prev.disabled, nextDisabled: next.disabled, trayLeft: Math.round(document.querySelector('[data-elan-id="' + b + '"] .elan-glass-tray').getBoundingClientRect().left) };
+}, [bid, which]);
+
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px the glass layout puts the platform\'s perfume cards on a frosted tray over the owner\'s picture; arrows move the strip a card at a time (owner, 15 Dec)', async () => {
+    const PIC = '/assets/hero-poster.jpg', MOV = '/assets/hero.mp4';
+    const { context, page, errors } = await openHome(size, [
+      Object.assign(block('x-gl', 'x-seven1', 'glass', 3), { image: PIC }),
+      block('x-gn', 'x-three1', 'glass', 3),
+      Object.assign(block('x-gv', 'x-four01', 'glass', 2), { video: MOV })
+    ]);
+    try {
+      const f = await glassFacts(page, 'x-gl'), l = await lay(page, 'x-gl');
+      assert.match(f.cls, /\belan-glass\b/); assert.equal(f.layout, 'strip', 'the glass cards ARE a strip: the same scrolling, the same card width'); assert.equal(f.glass, '1'); assert.equal(f.media, 'image'); assert.notEqual(f.display, 'none');
+      assert.equal(f.count, 7, 'every perfume is a card');
+      /* the picture fills the frame, as every picture the owner gives an element does (no crop), and nothing dark or blurred is laid over it */
+      assert.ok(f.bg && f.bg.tag === 'DIV' && /hero-poster\.jpg/.test(f.bg.image), 'the picture is behind the cards: ' + JSON.stringify(f.bg));
+      assert.equal(f.bg.size, '100% 100%', 'it fills the frame');
+      ['l', 'r', 't', 'b'].forEach((k) => assert.ok(Math.abs(f.bg.rect[k] - f.root[k]) <= 1, 'the picture covers the whole block (' + k + '): ' + JSON.stringify({ bg: f.bg.rect, root: f.root })));
+      assert.equal(f.bg.filter, 'none', 'no blurred copy of the picture'); assert.equal(f.veil, false, 'no dark veil over it');
+      /* the photo shows above the tray and around it; the tray holds the cards */
+      assert.ok(f.tray.rect.t - f.root.t >= 80, 'the photo shows above the tray: ' + JSON.stringify({ tray: f.tray.rect, root: f.root }));
+      assert.ok(f.tray.rect.l - f.root.l >= 8 && f.root.r - f.tray.rect.r >= 8, 'and at its sides: ' + JSON.stringify({ tray: f.tray.rect, root: f.root }));
+      assert.ok(f.grid.l >= f.tray.rect.l && f.grid.r <= f.tray.rect.r, 'the cards are inside the tray');
+      /* the frost is the tray's alone: no card blurs, so a swipe costs none */
+      assert.notEqual(f.tray.backdrop, 'none', 'the tray is frosted: ' + f.tray.backdrop); assert.notEqual(f.tray.backdrop, '');
+      assert.deepEqual(f.cardBackdrops, ['none'], 'no card has a blur of its own'); assert.deepEqual(f.cardFilters, ['none']);
+      /* the cards are the platform's own at the platform's width */
+      assert.ok(Math.abs(f.cardW - l.cw) <= 1.5, 'a card is the platform\'s card width (' + l.cw + '): ' + f.cardW);
+      /* seven cards do not fit three at a time: arrows are there; at the start the first card is in view and the previous arrow is off */
+      assert.equal(f.gridScrolls, true);
+      const arrows = (x) => ({ prev: x.arrows.find((a) => /elan-car-prev/.test(a.cls)), next: x.arrows.find((a) => /elan-car-next/.test(a.cls)) });
+      let a = arrows(f); assert.ok(a.prev && a.next, 'two arrows: ' + JSON.stringify(f.arrows)); assert.equal(a.prev.hidden, false); assert.equal(a.next.hidden, false);
+      assert.equal(a.prev.disabled, true, 'at the start there is nothing before'); assert.equal(a.next.disabled, false);
+      assert.ok(a.prev.rect.l >= f.tray.rect.l - 1 && a.next.rect.r <= f.tray.rect.r + 1, 'the arrows sit on the tray, not outside the block');
+      assert.ok(f.firstCard.l >= f.grid.l - 2 && f.firstCard.r <= f.grid.r + 2, 'the first card is in view at the start (RTL): ' + JSON.stringify({ first: f.firstCard, grid: f.grid }));
+      /* the next arrow moves the strip by one card; the tray does not move */
+      const one = await pushStrip(page, 'x-gl', 'next');
+      assert.ok(Math.abs((one.end - one.start) - one.pitch) <= 4, 'one card (' + one.pitch + 'px) forward: ' + JSON.stringify(one)); assert.equal(one.prevDisabled, false, 'and now there is a card before'); assert.equal(one.trayLeft, f.tray.rect.l, 'the tray stayed put while the cards moved');
+      const back = await pushStrip(page, 'x-gl', 'prev');
+      assert.ok(Math.abs(back.end) <= 4 && back.prevDisabled === true, 'the previous arrow brings it back to the start: ' + JSON.stringify(back));
+      /* the end of the strip: the last card can be reached, and then the next arrow is off */
+      let end = one;
+      for (let i = 0; i < 9 && !end.nextDisabled; i++) end = await pushStrip(page, 'x-gl', 'next');
+      assert.equal(end.nextDisabled, true, 'the strip has an end');
+      const last = await glassFacts(page, 'x-gl');
+      assert.ok(last.lastCard.l >= last.grid.l - 2 && last.lastCard.r <= last.grid.r + 2, 'the last card is fully in view at the end: ' + JSON.stringify({ last: last.lastCard, grid: last.grid }));
+
+      /* no picture yet: a light grey-white panel, not hidden, not beige, and the arrows only if the cards do not all fit */
+      const n = await glassFacts(page, 'x-gn');
+      assert.notEqual(n.display, 'none', 'the block is on the page without a picture'); assert.equal(n.bg, null, 'no picture layer'); assert.equal(n.media, null);
+      assert.match(n.rootBg, /linear-gradient/, 'a soft panel stands in for the picture: ' + n.rootBg);
+      assert.ok(!/246,\s*236,\s*212/.test(n.rootBg), 'and it is not beige');
+      assert.deepEqual(arrows(n).prev && arrows(n).prev.hidden, !n.gridScrolls, 'the arrows show only while the cards do not all fit: ' + JSON.stringify(n.arrows));
+
+      /* a video behind the cards: a muted looping video that fills the frame */
+      const v = await glassFacts(page, 'x-gv');
+      assert.equal(v.media, 'video'); assert.ok(v.bg && v.bg.tag === 'VIDEO', 'a video layer: ' + JSON.stringify(v.bg)); assert.match(v.bg.src, /hero\.mp4$/);
+      assert.equal(v.bg.muted, true); assert.equal(v.bg.loop, true); assert.equal(v.bg.fit, 'fill', 'it fills the frame without cropping');
+      ['l', 'r', 't', 'b'].forEach((k) => assert.ok(Math.abs(v.bg.rect[k] - v.root[k]) <= 1, 'the video covers the whole block (' + k + ')'));
+      assert.deepEqual(errors.filter((e) => !/Failed to load resource|net::ERR/.test(String(e))), [], 'no page errors');
+    } finally { await context.close(); }
+  });
+}
+
+test('a glass block opens a perfume page from its card, and the cart and heart work on it like on any perfume card', async () => {
+  const { context, page } = await openHome(H.WIDTHS[1], [Object.assign(block('x-gl', 'x-four01', 'glass', 4), { image: '/assets/hero-poster.jpg' })]);
+  try {
+    const first = '[data-elan-id="x-gl"] .card.pf';
+    await page.click(first + ' .favb');
+    await page.waitForFunction(() => document.querySelector('button[data-sheet="fav"]').getAttribute('data-n') === '1', null, { timeout: 3000 });
+    assert.ok(await page.evaluate((s) => document.querySelector(s + ' .favb').classList.contains('on'), first), 'the heart is on');
+    await page.click(first + ' .cartb');
+    assert.ok(await page.evaluate(() => !!document.querySelector('[data-elan-id="x-gl"] .cartb.in')), 'the cart button shows it is in the cart');
+    await page.evaluate((s) => document.querySelector(s + ' .pbody').click(), first);
+    await page.waitForFunction(() => document.body.classList.contains('inner') && document.querySelector('#view .bc b'), null, { timeout: 5000 });
+    assert.match(await page.evaluate(() => document.querySelector('#view .bc b').textContent.trim()), /^عطر [A-G]{2}$/, 'the perfume page opened');
+  } finally { await context.close(); }
+});

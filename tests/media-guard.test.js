@@ -330,7 +330,7 @@ test('«إنشاء إعلان عطر» (the old single-perfume tool, renamed) an
   assert.match(mode, /'create_section', 'create_perfume', 'create_perfumes', 'create_brand'/, 'right after the old one in the menu');
   assert.match(layer, /else if \(b\.kind === 'perfumes'\) fillSmartPerfumes\(root, b\);/);
   assert.match(layer, /g\.innerHTML = list\.map\(function \(x\) \{ return pc\(x\); \}\)\.join\(''\);/, 'its cards are the platform\'s own perfume cards (price, cart, favourites, picture, a click opens the perfume), not a copy of them');
-  assert.match(schema, /PERFUMES_LAYOUTS = \['row', 'rows', 'strip'\], PERFUMES_PER_MAX = 20/, 'a single row, rows with N cards each, or a strip with N showing: up to 20 on a line (owner 7 Dec 2026, it was 6)');
+  assert.match(schema, /PERFUMES_LAYOUTS = \['row', 'rows', 'strip', 'glass'\], PERFUMES_PER_MAX = 20/, 'a single row, rows with N cards each, or a strip with N showing, or glass cards on a picture (15 Dec): up to 20 on a line (owner 7 Dec 2026, it was 6)');
   assert.match(panel, /'عدد العطور في كل صف'/); assert.match(panel, /'عدد العطور الظاهرة في الشريط'/); assert.match(panel, /'عدد العطور المختارة: '/);
   assert.match(panel, /showInPage\('perfumes\.layout'/, '«تعديل المحتوى» changes the layout of the same block');
   assert.match(css, /\.elan-pcards \.grid\.section-perfume-grid \{[^}]*max-width: calc\(var\(--cols, 2\) \* var\(--cw\)/, 'the block is as wide as its cards need and is centred: the cards keep the platform\'s size');
@@ -504,4 +504,20 @@ test('ملاحظات المالك 15 ديسمبر 2026: ثلاثة كاروسي�
   assert.match(layer, /\.elan-group-hero \.elan-car-track>\.elan-smartcard\.is-active:not\(\.elan-plain\)>\.st\{[^}]*background:#3a2410/, 'the hero button is dark brown: readable on any picture');
   assert.match(read('texts.js'), /shop:'تسوّق الآن'/, 'its words');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js')), 'the carousels have their browser test');
+});
+
+test('ملاحظات المالك 15 ديسمبر 2026: «بطاقات زجاجية على خلفية صورة» تخطيط `glass` لكارت العطر، الصورة تملأ الإطار والزجاج على الصينية الثابتة وحدها لا على الكروت', () => {
+  const schema = read('design-schema.js'), layer = read('design-layer.js'), panel = read('editor/editor-live-create.js'), mode = read('edit-mode.js'), css = read('style.css');
+  assert.match(schema, /PERFUMES_LAYOUTS = \['row', 'rows', 'strip', 'glass'\]/, 'glass is a layout of the perfume cards');
+  assert.ok(panel.includes('بطاقات زجاجية على خلفية صورة'), 'it is an option of «إنشاء كارت عطر» (and of «تعديل المحتوى»), by its Arabic name');
+  assert.match(mode, /b\.kind === 'perfumes' && b\.layout === 'glass'/, 'the picture or video behind the cards goes through the media-card flows (upload, delete, archive)');
+  const glass = css.slice(css.indexOf('.elan-block.elan-pcards.elan-glass {'), css.indexOf('.elan-glass .elan-glass-tray > .elan-car-next'));
+  assert.ok(glass.length > 400, 'the glass block of style.css is found');
+  assert.match(glass, /\.elan-glass > \.elan-glass-bg \{[^}]*background-size: 100% 100%[^}]*object-fit: fill/, 'the picture or video fills the frame (21 Nov)');
+  assert.equal((glass.match(/backdrop-filter/g) || []).length, 4, 'the frost is on the tray alone: the rule and its prefixed twin, and the fallback test (no blur per card, no brake of the swipe: 13 Dec)');
+  assert.doesNotMatch(glass.slice(glass.indexOf('.card.pf')), /backdrop-filter|filter:\s*blur/, 'the cards on the tray carry no blur of their own');
+  assert.doesNotMatch(glass, /#f6ecd4|beige|rgba\(\s*20,\s*12,\s*4,\s*\.[3-9]/, 'no beige panel and no dark veil over the picture');
+  assert.doesNotMatch(layer, /backdrop-filter/, 'still none in design-layer.js');
+  assert.match(layer, /function wireGlass\(/, 'the two arrows move the cards one pitch over the static tray');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'perfume-cards.chromium.js')), 'it has its browser test');
 });

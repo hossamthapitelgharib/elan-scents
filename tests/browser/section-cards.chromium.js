@@ -428,3 +428,38 @@ test('nothing uploaded onto an element is recorded in the library (hero, section
     await page.waitForSelector('#elanMediaDlg', { state: 'detached', timeout: 8000 });
   } finally { await context.close(); }
 });
+
+/* Owner, 2026-12-15: «بطاقات زجاجية على خلفية صورة» is a layout of «إنشاء كارت عطر». The picture or the video behind its cards is put on the way every card's is (the picture dialog, then a click on the block), and taken
+   off by «حذف ميديا الكارت أو الهيرو إلى الأرشيف»; the block keeps its perfumes and its layout either way, and the design the editor saves keeps the layout and the picture. */
+test('in the editor a picture goes behind the glass cards by one click and comes off again; the block keeps its perfumes and its layout', async () => {
+  const { context, page, frame: fr, errors } = await openEditor({ width: 1366, height: 860 });
+  try {
+    const made = await fr.evaluate(async () => (await window.ElanEditMode.execute('element.create', { kind: 'smart', ref: 'x-sec01', semanticKind: 'perfumes', layout: 'glass', per: 2 })).elementId);
+    await fr.waitForFunction((i) => document.querySelectorAll('[data-elan-id="' + i + '"] .elan-glass-tray .card.pf').length === 2, made, { timeout: 10000 });
+    const block = () => fr.evaluate((i) => { const b = window.ElanEditMode._debug().blocks.filter((x) => x.id === i)[0]; return { kind: b.kind, layout: b.layout, image: b.image || null, video: b.video || null }; }, made);
+    const facts = () => fr.evaluate((i) => { const r = document.querySelector('[data-elan-id="' + i + '"]'), bg = r.querySelector(':scope > .elan-glass-bg'); return { media: r.getAttribute('data-elan-media'), bg: bg ? getComputedStyle(bg).backgroundImage : null, cards: r.querySelectorAll('.card.pf').length }; }, made);
+    assert.deepEqual(await block(), { kind: 'perfumes', layout: 'glass', image: null, video: null });
+    assert.deepEqual(await facts(), { media: null, bg: null, cards: 2 }, 'a glass block with no picture yet: its two cards on the light panel');
+    /* the block's top band is the photo area (above the tray): one click there picks the block */
+    const click = async () => {
+      const at = await fr.evaluate((i) => { document.documentElement.style.scrollBehavior = 'auto'; const c = document.querySelector('[data-elan-id="' + i + '"]'); c.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = c.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 24, width: innerWidth }; }, made);
+      await page.waitForTimeout(250);   // the page scrolled under the editor's frame: let the frame's position settle before the click is aimed
+      const box = await page.locator('iframe').first().boundingBox(), k = box.width / at.width;
+      await page.mouse.click(box.x + at.x * k, box.y + at.y * k);
+      await page.waitForTimeout(500);   // the editor reacts to the click with its own timers; there is no event to wait for
+    };
+    await fr.evaluate((src) => { window.ElanEditMode.execute('media.place', { src }); }, PIC);
+    await page.waitForTimeout(300);
+    await click();
+    assert.equal((await block()).image, PIC, 'the picture is the glass block\'s own');
+    const on = await facts();
+    assert.equal(on.media, 'image'); assert.ok(on.bg && on.bg.includes('aaaaaaaaaaaaaaaaaaaa.png'), 'it is behind the cards: ' + on.bg); assert.equal(on.cards, 2, 'the cards are still there');
+    const saved = await fr.evaluate((i) => { const d = window.ElanDesign.normalize(JSON.parse(JSON.stringify(window.ElanEditMode._debug())), { strict: true }); const b = (d.design || d).blocks.filter((x) => x.id === i)[0]; return b && { kind: b.kind, layout: b.layout, image: b.image }; }, made);
+    assert.deepEqual(saved, { kind: 'perfumes', layout: 'glass', image: PIC }, 'what the editor saves keeps the layout and the picture');
+    const removed = await fr.evaluate(async (i) => { const t = window.ElanEditTools.list().filter((x) => x.id === 'media_delete')[0]; return t.run({ id: i }); }, made);
+    assert.deepEqual(removed, { mediaRemoved: true });
+    assert.deepEqual(await block(), { kind: 'perfumes', layout: 'glass', image: null, video: null }, 'the picture is gone, the block is still glass cards');
+    assert.deepEqual(await facts(), { media: null, bg: null, cards: 2 });
+    assert.deepEqual(errors.filter((e) => !/Failed to load resource|net::ERR/.test(String(e))), []);
+  } finally { await context.close(); }
+});
