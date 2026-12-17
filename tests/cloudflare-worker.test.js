@@ -350,7 +350,9 @@ test('the editor page and its CSP are the same whether the hashes were computed 
       // Reference: the way the page was hashed before the build step existed (scan the finished page).
       const sha = (s) => "'sha256-" + crypto.createHash('sha256').update(s, 'utf8').digest('base64') + "'";
       let html = built.editorFiles['elan-editor.html'];
-      html = html.replace('</head>', '<script>window.ELAN_EDITOR_SITE_ORIGIN=' + JSON.stringify(ORIGIN) + ';</script></head>');
+      // The host also tells the page whether ImageKit uploads are on (a key is set on the server), so that script carries both values.
+      const imageKitOn = !!String(process.env.IMAGEKIT_PRIVATE_KEY || '').trim();
+      html = html.replace('</head>', '<script>window.ELAN_EDITOR_SITE_ORIGIN=' + JSON.stringify(ORIGIN) + ';window.ELAN_IMAGEKIT_ENABLED=' + JSON.stringify(imageKitOn) + ';</script></head>');
       html = html.replace('</body>', '<script src="/editor-guard.js"></script><script src="/editor-media.js"></script><script src="/editor/editor-live-library.js?v=20261016-01"></script><script src="/editor/editor-live-create.js?v=20261101-01"></script></body>');
       const hashes = [];
       html.replace(/<script>([\s\S]*?)<\/script>/g, (_, code) => { hashes.push(sha(code)); return ''; });
