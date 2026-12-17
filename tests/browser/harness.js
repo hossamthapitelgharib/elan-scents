@@ -128,12 +128,15 @@ async function quiet(page, frame, options) {
 /* A finger on a touch screen (a real touch sequence through the browser, not a scrollLeft written by a script): from the middle of (x, y), dx px in `steps` moves, `gapMs` apart. dx > 0 is a finger
    moving right, which on this right-to-left page turns to the NEXT page or card. */
 const touchSessions = new WeakMap();
-async function touchSwipe(page, x, y, dx, steps, gapMs) {
+async function touchSwipe(page, x, y, dx, steps, gapMs, opts) {
   let cdp = touchSessions.get(page);
   if (!cdp) { cdp = await page.context().newCDPSession(page); touchSessions.set(page, cdp); }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / steps, y }] }); await new Promise((r) => setTimeout(r, gapMs)); }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  /* `opts.exact`: every event carries its own time (seconds since the epoch), `gapMs` apart, so how fast the finger moves is what the gesture says and not how busy the machine was while it sent the events
+     (on a loaded CI runner the sends lag and a flick stamped with the real clock became a slow drag that rightly goes back: carousel-modes, 17 Dec). Off by default: the older swipe tests were tuned to the real clock. */
+  const t0 = Date.now() / 1000, at = (i) => (opts && opts.exact ? { timestamp: t0 + (i * gapMs) / 1000 } : {});
+  await cdp.send('Input.dispatchTouchEvent', Object.assign({ type: 'touchStart', touchPoints: [{ x, y }] }, at(0)));
+  for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', Object.assign({ type: 'touchMove', touchPoints: [{ x: x + dx * i / steps, y }] }, at(i))); await new Promise((r) => setTimeout(r, gapMs)); }
+  await cdp.send('Input.dispatchTouchEvent', Object.assign({ type: 'touchEnd', touchPoints: [] }, at(steps + 1)));
 }
 
 /* Waits until `read()` (evaluated in the page) has said the same thing for `quietMs`, and returns it: a swipe that is still gliding to its stop is not read half way. */

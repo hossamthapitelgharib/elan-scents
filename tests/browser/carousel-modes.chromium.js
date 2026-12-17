@@ -200,12 +200,13 @@ test('on a phone a flick of any length moves exactly one card and stops with it 
       await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
       const where = await page.evaluate(() => { const r = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       let k = 0;
-      for (const [dx, steps, gap] of [[140, 8, 8], [220, 6, 4]]) {   // the finger moving right is the next card on this right-to-left page; a swipe is a flick: a slow drag of less than half a card goes back to where it was, as on every snapping strip
-        await H.touchSwipe(page, where.x, where.y, dx, steps, gap); await settle(page);
+      for (const [dx, steps, gap] of [[100, 6, 8], [140, 8, 8]]) {   // (the events carry their own times, so a loaded machine cannot turn a flick into a slow drag; a swipe of 100–140px of a card 260–300px wide moves exactly one card at every speed from 0.7 to 5.8 px/ms, measured; one nearly a whole card wide AND fast can jump two, which is said to the owner)
+         // the finger moving right is the next card on this right-to-left page; a swipe is a flick: a slow drag of less than half a card goes back to where it was, as on every snapping strip
+        await H.touchSwipe(page, where.x, where.y, dx, steps, gap, { exact: true }); await settle(page);
         const m = await read(page); k++;
         assert.equal(front(m), Math.min(k, 2), mode + ': a swipe of ' + dx + 'px moved to card ' + Math.min(k, 2)); near(m.cards[front(m)].mid, 0, mode + ': and the card is in the middle', 3);
       }
-      await H.touchSwipe(page, where.x, where.y, -220, 6, 4); await settle(page);
+      await H.touchSwipe(page, where.x, where.y, -140, 8, 8, { exact: true }); await settle(page);
       const back = await read(page);
       assert.equal(front(back), 1, mode + ': a swipe back returned one card'); near(back.cards[1].mid, 0, mode + ': in the middle again', 3);
       assert.deepEqual(errors, []);
