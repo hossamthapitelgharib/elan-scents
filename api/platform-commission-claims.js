@@ -125,7 +125,7 @@ module.exports = async function platformCommissionClaims(req, res) {
     if (req.method === 'GET') return await readClaims(context, req, res);
 
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-    const action = String(body.action || '');
+    const action = typeof body.action === 'string' ? body.action : '';
     // The payment is written under the admin's own name. The temporary access-key entry has no account, so it can read but not record a payment.
     const actor = UUID.test(String(context.user && context.user.id || '')) ? context.user.id : null;
 
