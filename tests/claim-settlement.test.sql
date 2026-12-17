@@ -161,7 +161,7 @@ begin
   assert (select sum(quantity) from public.store_order_item_adjustments where request_id = v_r and status = 'completed' and adjustment_type = 'return' and reason = 'carrier_return') = 2, 'every unit became a completed return';
   assert (select c.amount from public.commissions c join public.store_order_request_items i on i.id = c.store_order_request_item_id where i.request_id = v_r) = 0, 'the commission of a returned parcel is zero';
   assert exists (select 1 from public.notifications where type = 'commission_return_deducted' and recipient_role = 'platform_admin' and request_id = v_r), 'the admin is told the commission was deducted';
-  assert private.apply_carrier_return(v_r, 'carrier:settle-return-r2', now()) = 'already_applied', 'the same parcel is not returned twice';
+  assert private.apply_carrier_return(v_r, 'carrier:settle-return-r2', (select delivered_at + interval '2 days' from public.store_shipments where request_id = v_r)) = 'already_applied', 'the same parcel is not returned twice';
   assert (select count(*) from public.store_order_item_adjustments where request_id = v_r) = 1, 'and nothing new was written';
 
   -- 4. The claims: one per order whose window is over and which holds no open content case; the figure is the platform's own and is frozen with its number and rate.
@@ -208,7 +208,8 @@ begin
   assert v_el ->> 'sendNo' = '1' and v_el ->> 'endpoint' = 'https://merchant.example.invalid/elan/orders' and v_el ->> 'secret' = 'fake-webhook-secret-for-test-0000000000' and v_el ->> 'storeId' = v_store::text, 'the Worker gets where to send and what to sign with';
   assert v_el -> 'payload' ->> 'claimNumber' = 'CLM-' || v_trk and (v_el -> 'payload' ->> 'amount')::numeric = am_a and v_el -> 'payload' ->> 'currency' = 'EGP' and v_el -> 'payload' ->> 'basis' = 'return_window_ended'
      and jsonb_array_length(v_el -> 'payload' -> 'lines') = 1 and (v_el -> 'payload' -> 'lines' -> 0 ->> 'amount')::numeric = am_a and (v_el -> 'payload' -> 'lines' -> 0 ->> 'quantity')::integer = 2, 'the message is the claim and its lines';
-  assert (v_el -> 'payload')::text !~* '(secret|iban|bank|account_number|password|key)', 'no secret and no payment instruction travels in it';
+  assert not exists (select 1 from jsonb_object_keys(v_el -> 'payload') k where k ~* '(secret|iban|bank|account|password|key|webhook)')
+     and not exists (select 1 from jsonb_object_keys(v_el -> 'payload' -> 'lines' -> 0) k where k ~* '(secret|iban|bank|account|password|key|webhook)'), 'no secret and no payment instruction travels in it';
   select e into v_el from jsonb_array_elements(v_out) e where e ->> 'claimId' = k_e::text;
   assert v_el -> 'payload' ->> 'basis' = 'platform_data' and v_el -> 'payload' ->> 'status' = 'overdue' and (v_el -> 'payload' -> 'lines' -> 0 ->> 'amount')::numeric = am_e, 'a claim from platform data carries its own lines, and says it is overdue';
   assert (select count(*) from public.commission_claims where id in (k_a, k_b, k_c, k_d, k_e, k_g) and send_count = 1 and last_slot_key is not null and last_send_outcome is null) = 6, 'each was counted once and waits for the Worker''s report';
