@@ -85,11 +85,10 @@ test('the automatic section: the dearest first unless the section asks for the c
   assert.doesNotMatch(body, /\.rel\b/, 'the old «most sold first» default is gone from the section');
 });
 
-test('left as they were until the owner decides: the sections he ordered by hand, the home top cards, the announcements, the favourites', () => {
+test('hand-picked sections go by price too (owner, 2026-12-18); the announcements, the favourites and the three metric buttons stay as they were', () => {
   const manual = layer.slice(layer.indexOf('function manualList('), layer.indexOf('function paintSmart('));
-  assert.match(manual, /ids\.map\(perfumeBy\)/, 'a hand-picked section keeps the order the owner chose');
-  assert.doesNotMatch(manual, /\.sort\(/);
-  assert.match(core, /function sectionRank\(p\)\{var r=p\.rk\|\|\{\};return\[r\.rated,r\.sales,r\.views,r\.searches\]/, 'the home top cards still rank by the stored ranks');
+  assert.match(manual, /\.sort\(function \(a, b\) \{ return b\.b\.price - a\.b\.price; \}\)/, 'a section the owner picked by hand is the dearest first, not in the order he added the perfumes');
   assert.match(core, /if\(F\.sec==='soon'\)return ANNOUNCEMENTS\.map\(function\(p\)\{return\{p:p,b:null\}\}\)\.sort\(ranked\(function\(a,b\)\{return\(b\.p\.rel\|\|0\)-\(a\.p\.rel\|\|0\)\}\)\)/, 'an announcement has no price, so «قريبًا» cannot go by price');
   assert.match(core, /function favHTML\(\)\{var rows=FAVS\.map\(byId\)\.filter\(Boolean\)/, 'the favourites stay in the order the customer added them');
+  assert.match(core, /function ranked\(by\)\{var k=MASTER_CHIPS\.indexOf\(F\.ind\)>-1&&F\.ind!='sales'\?F\.ind:''/, 'the rated, viewed and searched buttons keep their own rank order');
 });

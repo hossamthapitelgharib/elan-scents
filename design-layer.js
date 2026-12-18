@@ -186,7 +186,9 @@
     return ids.map(perfumeBy).filter(Boolean).map(function (p) {
       var offer = platformEligibleOffer(p);
       return { p: p, b: offer && (!f.store || String(offer.storeId) === String(f.store)) ? offer : null };
-    }).filter(function (x) { return x.b; });
+    }).filter(function (x) { return x.b; })
+      /* a section the owner picked by hand is the dearest first too, not in the order he added them (owner, 2026-12-18, asked «أسيب ترتيبك ولا بالسعر؟»: «كلها بالسعر») */
+      .sort(function (a, b) { return b.b.price - a.b.price; });
   }
   function paintSmart(root, name, list) {
     root.textContent = '';
