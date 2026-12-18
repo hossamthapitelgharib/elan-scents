@@ -40,6 +40,7 @@
         <a class="nav-link" href="#stores" data-page="stores"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 5.500 4h13L20 9"/><path d="M4 9a3 3 0 0 0 5.300 1.900A3 3 0 0 0 14.700 10.900 3 3 0 0 0 20 9"/><path d="M5 12.500V20h14v-7.500M10 20v-4.500h4V20"/></svg><span>المتاجر</span></a>
         <p class="nav-group">المال والمتابعة</p>
         <a class="nav-link" href="#settlements" data-page="settlements"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.800 9.200c-.5-1-1.500-1.500-2.800-1.500-1.600 0-2.700.8-2.700 2 0 1.300 1.200 1.800 2.700 2.200 1.600.4 2.900.9 2.900 2.300 0 1.300-1.300 2.100-2.900 2.100-1.400 0-2.500-.6-3-1.700M12 6v1.700M12 16.300V18"/></svg><span>العمولات والتسويات</span></a>
+        <a class="nav-link" href="#claims" data-page="claims"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.500 10v4M17.500 10v4"/></svg><span>المطالبات والمديونيات</span></a>
         <a class="nav-link" href="#rankings" data-page="rankings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V11M12 20V5M17 20v-6"/></svg><span>ترتيب العطور</span></a>
         <a class="nav-link" href="#audit" data-page="audit"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>سجل العمليات</span></a>
       </nav>
@@ -318,12 +319,47 @@
         </section>
 
         <section class="page" id="page-settlements" data-page="settlements" hidden aria-label="العمولات والتسويات">
-          <p class="page-purpose">العمولات المستحقة على المتاجر، ومراحل تحويلها: من الاستحقاق إلى اعتماد الدفع النهائي.</p>
+          <p class="page-purpose">العمولات المستحقة على المتاجر، ومراحل تحويلها: من الاستحقاق إلى اعتماد الدفع النهائي. أما تسجيل سداد المتجر لمطالباته فمن صفحة «المطالبات والمديونيات».</p>
           <div class="block-head"><h2 id="platformSettlementsTitle">تسويات العمولات</h2><button id="platformSettlementsRefresh" class="ghost" type="button">تحديث التسويات</button></div>
           <p id="platformSettlementError" class="platform-error" role="alert" hidden></p>
           <div id="platformSettlementStats" class="stats platform-settlement-stats"></div>
           <div id="platformSettlementBoard" class="platform-settlement-board"></div>
           <button id="platformSettlementMore" class="ghost" type="button" hidden>عرض المزيد</button>
+        </section>
+
+        <section class="page" id="page-claims" data-page="claims" hidden aria-label="المطالبات والمديونيات">
+          <p class="page-purpose">ما على المتاجر للمنصة من عمولات: تصدر المطالبة بعد انتهاء مهلة الارتجاع (أو من بيانات المنصة إن لم يصل إشعار المتجر الثاني)، وتُرسَل للمتجر مرتين يوميًا، وتصير مديونية بعد 3 أيام فيُجمَّد المتجر. المديونية لا تُقفل بكلمة: تُسجَّل هنا بمستند التحويل وتقبلها القاعدة وحدها.</p>
+          <p id="claimsError" class="platform-error" role="alert" hidden></p>
+          <section class="block block-first" aria-labelledby="claimsDebtsTitle">
+            <div class="block-head"><h2 id="claimsDebtsTitle">المديونيات على المتاجر</h2></div>
+            <div id="claimsDebts"></div>
+          </section>
+          <section class="block" aria-labelledby="claimPayTitle">
+            <div class="block-head"><h2 id="claimPayTitle">تسجيل سداد متجر</h2></div>
+            <p class="page-purpose">اكتب المبلغ كما يظهر على مستند التحويل ولا تنقله من الشاشة: القاعدة تقارنه بمجموع المطالبات المختارة بالضبط، وتقبل المرجع والمستند مرة واحدة فقط. أي رفض يُسجَّل ولا يتغير به شيء.</p>
+            <form id="claimPayForm" class="claim-pay-form" aria-label="تسجيل سداد مطالبات متجر">
+              <label class="claim-field"><span>المتجر</span><select name="storeId" id="claimPayStore" required><option value="">اختر المتجر</option></select></label>
+              <div class="claim-field"><span>المطالبات المراد سدادها</span><div id="claimPayClaims" class="claim-picks"></div><p id="claimPaySum" class="case-hint"></p></div>
+              <label class="claim-field"><span>المبلغ بالجنيه المصري كما على المستند</span><input name="amount" type="text" inputmode="decimal" dir="ltr" required autocomplete="off" maxlength="16"></label>
+              <label class="claim-field"><span>مرجع التحويل</span><input name="reference" type="text" dir="ltr" required autocomplete="off" minlength="4" maxlength="160"></label>
+              <label class="claim-field"><span>طريقة السداد</span><select name="method" required>
+                <option value="bank_transfer">تحويل بنكي</option><option value="instapay">إنستا باي</option><option value="wallet">محفظة إلكترونية</option><option value="cash">نقدًا</option><option value="other">أخرى</option>
+              </select></label>
+              <label class="claim-field"><span>تاريخ السداد</span><input name="paidOn" type="date" required></label>
+              <label class="claim-field"><span>مستند التحويل (PDF أو JPG أو PNG حتى 10 ميغابايت)</span><input name="evidenceFile" type="file" accept="application/pdf,image/jpeg,image/png"></label>
+              <button class="ghost" type="submit">تسجيل السداد</button>
+            </form>
+            <p id="claimPayResult" class="channel-result" role="status" hidden></p>
+          </section>
+          <section class="block" aria-labelledby="claimsListTitle">
+            <div class="block-head"><h2 id="claimsListTitle">المطالبات</h2>
+              <select id="claimsStatus" aria-label="تصفية المطالبات">
+                <option value="open">المفتوحة (غير المسدَّدة)</option><option value="issued">مستحقة قبل موعدها</option><option value="overdue">مديونية</option><option value="paid">مسدَّدة</option><option value="all">الكل</option>
+              </select>
+            </div>
+            <div id="claimsList"></div>
+            <button id="claimsMore" class="ghost" type="button" hidden>عرض المزيد</button>
+          </section>
         </section>
 
         <section class="page" id="page-rankings" data-page="rankings" hidden aria-label="ترتيب العطور">
@@ -356,6 +392,7 @@
   <script src="/admin-notices.js?v=dev"></script>
   <script src="/admin-messages.js?v=dev"></script>
   <script src="/admin-payments.js?v=dev"></script>
+  <script src="/admin-claims.js?v=dev"></script>
   <script src="/admin-shell.js?v=dev"></script>
 </body>
 </html>

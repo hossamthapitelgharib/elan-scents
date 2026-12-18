@@ -15,6 +15,7 @@ const AdminShell = (() => {
     customers: { title: 'العملاء', module: 'customers' },
     stores: { title: 'المتاجر', module: 'stores' },
     settlements: { title: 'العمولات والتسويات', module: 'platform' },
+    claims: { title: 'المطالبات والمديونيات', module: 'claims' },
     rankings: { title: 'ترتيب العطور', module: 'platform' },
     audit: { title: 'سجل العمليات', module: 'platform' }
   };

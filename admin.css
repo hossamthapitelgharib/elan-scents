@@ -509,3 +509,17 @@ body.admin .channel-form input[name=verificationKey] { flex-basis: 260px; }
 @media (prefers-reduced-motion: reduce) {
   body.admin *, body.admin *::before, body.admin *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* المطالبات والمديونيات */
+.claim-pay-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.claim-pay-form > * { min-width: 0; max-width: 100%; }
+.claim-pay-form select, .claim-pay-form input:not([type=checkbox]):not([type=file]) { width: 100%; text-overflow: ellipsis; }
+.claim-pay-form input[type=file] { max-width: 100%; }
+.claim-field { display: grid; gap: 6px; min-width: 0; }
+.claim-field > span { color: var(--muted); font-size: 13px; }
+.claim-field input, .claim-field select { min-width: 0; width: 100%; }
+.claim-picks { display: grid; gap: 8px; min-width: 0; }
+.claim-pick { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; cursor: pointer; }
+.claim-pick input { flex: none; margin-top: 5px; }
+.claim-open { padding: 4px 12px; font-size: 13px; }
+.channel-result.is-bad { border-inline-start-color: #b3261e; background: #fbeceb; }
