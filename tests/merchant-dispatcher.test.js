@@ -183,7 +183,7 @@ test('a cancellation is delivered once the merchant answers 2xx, whatever it say
 });
 
 // ---- the database side, faked: claim hands out jobs, finish records what the sender reports ----
-function database(jobs, { failFinish = false, alerted = 2, closed = 0, reminders = [], failReminderFinish = false, failReminderClaim = false, discrepancies = [], failDiscrepancyClaim = false } = {}) {
+function database(jobs, { failFinish = false, alerted = 2, closed = 0, reminders = [], failReminderFinish = false, failReminderClaim = false, discrepancies = [], failDiscrepancyClaim = false, claims = [], failClaimClaim = false, failClaimFinish = false } = {}) {
   const calls = [];
   const context = { supabaseUrl: 'https://test.supabase.co', serviceRoleKey: 'service-key-for-tests' };
   const fetchImpl = async (input, options = {}) => {
@@ -198,6 +198,8 @@ function database(jobs, { failFinish = false, alerted = 2, closed = 0, reminders
       if (name === 'alert_stale_payment_windows') return json(alerted);
       if (name === 'claim_notice_reminders') return failReminderClaim ? new Response('boom', { status: 500 }) : json(reminders);
       if (name === 'finish_notice_reminder') return failReminderFinish ? new Response('boom', { status: 500 }) : json({ ok: true });
+      if (name === 'claim_commission_claim_sends') return failClaimClaim ? new Response('boom', { status: 500 }) : json(claims);
+      if (name === 'finish_commission_claim_send') return failClaimFinish ? new Response('boom', { status: 500 }) : json({ ok: true });
       if (name === 'claim_discrepancy_alerts') return failDiscrepancyClaim ? new Response('boom', { status: 500 }) : json(discrepancies);
       if (name === 'note_discrepancy_alert_email') return json(1);
       throw new Error(`unexpected rpc ${name}`);
@@ -252,8 +254,8 @@ test('the Cron run sends what is due for anyone, closes windows whose customer s
   const db = database([job({ kind: 'cancel', cancel: { reason: 'payment_window_closed', cancelledAt: '2026-11-17T10:05:00Z' } })], { alerted: 3, closed: 2 });
   db.setMerchant(async () => new Response('', { status: 200 }));
   const summary = await dispatcher.runScheduled(db.context, { fetchImpl: db.fetchImpl });
-  assert.deepEqual(summary, { sent: 1, failed: 0, closed: 2, alerted: 3, reminded: 0, reminderFailed: 0, discrepancyAlerts: 0, discrepancyMailed: 0, discrepancyMailFailed: 0, error: null });
-  assert.deepEqual(db.calls.map((c) => c.name), ['claim_merchant_deliveries', 'finish_merchant_delivery', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders', 'claim_discrepancy_alerts']);
+  assert.deepEqual(summary, { sent: 1, failed: 0, closed: 2, alerted: 3, reminded: 0, reminderFailed: 0, claimsSent: 0, claimsFailed: 0, discrepancyAlerts: 0, discrepancyMailed: 0, discrepancyMailFailed: 0, error: null });
+  assert.deepEqual(db.calls.map((c) => c.name), ['claim_merchant_deliveries', 'finish_merchant_delivery', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders', 'claim_commission_claim_sends', 'claim_discrepancy_alerts']);
   assert.deepEqual(db.calls[0].body, { p_request_id: null, p_limit: dispatcher.CRON_BATCH });
 
   const broken = { supabaseUrl: 'https://test.supabase.co', serviceRoleKey: 'k' };
@@ -362,14 +364,14 @@ test('the Cron run also sends the reminders and counts them; a reminder that fai
   let n = 0;
   db.setMerchant(async () => new Response('', { status: ++n === 1 ? 200 : 500 }));
   const summary = await dispatcher.runScheduled(db.context, { fetchImpl: db.fetchImpl });
-  assert.deepEqual(summary, { sent: 0, failed: 0, closed: 0, alerted: 0, reminded: 1, reminderFailed: 1, discrepancyAlerts: 0, discrepancyMailed: 0, discrepancyMailFailed: 0, error: null });
-  assert.deepEqual(db.calls.map((c) => c.name), ['claim_merchant_deliveries', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders', 'finish_notice_reminder', 'finish_notice_reminder', 'claim_discrepancy_alerts']);
+  assert.deepEqual(summary, { sent: 0, failed: 0, closed: 0, alerted: 0, reminded: 1, reminderFailed: 1, claimsSent: 0, claimsFailed: 0, discrepancyAlerts: 0, discrepancyMailed: 0, discrepancyMailFailed: 0, error: null });
+  assert.deepEqual(db.calls.map((c) => c.name), ['claim_merchant_deliveries', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders', 'finish_notice_reminder', 'finish_notice_reminder', 'claim_commission_claim_sends', 'claim_discrepancy_alerts']);
 
   const brokenClaim = database([], { failReminderClaim: true });
   const out = await dispatcher.runScheduled(brokenClaim.context, { fetchImpl: brokenClaim.fetchImpl });
   assert.match(out.error, /claim_notice_reminders/);
   assert.equal(out.closed, 0);
-  assert.deepEqual(brokenClaim.calls.map((c) => c.name), ['claim_merchant_deliveries', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders', 'claim_discrepancy_alerts'], 'the earlier steps ran, and the discrepancy alerts still ran after the failed claim');
+  assert.deepEqual(brokenClaim.calls.map((c) => c.name), ['claim_merchant_deliveries', 'close_idle_payment_windows', 'alert_stale_payment_windows', 'claim_notice_reminders', 'claim_commission_claim_sends', 'claim_discrepancy_alerts'], 'the earlier steps ran, and the discrepancy alerts still ran after the failed claim');
 });
 
 test('the Cron run also asks for the discrepancy alerts that came due: the database writes the panel messages, the run counts the cases, and a failing claim does not stop anything before it', async () => {
@@ -387,4 +389,90 @@ test('the Cron run also asks for the discrepancy alerts that came due: the datab
   const out = await dispatcher.runScheduled(broken.context, { fetchImpl: broken.fetchImpl, env: {} });
   assert.match(out.error, /claim_discrepancy_alerts/);
   assert.equal(out.discrepancyAlerts, 0);
+});
+
+// ---- commission claims (stage 4): sent twice a day until paid, signed like an order, nothing about money instructions or the customer ----
+const CLAIM_ID = '66666666-6666-4666-8666-666666666666';
+const CLAIM_PAYLOAD = {
+  claimId: CLAIM_ID, claimNumber: `CLM-${ORDER_PAYLOAD.trackingNumber}`, trackingNumber: ORDER_PAYLOAD.trackingNumber,
+  merchantOrderNumber: 'M-1001', merchantInvoiceNumber: 'INV-1001', amount: 25, currency: 'EGP', rate: 12.5, basis: 'return_window_ended', status: 'issued',
+  issuedAt: '2026-12-14T09:00:00Z', dueAt: '2026-12-17T09:00:00Z',
+  lines: [{ platformOrderNumber: `${ORDER_PAYLOAD.trackingNumber}-1`, merchantOrderReference: 'M-1001', productName: 'Test Perfume', quantity: 2, rate: 12.5, amount: 25 }]
+};
+function claim(overrides = {}) {
+  return { claimId: CLAIM_ID, storeId: STORE_ID, trackingNumber: ORDER_PAYLOAD.trackingNumber, claimNumber: CLAIM_PAYLOAD.claimNumber, sendNo: 2, endpoint: ENDPOINT, secret: SECRET, payload: CLAIM_PAYLOAD, ...overrides };
+}
+
+test('a commission claim is the database\'s frozen claim with its send number, signed under its own event with the claim and send as the webhook id, and holds no secret, bank detail or customer data', async () => {
+  const message = dispatcher.buildMessage({ ...claim(), kind: 'commission_claim' });
+  assert.equal(message.event, 'commission_claim');
+  const body = JSON.parse(message.body);
+  assert.deepEqual(body, { ...CLAIM_PAYLOAD, type: 'elan_commission_claim', version: 1, send: { no: 2 } });
+  assert.doesNotMatch(message.body, new RegExp(SECRET), 'the signing secret never travels in the body');
+  assert.doesNotMatch(message.body, /iban|account_number|bank|returnUrls|customer|phone/i, 'no payment instruction and nothing about the customer');
+  const store = merchant({}, { status: 200 });
+  const result = await dispatcher.sendJob({ ...claim(), kind: 'commission_claim', deliveryId: `claim-${CLAIM_ID}`, attemptNo: 2 }, { fetchImpl: store.fetchImpl });
+  assert.equal(result.outcome, 'responded');
+  const headers = asRequest(store.seen[0]).headers;
+  assert.equal(headers['x-elan-event'], 'commission_claim');
+  assert.equal(headers['x-elan-attempt'], '2');
+  assert.equal(headers['x-webhook-id'], `claim-${CLAIM_ID}:2`);
+  assert.equal(headers['x-store-id'], STORE_ID);
+  assert.ok(verify(asRequest(store.seen[0]), SECRET).ok, 'the store can verify the signature the same way as for an order');
+});
+
+test('any 2xx is delivery of a claim (the body is not read); a rejected signature, an error and a silent store are failures the next slot sends again', async () => {
+  const job = { ...claim(), kind: 'commission_claim', deliveryId: `claim-${CLAIM_ID}`, attemptNo: 1 };
+  assert.deepEqual((await dispatcher.sendJob(job, { fetchImpl: async () => new Response('not json at all', { status: 202 }) })).outcome, 'responded');
+  const rejected = await dispatcher.sendJob(job, { fetchImpl: async () => new Response('', { status: 401 }) });
+  assert.deepEqual([rejected.outcome, rejected.failureKind], ['failed', 'signature_rejected']);
+  const broken = await dispatcher.sendJob(job, { fetchImpl: async () => new Response('', { status: 500 }) });
+  assert.deepEqual([broken.outcome, broken.failureKind], ['failed', 'merchant_error']);
+  const redirected = await dispatcher.sendJob(job, { fetchImpl: async () => new Response('', { status: 302 }) });
+  assert.deepEqual([redirected.outcome, redirected.failureKind], ['failed', 'merchant_error']);
+  const slow = await dispatcher.sendJob(job, { timeoutMs: 20, fetchImpl: (url, options) => new Promise((resolve, reject) => { options.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))); }) });
+  assert.deepEqual([slow.outcome, slow.failureKind], ['failed', 'timeout']);
+});
+
+test('the claims due are claimed, sent, and each outcome is reported with its claim and send number; a store that is down does not stop the others', async () => {
+  const other = claim({ claimId: '77777777-7777-4777-8777-777777777777', endpoint: 'https://shop.other-store.com/orders', sendNo: 1 });
+  const db = database([], { claims: [claim(), other] });
+  db.setMerchant(async (url) => { if (String(url).includes('other-store')) throw new TypeError('fetch failed'); return new Response('', { status: 200 }); });
+  const done = await dispatcher.runClaimSends(db.context, { fetchImpl: db.fetchImpl, limit: 9 });
+  assert.deepEqual(db.calls[0], { name: 'claim_commission_claim_sends', body: { p_limit: 9 }, headers: db.calls[0].headers });
+  assert.equal(db.calls[0].headers.Authorization, 'Bearer service-key-for-tests');
+  assert.deepEqual(done.map((d) => [d.sendNo, d.outcome, d.failureKind]), [[2, 'responded', null], [1, 'failed', 'network']]);
+  const finished = db.calls.filter((c) => c.name === 'finish_commission_claim_send');
+  assert.equal(finished.length, 2, 'each send is reported');
+  const byClaim = (id) => finished.find((c) => c.body.p_claim_id === id).body;
+  assert.deepEqual(byClaim(CLAIM_ID), { p_claim_id: CLAIM_ID, p_send_no: 2, p_result: { outcome: 'responded', httpStatus: 200 } });
+  assert.deepEqual(byClaim(other.claimId), { p_claim_id: other.claimId, p_send_no: 1, p_result: { outcome: 'failed', failureKind: 'network', detail: 'connection failed' } });
+});
+
+test('no claim due sends nothing; without a database context nothing happens; a lost report is logged, not thrown', async () => {
+  const quiet = database([]);
+  assert.deepEqual(await dispatcher.runClaimSends(quiet.context, { fetchImpl: quiet.fetchImpl }), []);
+  assert.deepEqual(quiet.calls[0].body, { p_limit: dispatcher.CRON_BATCH });
+  assert.deepEqual(await dispatcher.runClaimSends(null), []);
+  const lost = database([], { claims: [claim()], failClaimFinish: true });
+  lost.setMerchant(async () => new Response('', { status: 200 }));
+  const log = console.error; const logged = [];
+  console.error = (...args) => logged.push(args.join(' '));
+  try { assert.equal((await dispatcher.runClaimSends(lost.context, { fetchImpl: lost.fetchImpl })).length, 1); } finally { console.error = log; }
+  assert.ok(logged.some((line) => /commission claim report failed/.test(line)));
+});
+
+test('the Cron run sends the claims after the reminders and counts them; a failing claim call is the run\'s error but never stops the discrepancy alerts after it', async () => {
+  const db = database([], { claims: [claim(), claim({ claimId: '88888888-8888-4888-8888-888888888888', sendNo: 1 })], alerted: 0 });
+  let n = 0;
+  db.setMerchant(async () => new Response('', { status: ++n === 1 ? 200 : 500 }));
+  const summary = await dispatcher.runScheduled(db.context, { fetchImpl: db.fetchImpl });
+  assert.deepEqual([summary.claimsSent, summary.claimsFailed, summary.error], [1, 1, null]);
+  const names = db.calls.map((c) => c.name);
+  assert.ok(names.indexOf('claim_notice_reminders') < names.indexOf('claim_commission_claim_sends'), 'after the reminders');
+  assert.ok(names.indexOf('claim_commission_claim_sends') < names.indexOf('claim_discrepancy_alerts'), 'before the discrepancy alerts');
+  const broken = database([], { failClaimClaim: true });
+  const out = await dispatcher.runScheduled(broken.context, { fetchImpl: broken.fetchImpl });
+  assert.match(out.error, /claim_commission_claim_sends/);
+  assert.equal(broken.calls.at(-1).name, 'claim_discrepancy_alerts');
 });
