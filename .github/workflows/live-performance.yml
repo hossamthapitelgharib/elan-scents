@@ -1,9 +1,10 @@
 name: Live site performance
 
+# Not on every push (owner, 18 Dec 2026): three Lighthouse runs per push loaded the whole home page, about 80 MB of
+# pictures each time, from Supabase Storage. In the 24 hours before this change about 95% of that storage traffic
+# (712 of 752 MB in Supabase's edge logs) came from GitHub's runners under Lighthouse's emulated phone, none from a
+# real visitor, while the free plan's cached-egress quota stood at 251%. Weekly and by hand only.
 on:
-  push:
-    branches:
-      - main
   schedule:
     - cron: '17 4 * * 1'
   workflow_dispatch:

@@ -521,3 +521,11 @@ test('ملاحظات المالك 15 ديسمبر 2026: «بطاقات زجاج�
   assert.match(layer, /function wireGlass\(/, 'the two arrows move the cards one pitch over the static tray');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'perfume-cards.chromium.js')), 'it has its browser test');
 });
+
+test('ملاحظات المالك 18 ديسمبر 2026: فحص Lighthouse أسبوعي وباليد فقط، لا مع كل رفعة (كان نحو 95% من نقل صور التخزين، من سيرفرات GitHub لا من زائر)', () => {
+  const wf = read('.github/workflows/live-performance.yml');
+  assert.doesNotMatch(wf, /^  (push|pull_request|workflow_run):/m, 'no run per push: each one loaded the whole home page three times from the storage host');
+  assert.match(wf, /^  schedule:/m, 'the weekly run stays');
+  assert.match(wf, /^  workflow_dispatch:/m, 'and so does the manual one');
+  assert.ok(fs.existsSync(path.join(__dirname, 'live-performance-workflow.test.js')), 'it has its own test');
+});

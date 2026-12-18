@@ -2,10 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { read } = require('./browser-fixture');
 
-test('live performance workflow audits production on main, weekly and manually without deploying', () => {
+test('live performance workflow audits production weekly and manually, never on every push, without deploying', () => {
   const workflow = read('.github/workflows/live-performance.yml');
 
-  assert.match(workflow, /^on:\s*\n[\s\S]*?^  push:\s*\n    branches:\s*\n      - main\s*$/m);
+  assert.doesNotMatch(workflow, /^  (push|pull_request|workflow_run):/m, 'no run per push: three runs of the whole home page, about 80 MB each, made about 95% of the storage traffic (owner, 18 Dec 2026)');
   assert.match(workflow, /^  schedule:\s*\n    - cron: '17 4 \* \* 1'\s*$/m);
   assert.match(workflow, /^  workflow_dispatch:\s*$/m);
   assert.match(workflow, /https:\/\/elan-scents\.hossamthapitelgharib\.workers\.dev\//);
