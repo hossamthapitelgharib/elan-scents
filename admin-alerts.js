@@ -44,6 +44,15 @@ const AdminAlerts = (() => {
     carrier_channel_test: { label: 'إشعار على قناة شحن لم تُفعَّل', sound: true, href: '#payments', tone: 'warn' },
     carrier_unmatched: { label: 'إشعار شحن بلا طلب مطابق', sound: true, href: '#payments', tone: 'warn' },
     carrier_exception: { label: 'شركة الشحن أبلغت عن مشكلة في شحنة', sound: true, href: '#payments', tone: 'warn' },
+    /* Stage 4: the commissions the stores owe. A new claim and its twice-daily reminders are quiet (the store itself is told each time); a claim that became a debt is heard once a day until it is paid.
+       A claim whose amount differs from the reconciled commission, and a carrier return that arrived after the claim or the window, need a person; a deducted whole-parcel return is only reported. */
+    commission_claim: { label: 'صدرت مطالبة عمولة على متجر', sound: false, href: '#claims', tone: 'info' },
+    commission_claim_reminder: { label: 'تذكير: مطالبة عمولة غير مسددة', sound: false, href: '#claims', tone: 'info' },
+    commission_claim_overdue: { label: 'مديونية عمولة على متجر', sound: true, href: '#claims', tone: 'warn' },
+    claim_amount_differs: { label: 'مبلغ مطالبة يختلف عن التسوية', sound: true, href: '#claims', tone: 'warn' },
+    claim_return_late: { label: 'إرجاع شحنة بعد صدور المطالبة أو انتهاء المهلة', sound: true, href: '#claims', tone: 'warn' },
+    commission_return_deducted: { label: 'خُصمت عمولة شحنة مرتجعة', sound: false, href: '#claims', tone: 'info' },
+    notice_missing_no_claim: { label: 'طلب بلا إشعار ثانٍ ولا عمولة عليه', sound: true, href: '#payments', tone: 'warn' },
     customer_registered: { label: 'عميل جديد', sound: false, href: '#customers', tone: 'info' }
   };
   const kindOf = type => KINDS[type] || { label: 'رسالة', sound: true, href: '#messages', tone: 'info' };

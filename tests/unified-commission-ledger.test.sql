@@ -105,16 +105,15 @@ begin
   assert (v_notice->>'amount')::numeric=15 and jsonb_array_length(v_notice->'lines')=1 and v_notice->'lines'->0->>'merchantOrderReference'='MERCHANT-LINE-TEST', 'the order claim carries the net commission and the merchant reference of its line';
   assert (select count(*) from public.commission_claims where request_id=v_request and amount=15 and status='issued')=1, 'one claim for the order';
 
-  v_result := public.platform_request_commission_settlement(v_commission.id,v_user);
-  v_settlement_id := (v_result->>'id')::uuid;
-  assert v_result->>'status'='payment_requested' and v_result->>'currency'='EGP', 'payable commission creates a settlement request with the request-line currency';
-  v_result := public.platform_submit_commission_settlement(v_settlement_id,'BANK-TEST-REFERENCE','TEST-EVIDENCE-001',v_user);
-  assert v_result->>'status'='payment_submitted', 'merchant payment details and evidence are recorded';
-  v_result := public.platform_verify_commission_settlement(v_settlement_id,v_user);
-  assert v_result->>'status'='payment_verified', 'settlement requires independent verification before payment';
-  v_result := public.platform_mark_commission_paid(v_commission.id,'BANK-TEST-REFERENCE',v_user);
-  assert v_result->>'status'='paid' and v_result->>'paymentReference'='BANK-TEST-REFERENCE', 'verified settlement finalizes commission payment';
-  assert exists (select 1 from public.commission_settlements where id=v_settlement_id and status='paid' limit 1), 'settlement and commission payment states agree';
+  -- Stage 4 (13 December 2026): a commission that belongs to an order's claim is never settled through the older request/submit/verify chain. It is paid only by
+  -- platform_accept_claim_payment (exact sum, a new reference, a new document), which tests/claim-settlement.test.sql covers; here the older door must refuse and leave it payable.
+  begin
+    perform public.platform_request_commission_settlement(v_commission.id,v_user);
+    assert false, 'the older settlement path must refuse a commission that belongs to a claim';
+  exception when others then
+    assert sqlerrm = 'Commission belongs to a claim', 'the older settlement path refuses a commission that belongs to a claim, got: ' || sqlerrm;
+  end;
+  assert (select status from public.commissions where id=v_commission.id)='payable' and not exists (select 1 from public.commission_settlements where commission_id=v_commission.id), 'the refusal changes nothing';
 end;
 $test$;
 rollback;

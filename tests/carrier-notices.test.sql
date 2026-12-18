@@ -213,8 +213,11 @@ begin
   assert v_s.delivery_verified_at is not null and v_s.delivery_verification_source = 'carrier_api' and v_s.delivery_verification_reference like 'carrier:%', 'verified by the carrier''s notice, which the reference names';
   assert (select delivery_proven from public.carrier_notice_log where channel_id = v_ch and event_key = 'e-7') and not (select delivery_proven from public.carrier_notice_log where channel_id = v_ch and event_key = 'e-6'), 'the notice log says which notice proved the sale';
   assert (select count(*) from public.order_discrepancies where request_id = v_a and kind in ('cod_amount_mismatch')) = 0, 'the collected amount matches the order: no mismatch';
-  v_r := public.record_carrier_event(v_ch, pg_temp.cev('e-8', v_ta, 'W-A', 46, 'returned'));
-  assert v_r->>'outcome' = 'ignored_out_of_order' and (select shipping_status from public.store_shipments where request_id = v_a) = 'delivered', 'a delivered shipment is final';
+  v_r := public.record_carrier_event(v_ch, pg_temp.cev('e-8', v_ta, 'W-A', 46, 'returned', '{"occurredAt":"2026-12-02T10:00:00Z"}'));
+  assert v_r->>'outcome' = 'return_proven' and (select shipping_status from public.store_shipments where request_id = v_a) = 'delivered', 'a delivered shipment stays delivered; a whole parcel the carrier says came back is a proven return (stage 4), not a state change';
+  assert (select count(*) from public.store_order_item_adjustments where request_id = v_a and reason = 'carrier_return' and status = 'completed') >= 1, 'the returned lines are recorded for the commission';
+  v_r := public.record_carrier_event(v_ch, pg_temp.cev('e-8b', v_ta, 'W-A', 46, 'returned', '{"occurredAt":"2026-12-02T10:05:00Z"}'));
+  assert v_r->>'outcome' = 'return_proven' and (select count(*) from public.store_order_item_adjustments where request_id = v_a and reason = 'carrier_return') = (select count(*) from public.store_order_request_items where request_id = v_a), 'the same return said twice changes nothing more: one completed return per line';
   v_r := public.record_carrier_event(v_ch, pg_temp.cev('e-9', v_ta, 'W-A', 45, 'delivered', '{"occurredAt":"2026-12-01T12:00:00Z","delivered":true,"codAmount":"240.00"}'));
   assert (select sale_proven_at from public.store_order_requests where id = v_a) = '2026-11-30T12:05:00Z'::timestamptz, 'a second confirmation never moves the proof';
 
