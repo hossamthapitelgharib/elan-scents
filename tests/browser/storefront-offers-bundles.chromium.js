@@ -131,8 +131,8 @@ test('the card of a bundle is a card of a perfume; its pieces and the store\'s w
     const bundles = await page.evaluate(() => [...document.querySelectorAll('#res .card')].map((c) => ({
       name: c.querySelector('h4').textContent.trim(), price: c.querySelector('.price').textContent.replace(/\s+/g, ''), meta: [...c.querySelectorAll('.pmeta span')].map((e) => e.textContent.trim()),
       tag: c.querySelector('.otag').textContent, pim: !!c.querySelector('.pim'), buttons: c.querySelectorAll('button, [data-add], .cartb').length, inside: c.querySelectorAll('li, details, .btext').length, go: c.getAttribute('data-go') })));
-    assert.deepEqual(bundles.map((b) => [b.name, b.price]), [['باقة الهدايا (عنوان المتجر)', '300EGP'], ['باقة مع قطعة إضافية', '450EGP']], 'the store\'s own titles, cheapest first; the sold-out bundle is nowhere');
-    assert.deepEqual(bundles.map((b) => b.meta), [['ماركة', 'لدى متجر ألف'], ['ماركة', 'لدى متجر باء']], 'brand and store, like a perfume');
+    assert.deepEqual(bundles.map((b) => [b.name, b.price]), [['باقة مع قطعة إضافية', '450EGP'], ['باقة الهدايا (عنوان المتجر)', '300EGP']], 'the store\'s own titles, dearest first; the sold-out bundle is nowhere');
+    assert.deepEqual(bundles.map((b) => b.meta), [['ماركة', 'لدى متجر باء'], ['ماركة', 'لدى متجر ألف']], 'brand and store, like a perfume');
     assert.deepEqual(bundles.map((b) => b.tag), ['باقة', 'باقة']);
     assert.deepEqual(bundles.map((b) => [b.pim, b.buttons, b.inside]), [[true, 0, 0], [true, 0, 0]], 'a picture area like a perfume, no button, and no list or description on the card');
     assert.ok(bundles.every((b) => /^bundle\|/.test(b.go)));
@@ -141,7 +141,8 @@ test('the card of a bundle is a card of a perfume; its pieces and the store\'s w
     await shot(page, 'bundles-page');
     assert.ok(await noSideScroll(page), 'no sideways scroll on the bundles page');
 
-    await page.click('#res .card:first-child');
+    // the gift bundle is the second card now (the dearest bundle is first), so it is picked by its title, not by its place
+    await page.locator('#res .card', { hasText: 'باقة الهدايا (عنوان المتجر)' }).click();
     await page.waitForSelector('.bpage');
     const trail = await page.evaluate(() => [...document.querySelectorAll('#view .bc a, #view .bc b')].map((e) => e.textContent.trim()));
     assert.deepEqual(trail, ['الرئيسية', 'باقات وعروض', 'باقات', 'باقة الهدايا (عنوان المتجر)'], 'the trail goes through every page of the way');
@@ -161,7 +162,7 @@ test('the card of a bundle is a card of a perfume; its pieces and the store\'s w
 
     await page.click('#view .bc a[data-bc="2"]');
     await page.waitForSelector('#res .card.bf');
-    await page.click('#res .card:nth-child(2)');
+    await page.locator('#res .card', { hasText: 'باقة مع قطعة إضافية' }).click();
     await page.waitForSelector('.bpage');
     assert.equal(await page.evaluate(() => !!document.querySelector('.bpage .bextra')), true, 'a package with extra pieces says so');
     assert.equal(await page.evaluate(() => document.querySelectorAll('.bpage .btext').length), 0, 'a store that wrote no description leaves no block');
@@ -205,9 +206,9 @@ test('the filters «باقات» and «عروض» sit in the filter panel and sw
     await page.click('.filter-panel summary');
     await page.click('.filter-panel [data-okind="bun"]');
     assert.deepEqual(await chips(), [['باقات', 'true'], ['عروض', 'false']]);
-    assert.deepEqual(await names(), ['باقة الهدايا (عنوان المتجر)*', 'باقة مع قطعة إضافية*'], '«باقات»: the bundles, cheapest first');
+    assert.deepEqual(await names(), ['باقة مع قطعة إضافية*', 'باقة الهدايا (عنوان المتجر)*'], '«باقات»: the bundles, dearest first');
     await page.click('.filter-panel [data-okind="off"]');
-    assert.deepEqual((await names()).slice(0, 2), ['باقة الهدايا (عنوان المتجر)*', 'باقة مع قطعة إضافية*'], 'both on: the bundles first');
+    assert.deepEqual((await names()).slice(0, 2), ['باقة مع قطعة إضافية*', 'باقة الهدايا (عنوان المتجر)*'], 'both on: the bundles first, the dearest first');
     assert.equal((await names()).length, 4, 'then the two perfumes a store promotes');
     await page.click('.filter-panel [data-okind="bun"]');
     assert.deepEqual((await names()).filter((n) => n.endsWith('*')), [], '«عروض» alone: only perfumes');

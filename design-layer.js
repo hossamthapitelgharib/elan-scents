@@ -176,9 +176,9 @@
       if (f.max !== undefined && f.max !== '' && x.b.price > +f.max) return false;
       return true;
     });
+    /* the dearest first unless the section asks for the cheapest first (owner, 2026-12-17) */
     if (f.sort === 'price_asc') l.sort(function (a, b) { return a.b.price - b.b.price; });
-    else if (f.sort === 'price_desc') l.sort(function (a, b) { return b.b.price - a.b.price; });
-    else l.sort(function (a, b) { return (b.p.rel || 0) - (a.p.rel || 0); });
+    else l.sort(function (a, b) { return b.b.price - a.b.price; });
     return l;
   }
   function manualList(ids, f) {

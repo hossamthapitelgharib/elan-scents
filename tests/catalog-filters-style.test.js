@@ -126,21 +126,30 @@ test('the chips and the selects share one pill, a select with a choice turns gol
   assert.match(rule('.chip'), /touch-action:manipulation/);
 });
 
-test('on the Masterpieces page a chip ranks as well as filters: rank 1 comes first', () => {
-  // rk = the rank the database gives each perfume per button (1 = first); a perfume outside a button has no rank there
+test('on the Masterpieces page a chip ranks as well as filters; best sellers go by price, the others by their database rank', () => {
+  // rk = the rank the database gives each perfume per button (1 = first); a perfume outside a button has no rank there.
+  // price = the card's price. Best sellers ignore rk: the whole filter goes from the dearest to the cheapest (owner, 2026-12-17).
+  const priced = (price) => ({ platformEligibleOffer: { price, avail: true, flags: ['master'] } });
   const items = [
-    mk('low', 'A', { ind: ['sales', 'views', 'rated'], rk: { sales: 3, views: 1, rated: 2 }, rel: 10 }),
-    mk('top', 'B', { ind: ['sales', 'views', 'rated'], rk: { sales: 1, views: 3, rated: 1 }, rel: 100 }),
-    mk('mid', 'B', { ind: ['sales', 'views'], rk: { sales: 2, views: 2 }, rel: 50 }),
-    mk('none', 'C', { ind: [], rk: {}, rel: 5 })
+    mk('low', 'A', Object.assign({ ind: ['sales', 'views', 'rated'], rk: { sales: 3, views: 1, rated: 2 }, rel: 10 }, priced(200))),
+    mk('top', 'B', Object.assign({ ind: ['sales', 'views', 'rated'], rk: { sales: 1, views: 3, rated: 1 }, rel: 100 }, priced(100))),
+    mk('mid', 'B', Object.assign({ ind: ['sales', 'views'], rk: { sales: 2, views: 2 }, rel: 50 }, priced(300))),
+    mk('none', 'C', Object.assign({ ind: [], rk: {}, rel: 5 }, priced(50)))
   ];
-  assert.deepEqual(ranking({ ind: 'sales' }, items), ['top', 'mid', 'low'], 'best sellers: rank 1 first');
-  assert.deepEqual(ranking({ ind: 'views' }, items), ['low', 'mid', 'top'], 'most viewed: a different order, so the button visibly does something');
+  assert.deepEqual(ranking({ ind: 'sales' }, items), ['mid', 'low', 'top'], 'best sellers: the dearest first, whatever rank the database gave (rank 1 «top» is the cheapest here)');
+  assert.deepEqual(ranking({ ind: 'sales', sort: 2 }, items), ['top', 'low', 'mid'], 'and the cheapest first when the customer picks it');
+  assert.deepEqual(ranking({ ind: 'views' }, items), ['low', 'mid', 'top'], 'most viewed: its own rank, so the button visibly does something');
   assert.deepEqual(ranking({ ind: 'rated' }, items), ['top', 'low'], 'most rated: only the perfumes that have a rating rank, best first');
   assert.deepEqual(ranking({ ind: 'searches' }, items), [], 'nobody has a search rank: an empty ranking, not everybody');
-  assert.deepEqual(ranking({}, items), ['top', 'mid', 'low', 'none'], 'with no chip the usual order is kept');
+  assert.deepEqual(ranking({}, items), ['mid', 'low', 'top', 'none'], 'with no chip: the dearest first');
   const tie = [mk('b-tie', 'A', { ind: ['sales'], rk: { sales: 1 }, rel: 1 }), mk('a-tie', 'A', { ind: ['sales'], rk: { sales: 1 }, rel: 9 })];
-  assert.deepEqual(ranking({ ind: 'sales' }, tie), ['a-tie', 'b-tie'], 'equal ranks fall back to the usual order');
+  assert.deepEqual(ranking({ ind: 'sales' }, tie), ['a-tie', 'b-tie'], 'the same price: the one the platform sold more of first');
+});
+
+test('every chip but best sellers ranks by its own database rank, and the ranking does not touch the other pages', () => {
+  assert.match(core, /var MASTER_CHIPS=\['rated','sales','views','searches'\];/);
+  assert.match(core, /function ranked\(by\)\{var k=MASTER_CHIPS\.indexOf\(F\.ind\)>-1&&F\.ind!='sales'\?F\.ind:'';return k\?function\(a,b\)\{return\(\(\(a\.p\.rk\|\|\{\}\)\[k\]\|\|1e9\)-\(\(b\.p\.rk\|\|\{\}\)\[k\]\|\|1e9\)\)\|\|by\(a,b\)\}:by\}/, 'the sales chip is the one chip that does not sort by a stored rank');
+  assert.match(core, /\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l\)\)\+'<div id="res" class="grid"><\/div>'/, 'the Masterpieces page shows the chips and no filter panel, «قريبًا» shows neither (it lists every announcement); every other list page keeps its filters');
 });
 
 test('the four tags and the ranks come from the database ranking view, never from a number typed in a table', () => {
@@ -158,12 +167,6 @@ test('the four tags and the ranks come from the database ranking view, never fro
   assert.deepEqual(tags('p2'), [], 'a perfume without any rank is in no button');
   assert.deepEqual(tags('nobody'), [], 'and neither is one the ranking has never heard of');
   assert.doesNotMatch(indOfSrc, /sales_count|views_count|search_count|request_count|average_rating/, 'the seed figures of public_products decide nothing about the buttons');
-});
-
-test('every chip ranks by its own database rank, and the ranking does not touch the other pages', () => {
-  assert.match(core, /var MASTER_CHIPS=\['rated','sales','views','searches'\];/);
-  assert.match(core, /function ranked\(by\)\{var k=MASTER_CHIPS\.indexOf\(F\.ind\)>-1\?F\.ind:'';return k\?function\(a,b\)\{return\(\(\(a\.p\.rk\|\|\{\}\)\[k\]\|\|1e9\)-\(\(b\.p\.rk\|\|\{\}\)\[k\]\|\|1e9\)\)\|\|by\(a,b\)\}:by\}/);
-  assert.match(core, /\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l\)\)\+'<div id="res" class="grid"><\/div>'/, 'the Masterpieces page shows the chips and no filter panel, «قريبًا» shows neither (it lists every announcement); every other list page keeps its filters');
 });
 
 test('"most distinguished" is gone: the home sections are ordered by the same ranks as the four buttons, "most rated" first', () => {

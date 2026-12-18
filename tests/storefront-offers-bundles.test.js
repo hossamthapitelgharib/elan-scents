@@ -223,8 +223,8 @@ test('the filters «باقات» and «عروض»: the bundles answer the words,
   c.__po = po; c.__pb = pb; c.__pi = pi;
   run(c, 'buildOfferData(__po,__pb,__pi,[])');
   const names = (f) => JSON.parse(run(c, 'F=Object.assign({q:"",cat:"",br:"",st:"",oc:"",nt:"",sort:0},' + JSON.stringify(f) + ');JSON.stringify(bundleList().map(function(b){return b.id}))'));
-  assert.deepEqual(names({}), ['b1', 'b2'], 'no filter: every bundle, cheapest first');
-  assert.deepEqual(names({ sort: 3 }), ['b2', 'b1'], 'price from the highest');
+  assert.deepEqual(names({}), ['b2', 'b1'], 'no filter: every bundle, the dearest first (owner, 2026-12-17)');
+  assert.deepEqual(names({ sort: 2 }), ['b1', 'b2'], 'the cheapest first only when the customer picks it');
   assert.deepEqual(names({ q: 'ثالث' }), ['b2'], 'the words reach the pieces too');
   assert.deepEqual(names({ q: 'هدايا' }), ['b1'], 'and the store\'s title');
   assert.deepEqual(names({ st: 's2' }), ['b2'], 'a store');
