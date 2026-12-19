@@ -1,11 +1,14 @@
 /* Élan Scents — media for the owner editor: list the library and upload a picture or a video.
    Runs with the admin's own Supabase session (kept on the server), so the database and storage rules decide what is allowed.
    No service key is used here.
-   A picture up to 10 MB goes through the server. A video, and a picture over 10 MB (owner, 2026-12-04: «لايقبل جودة عالية»: a full-quality
+   A picture goes first into our own Cloudflare R2 bucket when the Worker has it (up to 25 MB through the server; lib/media-store.js serves it at /media/<key> and
+   the library row keeps that relative address, owner 2026-12-18: Supabase Storage's free transfer quota was exceeded). Without the bucket:
+   a picture up to 10 MB goes through the server. A video, and a picture over 10 MB (owner, 2026-12-04: «لايقبل جودة عالية»: a full-quality
    PNG of a phone or a design tool is often 12-30 MB), go straight from the browser to Supabase Storage: the server only signs the upload
    (signDirectUpload) and afterwards checks the stored file and records it in the library (finishDirectUpload), so the Worker never holds
    the file in memory and the only size limit is the storage bucket's own. */
 const crypto = require('node:crypto');
+const mediaStore = require('../lib/media-store.js');
 
 const BUCKET = 'site-media';
 const MAX_BYTES = 10 * 1024 * 1024;            // a picture sent through the server; a bigger one goes straight to storage (below)
@@ -24,7 +27,10 @@ const FOLDERS = ['section', 'brand', 'store', 'perfume', 'banner', 'text', 'hero
 const folderOf = (value) => (FOLDERS.indexOf(String(value || '')) !== -1 ? String(value) : 'banners');
 const kindOf = (type) => (VIDEO_TYPES[type] ? 'video' : IMAGE_TYPES[type] ? 'image' : null);
 const limitFor = (type) => (kindOf(type) === 'video' ? MAX_VIDEO_BYTES : MAX_BYTES);
-const uploadLimitFor = (c, type) => (kindOf(type) === 'image' && c.imagekitPrivateKey ? MAX_IMAGE_DIRECT_BYTES : limitFor(type));
+/* With the R2 bucket (lib/media-store.js) a picture goes into it from the server: the Worker holds the file in memory while it does, so the limit is lower than the
+   storage bucket's 50 MB; a bigger one still goes straight to Supabase (below). Without the bucket the older limits apply. */
+const MAX_BUCKET_BYTES = mediaStore.MAX_COPY_BYTES;
+const uploadLimitFor = (c, type) => (kindOf(type) !== 'image' ? limitFor(type) : mediaStore.getBucket() ? MAX_BUCKET_BYTES : c.imagekitPrivateKey ? MAX_IMAGE_DIRECT_BYTES : limitFor(type));
 /* The most a file of this type may be when it goes straight to storage. */
 const directLimitFor = (type) => (kindOf(type) === 'video' ? MAX_VIDEO_BYTES : kindOf(type) === 'image' ? MAX_IMAGE_DIRECT_BYTES : 0);
 /* MP4 files whose first box declares one of these brands are plain video (not an AVIF/HEIC picture or audio-only file). */
@@ -113,6 +119,18 @@ async function uploadToImageKit(c, buf, type, fileName, folder) {
   return { status: 200, url: result.url, size: Number(result.size) || buf.length };
 }
 
+/* Our own R2 bucket (owner, 2026-12-18): the bytes are stored as they are under a new random name and served at /media/<key>. The library row keeps that
+   relative address, so a move of the site to its own domain needs no change. Returns null when there is no bucket or it refused the file (the older stores follow). */
+async function uploadToBucket(session, c, buf, type, fileName, folder, skip) {
+  if (!mediaStore.getBucket()) return null;
+  const key = newPath(TYPES[type]);
+  if (!(await mediaStore.put(key, buf, type))) return null;
+  const url = mediaStore.pathOf(key);
+  const failed = await record(session, c, url, key, type, buf.length, fileName, folder, skip);
+  if (failed) await mediaStore.remove(key); // not recorded in the library: nothing may keep pointing at a file nobody lists
+  return failed || { status: 200, url };
+}
+
 /* A picture up to 10 MB, sent through the server. (A video, or a bigger picture, is too big for that: see signDirectUpload.) */
 async function upload(session, buf, type, fileName, folder, skip) {
   const c = cfg();
@@ -123,6 +141,8 @@ async function upload(session, buf, type, fileName, folder, skip) {
   if (!buf || !buf.length) return { status: 400, error: 'empty_file' };
   if (buf.length > uploadLimitFor(c, type)) return { status: 413, error: 'file_too_large' };
   if (!looksLike(buf, type)) return { status: 415, error: 'file_does_not_match_type' };
+  const bucket = await uploadToBucket(session, c, buf, type, fileName, folder, skip);
+  if (bucket) return bucket;
   const imagekit = await uploadToImageKit(c, buf, type, fileName, folder);
   if (imagekit) {
     if (imagekit.error) return imagekit;
@@ -199,4 +219,4 @@ async function finishDirectUpload(session, path, type, fileName, folder, skip) {
 /* The earlier names (the direct upload was for videos only): kept so nothing that calls them breaks. */
 const signVideoUpload = signDirectUpload, finishVideoUpload = finishDirectUpload;
 
-module.exports = { FOLDERS, folderOf, list, upload, signDirectUpload, finishDirectUpload, signVideoUpload, finishVideoUpload, looksLike, kindOf, limitFor, uploadLimitFor, directLimitFor, MAX_BYTES, MAX_VIDEO_BYTES, MAX_IMAGE_DIRECT_BYTES, IMAGE_TYPES, VIDEO_TYPES, TYPES };
+module.exports = { MAX_BUCKET_BYTES, FOLDERS, folderOf, list, upload, signDirectUpload, finishDirectUpload, signVideoUpload, finishVideoUpload, looksLike, kindOf, limitFor, uploadLimitFor, directLimitFor, MAX_BYTES, MAX_VIDEO_BYTES, MAX_IMAGE_DIRECT_BYTES, IMAGE_TYPES, VIDEO_TYPES, TYPES };

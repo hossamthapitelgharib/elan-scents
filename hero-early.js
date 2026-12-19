@@ -19,7 +19,7 @@
   'use strict';
   var root = document.documentElement;
   // Same rules design-schema.js applies to every media link (kept equal by tests/hero-early.test.js).
-  var PREFIXES = ['/assets/', 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/'];
+  var PREFIXES = ['/assets/', 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/', '/media/'];
   var IMAGE_EXT = /\.(?:jpe?g|png|webp|gif|avif)(?:[?#]|$)/i;
   var WAIT_MS = 15000;
   var current = '', token = 0, held = null, timer = 0;

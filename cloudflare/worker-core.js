@@ -370,6 +370,12 @@ async function handleRequest(request, env, ctx, deps) {
   if (url.protocol === 'https:') res.setHeader('Strict-Transport-Security', HSTS);
 
   let pathname = url.pathname;
+  // The editor's pictures and videos live in the R2 bucket (env.MEDIA) and are served here; see lib/media-store.js.
+  // The binding belongs to the Worker, not to the request, so the editor upload code reads it through the same module.
+  const media = require('../lib/media-store');
+  media.setBucket(env.MEDIA);
+  if (pathname.startsWith(media.PREFIX)) return withBaseline(await media.serve(request, env.MEDIA, { supabaseUrl: env.SUPABASE_URL }), url);
+
   if ((request.method === 'GET' || request.method === 'HEAD') && RANGE_EXTENSIONS.test(pathname) && env.ASSETS) return serveAssetWithRange(request, env, url);
   if (pathname === '/health') { res.setHeader('Content-Type', 'text/plain'); res.end('ok'); return settle(res); }
 

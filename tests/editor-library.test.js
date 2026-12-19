@@ -259,6 +259,34 @@ test('cloud library reads are authenticated and merges are revision-checked and 
         assert.ok(!storageDeletes.includes(a.path));
       } finally { editor.internals.currentDesignText = realDesign; }
     });
+
+    await t.test('a picture kept in the R2 media bucket (/media/<key>) is removed from there on «حذف نهائي», by the same rules', async () => {
+      const editor = require('../railway/editor.js');
+      const store = require('../lib/media-store.js');
+      const realDesign = editor.internals.currentDesignText;
+      const removed = [];
+      store.setBucket({ async get() { return null; }, async head() { return null; }, async put() {}, async delete(key) { removed.push(key); } });
+      const mk = (n) => {
+        const path = 'uploads/2026/' + String(n).repeat(20).slice(0, 20) + '.png';
+        const row = { id: '00000000-0000-4000-8000-00000000e' + String(n).repeat(3), file_url: '/media/' + path, storage_path: path, file_type: 'image' };
+        tables.media_library.push(row);
+        return { path, id: row.id };
+      };
+      const del = (id) => invoke('POST', { body: { action: 'library.delete', kind: 'media', id } });
+      try {
+        // unused: gone from the bucket (and the Supabase delete answers «not there», which is fine)
+        editor.internals.currentDesignText = async () => '{"pages":{}}';
+        let a = mk(1); storageStatus = 404;
+        let res = await del(a.id);
+        assert.equal(res.statusCode, 200); assert.equal(res.body.file, 'removed');
+        assert.deepEqual(removed, [a.path]);
+        // the published design names it by its /media/ address: kept
+        a = mk(2); editor.internals.currentDesignText = async () => '{"hero":{"image":"/media/' + a.path + '"}}';
+        res = await del(a.id);
+        assert.equal(res.body.file, 'kept'); assert.deepEqual(res.body.keptBecause, ['تصميم الموقع']);
+        assert.ok(!removed.includes(a.path));
+      } finally { storageStatus = 200; store.setBucket(null); editor.internals.currentDesignText = realDesign; }
+    });
   } finally {
     global.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previousUrl;

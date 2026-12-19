@@ -17,7 +17,8 @@
   var LIMITS = { bytes: 200000, blocks: 60, order: 100, text: 600, title: 160, url: 500 };
   var MEDIA_PREFIXES = [
     '/assets/',
-    'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/'
+    'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/',
+    '/media/'
   ];
   var PAGE_KEY_RE = /^(?:sec:(?:brands|stores|cats|occ|notes|all|offers|new|master|soon)|col:(?:cats|occ|notes):\d{1,3}|brand:[^|"'<>\\\u0000-\u001F]{1,80}|store:[^|"'<>\\\u0000-\u001F]{1,80}|prod:(?:\*|[a-zA-Z0-9_-]{1,80}))$/;
   var MAX_PAGES = 40;
@@ -76,7 +77,7 @@
     return out;
   }
 
-  /* A picture or a video the page may show: a file of ours (/assets/) or one in the site-media storage bucket. The type is
+  /* A picture or a video the page may show: a file of ours (/assets/), one in the site-media storage bucket, or one our own Worker serves from its media bucket (/media/, the picture's home since 2026-12-19). The type is
      decided by the extension, and only those listed: nothing from another host, no traversal, no scripts. */
   function fileUrl(v, ext) {
     if (typeof v !== 'string' || v.length > LIMITS.url || /[\u0000-\u0020\u007f"'<>\\]/.test(v) || v.indexOf('..') !== -1) return '';

@@ -271,7 +271,7 @@ test('the picker sends a video to the signed address with the public key, shows 
   assert.match(picker, /setRequestHeader\('apikey', s\.apikey\)/);
   assert.match(picker, /x\.upload\.onprogress/);
   assert.match(picker, /limit = 50 \* 1024 \* 1024/, 'the picker refuses nothing the bucket accepts: 50 MB for a picture as for a video');
-  assert.match(picker, /var VIA_SERVER = window\.ELAN_IMAGEKIT_ENABLED \? 50 \* 1024 \* 1024 : 10 \* 1024 \* 1024;/); assert.match(picker, /if \(file\.size > VIA_SERVER\) return uploadDirect\(/);
+  assert.match(picker, /var VIA_SERVER = window\.ELAN_MEDIA_SERVER_BYTES \|\| \(window\.ELAN_IMAGEKIT_ENABLED \? 50 \* 1024 \* 1024 : 10 \* 1024 \* 1024\);/); assert.match(picker, /if \(file\.size > VIA_SERVER\) return uploadDirect\(/);
   assert.equal(media.MAX_BYTES, 10 * 1024 * 1024, 'the picker\'s VIA_SERVER is the server\'s own limit for a picture sent through it');
   assert.match(picker, /x\.open\('POST', '\/api\/editor-upload'\)/, 'a picture still goes through the server (a request that reports how much has gone)');
   assert.doesNotMatch(picker, /service|supabase\.co|localStorage|sessionStorage/);

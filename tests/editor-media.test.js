@@ -111,6 +111,6 @@ test('the editor window hands media tools to its own picker', () => {
   assert.match(mode, /id: 'create_banner', label: 'إنشاء بانر صورة أو فيديو', ui: 'media_new'/);
   assert.match(picker, /video\/mp4,video\/webm/);
   assert.match(picker, /kind=all/);
-  assert.match(picker, /VIA_SERVER = window\.ELAN_IMAGEKIT_ENABLED \? 50 \* 1024 \* 1024 : 10 \* 1024 \* 1024/); // ImageKit handles every picture up to 50 MB; fallback keeps the old direct-upload threshold
+  assert.match(picker, /VIA_SERVER = window\.ELAN_MEDIA_SERVER_BYTES \|\| \(window\.ELAN_IMAGEKIT_ENABLED \? 50 \* 1024 \* 1024 : 10 \* 1024 \* 1024\)/); // ImageKit handles every picture up to 50 MB; fallback keeps the old direct-upload threshold
   assert.match(mode, /id: 'create_image'/);
 });

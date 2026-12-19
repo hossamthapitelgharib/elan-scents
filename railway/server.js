@@ -9,6 +9,7 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const editorHost = require('./editor-host.js');
 const assetVersion = require('../lib/asset-version.js');
+const mediaStore = require('../lib/media-store.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = Number(process.env.PORT) || 3000;
@@ -275,6 +276,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   let pathname = url.pathname;
   if (pathname === '/health') { res.setHeader('Content-Type', 'text/plain'); return res.end('ok'); }
+  // The editor's pictures are kept in the Cloudflare R2 bucket (lib/media-store.js). This server has no bucket, so it sends the visitor to the
+  // copy that is still in Supabase Storage (only for a local run or a test of the upload code; the live site is the Worker).
+  if (pathname.indexOf(mediaStore.PREFIX) === 0 && (req.method === 'GET' || req.method === 'HEAD')) {
+    const key = mediaStore.keyOf(pathname);
+    if (!key || !process.env.SUPABASE_URL) { res.statusCode = 404; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.end('Not found'); }
+    res.statusCode = 302;
+    res.setHeader('Location', mediaStore.originUrl(process.env.SUPABASE_URL, key));
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.end();
+  }
   if (pathname === '/' && process.env.EDITOR_ROOT_REDIRECT === '1' && (req.method === 'GET' || req.method === 'HEAD')) {
     res.statusCode = 302;
     res.setHeader('Location', '/editor');

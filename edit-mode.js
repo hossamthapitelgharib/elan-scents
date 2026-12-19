@@ -1095,7 +1095,7 @@
     /* refuse before asking for anything: there is no point in picking a file for an element that still shows one */
     var target = forId && entryById(forId), shown = target && mediaOf(target);
     if (shown && shown.has) return Promise.reject(new Error(mediaBusy(shown.url)));
-    return ask('رابط الصورة أو الفيديو', 'لازم يبدأ بـ /assets/ أو برابط من مكتبة سابابيس (site-media): صورة أو فيديو MP4/WebM.', '/assets/').then(function (v) {
+    return ask('رابط الصورة أو الفيديو', 'لازم يبدأ بـ /assets/ أو /media/ أو برابط من مكتبة سابابيس (site-media): صورة أو فيديو MP4/WebM.', '/assets/').then(function (v) {
       if (!v) throw new Error('اتلغى');
       return v;
     });

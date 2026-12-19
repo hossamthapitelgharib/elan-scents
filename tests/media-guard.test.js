@@ -529,3 +529,16 @@ test('ملاحظات المالك 18 ديسمبر 2026: فحص Lighthouse أسب
   assert.match(wf, /^  workflow_dispatch:/m, 'and so does the manual one');
   assert.ok(fs.existsSync(path.join(__dirname, 'live-performance-workflow.test.js')), 'it has its own test');
 });
+
+test('ملاحظات المالك 17 – 19 ديسمبر 2026: صور المحرر في حاوية R2 الخاصة بنا وتُخدَّم من `/media/` بنفس بايتاتها، لا من تخزين سبابيس الذي تجاوز حصة النقل (جودة الصور ثابتة لا يُتنازل عنها)', () => {
+  const cfg = JSON.parse(read('wrangler.jsonc').replace(/^\s*\/\/.*$/gm, ''));
+  assert.deepEqual(cfg.r2_buckets, [{ binding: 'MEDIA', bucket_name: 'elan-media' }], 'the bucket the owner enabled R2 for');
+  assert.ok(cfg.assets.run_worker_first.includes('/media/*'), 'the Worker is asked before the static layer');
+  const core = read('cloudflare/worker-core.js');
+  assert.ok(core.indexOf("media.PREFIX") !== -1 && core.indexOf('media.PREFIX') < core.indexOf('return serveAssetWithRange(request'), 'the media route comes before the range handler of the static files');
+  const up = read('railway/editor-media.js');
+  assert.ok(up.indexOf('await uploadToBucket(session, c, buf') < up.indexOf('await uploadToImageKit(c, buf'), 'the bucket is the first home of an uploaded picture, ImageKit and Supabase follow');
+  assert.match(read('lib/media-store.js'), /cacheControl: FOREVER/, 'the stored file is cached for a year');
+  assert.doesNotMatch(read('lib/media-store.js'), /require\(['"](?:sharp|canvas|jimp)|\.toBuffer\(|\.resize\(|OffscreenCanvas|createImageBitmap/, 'the bytes are never redrawn or recompressed on the way');
+  for (const f of ['tests/media-store.test.js', 'tests/editor-upload-r2.test.js']) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f + ' exists');
+});

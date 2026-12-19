@@ -350,6 +350,8 @@ async function mediaFileUse(ctx, row, path, draftUses) {
 }
 
 async function removeStorageFile(ctx, path) {
+  // a file the editor put in the media bucket (R2) is removed from there too; an older one lives in Supabase (a file in both is removed from both)
+  if (!(await require('../lib/media-store.js').remove(path))) throw Object.assign(new Error('storage_delete_failed'), { status: 502 });
   const r = await fetch(ctx.supabaseUrl + '/storage/v1/object/' + MEDIA_BUCKET + '/' + path, {
     method: 'DELETE', headers: { apikey: ctx.serviceRoleKey, Authorization: 'Bearer ' + ctx.serviceRoleKey }
   });

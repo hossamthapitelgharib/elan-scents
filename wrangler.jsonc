@@ -17,8 +17,13 @@
     // Only these paths run the Worker first. Everything else is a static file served by Cloudflare without invoking code.
     // The hero video is here because the asset layer ignores Range requests and Safari/iOS will not play a video without them;
     // the Worker answers them (cloudflare/worker-core.js). Add any other video file to this list (a test checks).
-    "run_worker_first": ["/api", "/api/*", "/health", "/editor", "/editor/", "/editor-login.js", "/editor-login.css", "/editor-guard.js", "/editor-media.js", "/assets/hero.mp4"]
+    // /media/* is the owner editor's pictures and videos, served from the R2 bucket below (lib/media-store.js).
+    "run_worker_first": ["/api", "/api/*", "/health", "/editor", "/editor/", "/editor-login.js", "/editor-login.css", "/editor-guard.js", "/editor-media.js", "/assets/hero.mp4", "/media/*"]
   },
+
+  // The owner editor's uploaded pictures and videos (owner, 2026-12-18: Supabase Storage's free transfer quota was exceeded; R2 has no transfer fee).
+  // The bucket elan-media was created in the owner's Cloudflare account on 2026-12-19. Served at /media/<key> (lib/media-store.js), written by the editor upload.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "elan-media" }],
 
   // Plain (non-secret) settings. Secrets and site-specific values are set in the dashboard (see cloudflare/README.md);
   // keep_vars stops a deploy from erasing variables that were added there.

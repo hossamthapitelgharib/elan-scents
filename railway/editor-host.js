@@ -16,7 +16,9 @@ const ROOT = typeof __dirname === 'string' ? path.resolve(__dirname, '..') : '/'
 const COOKIE = 'elan_sess';
 // One byte over the largest picture editor-media.js accepts, so an oversized upload is cut off while it is still being read.
 // (Videos, and pictures over that size, never come through this route: they are uploaded straight to storage, see /api/editor-upload-sign.)
-const uploadLimit = () => (String(process.env.IMAGEKIT_PRIVATE_KEY || '').trim() ? media.MAX_IMAGE_DIRECT_BYTES : media.MAX_BYTES) + 1;
+const mediaStore = require('../lib/media-store.js');
+// A picture goes up through the server up to: the R2 bucket's own limit when the Worker has the bucket (it is the first home of a picture), else ImageKit's, else the old 10 MB.
+const uploadLimit = () => (mediaStore.usable(mediaStore.getBucket()) ? media.MAX_BUCKET_BYTES : String(process.env.IMAGEKIT_PRIVATE_KEY || '').trim() ? media.MAX_IMAGE_DIRECT_BYTES : media.MAX_BYTES) + 1;
 const LOGIN_FILES = { '/editor-login.js': 'text/javascript; charset=utf-8', '/editor-login.css': 'text/css; charset=utf-8', '/editor-guard.js': 'text/javascript; charset=utf-8', '/editor-media.js': 'text/javascript; charset=utf-8', '/editor-reset.js': 'text/javascript; charset=utf-8' };
 const RUNTIME_ROUTES = Object.freeze(Object.fromEntries(EDITOR_RUNTIME_FILES.map((name) => ['/editor/runtime/' + name, 'runtime/' + name])));
 
@@ -56,7 +58,8 @@ function buildPage() {
   if (base === null) throw new Error('editor page is missing');
   const siteOrigin = editorSiteOrigin();
   const imageKitEnabled = !!String(process.env.IMAGEKIT_PRIVATE_KEY || '').trim();
-  const injectedCode = 'window.ELAN_EDITOR_SITE_ORIGIN=' + JSON.stringify(siteOrigin) + ';window.ELAN_IMAGEKIT_ENABLED=' + JSON.stringify(imageKitEnabled) + ';';
+  const injectedCode = 'window.ELAN_EDITOR_SITE_ORIGIN=' + JSON.stringify(siteOrigin) + ';window.ELAN_IMAGEKIT_ENABLED=' + JSON.stringify(imageKitEnabled) + ';'
+    + (mediaStore.usable(mediaStore.getBucket()) ? 'window.ELAN_MEDIA_SERVER_BYTES=' + media.MAX_BUCKET_BYTES + ';' : '');
   let html = base.replace('</head>', '<script>' + injectedCode + '</script></head>');
   html = html.replace('</body>', '<script src="/editor-guard.js"></script><script src="/editor-media.js"></script><script src="/editor/editor-live-library.js?v=20261016-01"></script><script src="/editor/editor-live-create.js?v=20261101-01"></script></body>');
   // Hashes computed at build time (Cloudflare bundle) are used only while they still describe this exact page.
