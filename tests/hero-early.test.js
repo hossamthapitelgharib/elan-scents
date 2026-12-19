@@ -340,7 +340,7 @@ test('the Cloudflare build writes the hero picture into the storefront page, so 
     assert.match(real, /^<!DOCTYPE html>\n<html lang="ar" dir="rtl" class="hero-img">\n/);
     const style = real.match(/<!--hero-first--><style>([^<]*)<\/style><!--\/hero-first-->\n/);
     assert.ok(style, 'one marked style block');
-    assert.match(style[1], /^:root\{--hero-img:url\("(?:\/assets\/|https:\/\/sbgdtuqfrnfeggkwqtrw\.supabase\.co\/storage\/v1\/object\/public\/site-media\/)[^"]+\.(?:jpe?g|png|webp|gif|avif)"\)\}$/);
+    assert.match(style[1], /^:root\{--hero-img:url\("(?:\/assets\/|\/media\/|https:\/\/sbgdtuqfrnfeggkwqtrw\.supabase\.co\/storage\/v1\/object\/public\/site-media\/)[^"]+\.(?:jpe?g|png|webp|gif|avif)"\)\}$/);
     assert.ok(real.indexOf('<!--hero-first-->') < real.indexOf('<link rel="stylesheet"'), 'before the first stylesheet, so it is parsed with the first style');
     assert.ok(real.indexOf('<!--/hero-first-->') < real.indexOf('<script src="/hero-early.js'), 'and before hero-early.js reads it');
     assert.equal(build.withoutHeroFirstPaint(real), index, 'taking the block out gives back the source page, byte for byte');
