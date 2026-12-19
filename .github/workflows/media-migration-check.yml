@@ -1,0 +1,27 @@
+name: Media bucket check
+
+# By hand only (Actions tab -> Run workflow). Downloads every picture the design uses twice (the Supabase original and the copy served from
+# /media/) and proves they are the same bytes, with the headers a browser needs. It counts against the Supabase transfer quota, so it never
+# runs by itself. See scripts/media-migration-check.js and lib/media-store.js.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site address to check
+        default: https://elan-scents.hossamthapitelgharib.workers.dev
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Compare the bucket with Supabase
+        shell: bash
+        run: node scripts/media-migration-check.js "${{ github.event.inputs.url }}" 2>&1 | tee check.txt
