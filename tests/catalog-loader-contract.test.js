@@ -70,7 +70,7 @@ test('every storefront section needs a platform eligible offer, except «قري�
   assert.doesNotMatch(afterSoon, /F\.min|F\.max|F\.size/, 'the price and size filters are gone from the list (owner, 2026-11-29)');
   assert.doesNotMatch(source, /\(x\.b\|\|\{price:0\}\)/, 'price filters must never invent a zero price for missing offers');
   // the page has no filter panel (nor the master chips): nothing can hide an announcement
-  assert.match(core, /h\+=\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l\)\)\+'<div id="res" class="grid"><\/div>'/);
+  assert.match(core, /h\+=\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l,fmode\)\)\+'<div id="res" class="grid"><\/div>'/);
 });
 
 

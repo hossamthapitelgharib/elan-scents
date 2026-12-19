@@ -585,3 +585,16 @@ header .ic #quickSearchBtn svg{padding:.5px}
 .disc h4:first-of-type{font-size:19px;font-weight:600;line-height:1.7}
 .disc h4:nth-of-type(2){font-size:30px;line-height:1.35;margin-bottom:2px}
 .about #abIn .disc p{font-size:14.5px;font-weight:500;color:#8a7a5a;line-height:2;margin:4px auto 0}
+
+/* The filter of the section page and of the category, note and occasion pages (owner, 2026-12-19): six elements sit three to a row (two rows of three), five sit three and two
+   (the second row's two share the row), and with only three or two cells in a row there is room to make them a little taller and larger than the eight small cells of the other pages. */
+.filter-panel .filter-grid.fg-6{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.filter-panel .filter-grid.fg-5{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.filter-panel .filter-grid.fg-5>select:nth-child(-n+3){grid-column:span 2}
+.filter-panel .filter-grid.fg-5>select:nth-child(n+4){grid-column:span 3}
+.filter-panel .filter-grid.fg-6 select,.filter-panel .filter-grid.fg-5 select{height:28px;font-size:clamp(10.5px,3vw,12px);padding:0 16px}
+[dir=rtl] .filter-panel .filter-grid.fg-6 select,[dir=rtl] .filter-panel .filter-grid.fg-5 select{background-position:left 8px center}
+[dir=ltr] .filter-panel .filter-grid.fg-6 select,[dir=ltr] .filter-panel .filter-grid.fg-5 select{background-position:right 8px center}
+[dir=rtl] .filter-panel .filter-grid.fg-6 select.has,[dir=rtl] .filter-panel .filter-grid.fg-5 select.has{background-position:left 8px center,0 0}
+[dir=ltr] .filter-panel .filter-grid.fg-6 select.has,[dir=ltr] .filter-panel .filter-grid.fg-5 select.has{background-position:right 8px center,0 0}
+@media(min-width:680px){.filter-panel .filter-grid.fg-6,.filter-panel .filter-grid.fg-5{width:64%}.filter-panel .filter-grid.fg-6 select,.filter-panel .filter-grid.fg-5 select{font-size:12px}}

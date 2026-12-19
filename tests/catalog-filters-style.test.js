@@ -109,8 +109,9 @@ function ranking(filters, items) {
 const mk = (name, brand, o) => Object.assign({ name, brand, sizeMl: 50, rel: 0, ts: 0, cats: [], occs: [], notes: [], ind: [], platformEligibleOffer: { price: 100, avail: true, flags: ['master'] } }, o);
 
 test('the filter panel has no price or size control and never writes «الكل» (owner, 2026-11-29)', () => {
-  const panel = core.slice(core.indexOf('function filterPanel(l)'), core.indexOf('\n', core.indexOf('function filterPanel(l)')));
-  assert.doesNotMatch(panel, /data-k="min"|data-k="max"|sel\('size'|type="number"/, 'no «السعر من» / «السعر إلى» / «الحجم»');
+  const whole = core.slice(core.indexOf('function filterPanel(l,mode)'), core.indexOf('\n', core.indexOf('function filterPanel(l,mode)')));
+  const panel = whole.slice(whole.indexOf("(pg||'<div class=\"filter-grid\">'")); /* the panel every other page keeps; the pages with their own filter are in tests/page-filters.test.js */
+  assert.doesNotMatch(whole, /data-k="min"|data-k="max"|sel\('size'|type="number"/, 'no «السعر من» / «السعر إلى» / «الحجم»');
   assert.deepEqual([...panel.matchAll(/sel\('([a-z]+)'/g)].map((m) => m[1]), ['br', 'st', 'cat', 'nt', 'oc'], 'the five selects that remain in the owner\'s order (2026-12-11: باقات، عروض، البراند، المتجر، الفئة، النوتة، المناسبة، الأكثر صلة), then the sort select');
   assert.match(panel, /data-k="sort"/);
   assert.doesNotMatch(core, /CATALOG_SIZE_OPTIONS|F\.size|F\.min|F\.max|pmin|pmax|\bsz:'(?:الحجم|Size)'/, 'nothing is left of the size and price filters');
@@ -149,7 +150,7 @@ test('on the Masterpieces page a chip ranks as well as filters; best sellers go 
 test('every chip but best sellers ranks by its own database rank, and the ranking does not touch the other pages', () => {
   assert.match(core, /var MASTER_CHIPS=\['rated','sales','views','searches'\];/);
   assert.match(core, /function ranked\(by\)\{var k=MASTER_CHIPS\.indexOf\(F\.ind\)>-1&&F\.ind!='sales'\?F\.ind:'';return k\?function\(a,b\)\{return\(\(\(a\.p\.rk\|\|\{\}\)\[k\]\|\|1e9\)-\(\(b\.p\.rk\|\|\{\}\)\[k\]\|\|1e9\)\)\|\|by\(a,b\)\}:by\}/, 'the sales chip is the one chip that does not sort by a stored rank');
-  assert.match(core, /\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l\)\)\+'<div id="res" class="grid"><\/div>'/, 'the Masterpieces page shows the chips and no filter panel, «قريبًا» shows neither (it lists every announcement); every other list page keeps its filters');
+  assert.match(core, /\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l,fmode\)\)\+'<div id="res" class="grid"><\/div>'/, 'the Masterpieces page shows the chips and no filter panel, «قريبًا» shows neither (it lists every announcement); every other list page keeps its filters');
 });
 
 test('the four tags and the ranks come from the database ranking view, never from a number typed in a table', () => {
@@ -173,22 +174,21 @@ test('"most distinguished" is gone, and the page of a category, an occasion or a
   assert.doesNotMatch(core, /featureScore/, 'no hand-weighted score any more');
   assert.doesNotMatch(core, /request_count|requests:\+/, 'the dead "requests" figure is not read');
   assert.doesNotMatch(core, /sectionRank|topSectionCards|allSectionCards/, 'no composite rating/sales/views rank and no limit on these pages');
-  const pageLine = core.split('\n').find((l) => /x\.k=='col'&&\(x\.id=='cats'/.test(l));
-  assert.match(pageLine, /items=sectionPerfumes\(field,String\(x\.i\)\),cards=items\.map\(function\(y\)\{return pc\(y\)\}\)\.join\(''\)/, 'the page draws every perfume the function returns');
-  assert.doesNotMatch(pageLine, /\.slice\(/, 'and cuts none of them');
-  const src = core.match(/function sectionPerfumes\(field,key\)\{[^\n]*?\}\)\}/)[0];
-  const mkp = (id, name, extra) => Object.assign({ id, name, gender: 'men', cats: [], occs: [], notes: [], rel: 0, rk: {} }, extra);
-  const price = { a: 100, b: 300, c: 200, d: 300, e: 50, f: 999 };
-  const PERFUMES = [
-    mkp('a', 'Alpha'), mkp('b', 'Bravo', { rel: 1 }), mkp('c', 'Charlie', { rk: { rated: 1, sales: 1 } }),
-    mkp('d', 'Delta', { rel: 5 }), mkp('e', 'Echo', { rk: { rated: 1 } }), mkp('f', 'Foxtrot', { gender: 'women' }),
-    mkp('g', 'Gone')   // no eligible offer
+  assert.doesNotMatch(core, /function sectionPerfumes|sectionPerfumes\(/, 'the page of a category, an occasion or a note is a page of results like the others (it has its own filter since 2026-12-19)');
+  assert.ok(!core.split('\n').some((l) => /x\.k=='col'&&\(x\.id=='cats'\|\|x\.id=='occ'/.test(l) && /pc\(y\)/.test(l)), 'no special page that draws the cards itself');
+  const mkp = (id, name, extra) => mk(name, 'B', Object.assign({ id, gender: 'men' }, extra));
+  const items = [
+    mkp('a', 'Alpha', { platformEligibleOffer: { price: 100, avail: true, flags: [] } }),
+    mkp('b', 'Bravo', { rel: 1, platformEligibleOffer: { price: 300, avail: true, flags: [] } }),
+    mkp('c', 'Charlie', { rk: { rated: 1, sales: 1 }, platformEligibleOffer: { price: 200, avail: true, flags: [] } }),
+    mkp('d', 'Delta', { rel: 5, platformEligibleOffer: { price: 300, avail: true, flags: [] } }),
+    mkp('e', 'Echo', { rk: { rated: 1 }, platformEligibleOffer: { price: 50, avail: true, flags: [] } }),
+    mkp('f', 'Foxtrot', { gender: 'women', platformEligibleOffer: { price: 999, avail: true, flags: [] } }),
+    mkp('g', 'Gone', { platformEligibleOffer: null })   // no eligible offer
   ];
-  for (let i = 0; i < 60; i++) PERFUMES.push(mkp('m' + i, 'More ' + String(i).padStart(2, '0')));   // far more than the old limit of 30
-  const context = vm.createContext({ PERFUMES, platformEligibleOffer: (p) => (p.id === 'g' ? null : { price: price[p.id] || 10 }) });
-  vm.runInContext(src, context);
-  const ids = vm.runInContext(`sectionPerfumes('cats','men').map(function(x){return x.p.id})`, context);
-  assert.equal(ids.length, 5 + 60, 'every men\'s perfume with a live offer, no more cut off at 30; the women\'s and the one without an offer stay out');
-  assert.deepEqual(Array.from(ids).slice(0, 5), ['d', 'b', 'c', 'a', 'e'], 'the dearest first (300, 300, 200, 100, 50); the same price (b and d) the better seller first, whatever its rating rank');
-  assert.equal(ids[5], 'm0', 'the cheaper rest in the end (same price: by name)');
+  for (let i = 0; i < 60; i++) items.push(mkp('m' + i, 'More ' + String(i).padStart(2, '0'), { platformEligibleOffer: { price: 10, avail: true, flags: [] } }));   // far more than the old limit of 30
+  const names = ranking({ cat: 'men', sec: '' }, items);
+  assert.equal(names.length, 5 + 60, 'every men\'s perfume with a live offer, no more cut off at 30; the women\'s and the one without an offer stay out');
+  assert.deepEqual(names.slice(0, 5), ['Delta', 'Bravo', 'Charlie', 'Alpha', 'Echo'], 'the dearest first (300, 300, 200, 100, 50); the same price (Bravo and Delta) the better seller first, whatever its rating rank');
+  assert.equal(names[5], 'More 00', 'the cheaper rest in the end (same price: by name)');
 });

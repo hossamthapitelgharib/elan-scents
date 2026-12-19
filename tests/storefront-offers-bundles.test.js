@@ -58,7 +58,7 @@ test('the block is the only place the storefront reads offers, bundles and disco
     assert.match(loader, new RegExp("ga\\('" + view + "\\?select=[^']*'\\)\\.catch\\(function\\(e\\)\\{console\\.error\\('[a-z_]+_unavailable',e&&e\\.message\\);return\\[\\]\\}\\)"), view + ' is requested and a failure leaves the page working');
   }
   assert.match(loader, /buildOfferData\(d\[17\],d\[18\],d\[19\],d\[20\]\)/);
-  assert.match(core, /h\+=\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l\)\)\+'<div id="res" class="grid"><\/div>'\+\(x\.id=='offers'&&x\.i=='offers'\?'<div id="offx">'\+offersExtra\(\)\+'<\/div>':''\)/, 'the store-wide messages sit below the page of the «عروض» card only, in a box the «عروض» chip shows and hides; the bundles are cards of the results grid');
+  assert.match(core, /h\+=\(x\.id=='soon'\?'':x\.id=='master'\?chips\(\):filterPanel\(l,fmode\)\)\+'<div id="res" class="grid"><\/div>'\+\(x\.id=='offers'&&x\.i=='offers'\?'<div id="offx">'\+offersExtra\(\)\+'<\/div>':''\)/, 'the store-wide messages sit below the page of the «عروض» card only, in a box the «عروض» chip shows and hides; the bundles are cards of the results grid');
   assert.match(core, /ox=document\.getElementById\('offx'\)/);
   assert.match(core, /if\(ox\)ox\.hidden=!F\.off;/, 'turning «عروض» off takes the store messages away with the offers');
 });
@@ -235,7 +235,7 @@ test('the filters «باقات» and «عروض»: the bundles answer the words,
 });
 
 test('the filter panel carries the two buttons and the home block is two cards, 5:7, for the bundles and the offers', () => {
-  const chips = core.slice(core.indexOf('function kindChips()'), core.indexOf('function filterPanel(l)'));
+  const chips = core.slice(core.indexOf('function kindChips()'), core.indexOf('function filterPanel(l,mode)'));
   assert.equal((chips.match(/data-okind=/g) || []).length, 1, 'one template makes both buttons');
   assert.match(chips, /\[\['bun',u\.bundles\],\['off',u\.offersW\]\]/, 'the buttons are «باقات» and «عروض»');
   assert.match(core, /<div class="filter-grid">'\+kindChips\(\)\+sel\('br'/, 'inside the filter panel: the first two cells of the grid, before the selects (البراند is the first)');
