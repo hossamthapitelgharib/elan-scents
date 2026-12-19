@@ -33,7 +33,7 @@ const AdminClaims = (() => {
   const ERRORS = {
     invalid_store_id: 'اختر المتجر.', invalid_claim_ids: 'اختر مطالبة واحدة على الأقل (50 على الأكثر).', invalid_amount: 'اكتب المبلغ كما هو على مستند التحويل (أرقام، حتى خانتين عشريتين).',
     payment_reference_required: 'اكتب مرجع التحويل.', invalid_payment_method: 'اختر طريقة السداد.', invalid_paid_on: 'اختر تاريخ السداد.', invalid_evidence_id: 'ارفع مستند التحويل أولًا.',
-    unsupported_evidence_type: 'نوع الملف غير مقبول (PDF أو JPG أو PNG).', invalid_evidence_file: 'الملف تالف أو ليس من النوع الذي اختيرته.', evidence_file_required: 'اختر ملف مستند التحويل.',
+    unsupported_evidence_type: 'نوع الملف غير مقبول (PDF أو JPG أو PNG).', evidence_link_invalid: 'رابط المستند غير صالح، حاول مرة أخرى.', invalid_evidence_file: 'الملف تالف أو ليس من النوع الذي اختيرته.', evidence_file_required: 'اختر ملف مستند التحويل.',
     evidence_file_too_large: 'الملف أكبر من 10 ميغابايت.', evidence_upload_failed: 'تعذّر حفظ الملف، حاول مرة أخرى.', evidence_record_failed: 'تعذّر تسجيل المستند، حاول مرة أخرى.',
     store_not_found: 'المتجر غير موجود.', actor_required: 'هذا الدخول المؤقت لا يسجّل السداد؛ ادخل بحسابك.', commission_payment_failed: 'تعذّر تسجيل السداد، حاول مرة أخرى ولن يتكرر ما قُبل.',
     invalid_claim_status: 'حالة المطالبات غير معروفة.', invalid_paging: 'ترقيم الصفحات غير صالح.', invalid_claim_action: 'إجراء غير معروف.', commission_claims_failed: 'تعذّر قراءة المطالبات الآن، حاول مرة أخرى.',
@@ -211,7 +211,8 @@ const AdminClaims = (() => {
     button.disabled = true;
     try {
       const data = await sendJson({ action: 'sign_evidence', evidenceId: button.dataset.claimEvidence });
-      window.open(data.url, '_blank', 'noopener');
+      if (!data || !/^https:\/\//i.test(String(data.url || ''))) throw new Error('evidence_link_invalid');
+      window.open(data.url, '_blank', 'noopener,noreferrer');
     } catch (error) { showError(error); } finally { button.disabled = false; }
   }
 

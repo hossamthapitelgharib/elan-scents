@@ -238,7 +238,7 @@ async function mutateSettlement(action, data) {
     const response = await fetch('/api/platform-commission-settlement', { method: 'POST', headers: { ...Portal.auth(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...data }) });
     let result = null; try { result = await response.json(); } catch (_) { result = null; }
     if (!response.ok) { const error = new Error((result && result.error) || 'commission_settlement_failed'); error.status = response.status; throw error; }
-    if (action === 'sign_evidence' && result.url) { window.open(result.url, '_blank', 'noopener,noreferrer'); return; }
+    if (action === 'sign_evidence' && result.url) { if (/^https:\/\//i.test(String(result.url))) window.open(result.url, '_blank', 'noopener,noreferrer'); return; }
     await loadMoreSettlements(false);
   } catch (error) {
     if (error.status === 401 || error.status === 403) sessionProblem(error);
