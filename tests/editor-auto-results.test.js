@@ -104,7 +104,7 @@ test('size and taxonomy IDs/keys remain part of the loader contract', () => {
   assert.match(renderer, /taxonomyMatches\(p, 'notes', f\.note\)/);
   assert.match(renderer, /return l;\s*\}/);
   assert.doesNotMatch(renderer, /return l\.slice\(0, Math\.max\(1, Math\.min\(24/);
-  assert.match(storefront, /product_sizes\?select=id,size_label,size_ml,product_id&order=id\.asc/);
+  assert.match(storefront, /product_sizes\?select=id,size_label,size_ml,product_id,created_at&order=id\.asc/);
   assert.match(storefront, /categoryIds:categoryIds\[o\.product_id\]\|\|\[\]/);
   assert.match(storefront, /occasionKeys:occasionKeys\[o\.product_id\]\|\|\[\]/);
   assert.match(storefront, /noteIds:noteIds\[o\.product_id\]\|\|\[\]/);

@@ -26,7 +26,7 @@ test('taxonomy records preserve UUIDs and stable keys; labels are not used as fi
   for (const field of ['categoryIds', 'occasionIds', 'noteIds', 'categoryKeys', 'occasionKeys', 'noteKeys']) {
     assert.match(core, new RegExp(field + ':'));
   }
-  assert.match(core, /gender:p\.gender\|\|null/);
+  assert.match(core, /gender:p\.gender\|\|'unisex'/, 'a perfume the stores gave no gender for is for everyone (owner, 2026-12-19)');
   assert.match(core, /v:r\.key,l:l/);
   assert.doesNotMatch(core, /function idx\s*\(/, 'taxonomy relations are not converted to text-array positions');
   assert.match(core, /CATALOG_TAXONOMY_KEYS=\{cats:\['men','women','unisex'\],occ:\['daytime','evening','work','date','gift'\],notes:\['amber','citrus','woody','oud','cardamom'\]\}/);

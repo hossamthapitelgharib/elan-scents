@@ -152,7 +152,7 @@
       if (f.occ && !taxonomyMatches(p, 'occ', f.occ)) return false;
       if (f.note && !taxonomyMatches(p, 'notes', f.note)) return false;
       return true;
-    }).sort(function (a, b) { return (b.rel || 0) - (a.rel || 0); }).map(function (p) { return { p: p, b: null }; });
+    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0) || (b.rel || 0) - (a.rel || 0); }).map(function (p) { return { p: p, b: null }; });
   }
   function autoList(f) {
     f = f || {};
@@ -178,6 +178,8 @@
     });
     /* the dearest first unless the section asks for the cheapest first (owner, 2026-12-17) */
     if (f.sort === 'price_asc') l.sort(function (a, b) { return a.b.price - b.b.price; });
+    /* «وصل حديثًا» is the newest arrival first (owner, 2026-12-19) */
+    else if (f.flag === 'new') l.sort(function (a, b) { return (b.p.ts || 0) - (a.p.ts || 0) || b.b.price - a.b.price; });
     else l.sort(function (a, b) { return b.b.price - a.b.price; });
     return l;
   }
