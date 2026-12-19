@@ -44,7 +44,7 @@ test('the check only reads: no secret, no write to the real site except a refuse
 });
 
 test('the workflow waits for the new panel to be published and keeps the exit code of the check', () => {
-  assert.match(workflow, /grep -q 'admin-shell\.js'/);
+  assert.match(workflow, /grep -q 'admin-claims\.js'/, 'wait for the newest script of the panel, not one the previous deploy already had');
   assert.match(workflow, /PIPESTATUS\[0\]/);
   assert.match(workflow, /shell: bash/, 'without shell: bash the pipe to tee would hide a failure');
 });

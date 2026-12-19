@@ -36,15 +36,16 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Wait until the Worker serves this version of the panel
-        # A push starts this run while Workers Builds is still publishing the same commit; look at the page until the new script is there.
+        # A push starts this run while Workers Builds is still publishing the same commit; look at the page until the newest script of the panel is there
+        # (admin-claims.js, the last page added; looking for an older script such as admin-shell.js passed on the previous deploy and the run raced the new one).
         env:
           SITE_URL: ${{ github.event.inputs.url || 'https://elan-scents.hossamthapitelgharib.workers.dev' }}
         run: |
           for i in $(seq 1 30); do
-            if curl -fsS "$SITE_URL/platform-dashboard.html" | grep -q 'admin-shell.js'; then echo "the new panel is published"; exit 0; fi
+            if curl -fsS "$SITE_URL/platform-dashboard.html" | grep -q 'admin-claims.js'; then echo "the new panel is published"; exit 0; fi
             echo "not published yet ($i/30)"; sleep 10
           done
-          echo "the published page still has no admin-shell.js"; exit 1
+          echo "the published page still has no admin-claims.js"; exit 1
       - name: Check the published admin panel
         shell: bash
         env:
