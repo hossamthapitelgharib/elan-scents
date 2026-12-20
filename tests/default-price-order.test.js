@@ -17,7 +17,7 @@ function world(items, filters) {
   const chipsList = core.match(/var MASTER_CHIPS=\[[^\]]*\];/)[0];
   const start = core.indexOf('function qKey(');
   const end = core.indexOf('\n', core.indexOf('function ranked('));
-  const lstart = core.indexOf('function list()');
+  const lstart = core.indexOf('function list(');
   const lend = core.indexOf('\n', lstart);
   const fstart = core.indexOf('function flagged(');
   const fend = core.indexOf('\n', fstart);

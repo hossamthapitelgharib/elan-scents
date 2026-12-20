@@ -11,7 +11,7 @@ const core = fs.readFileSync(path.join(__dirname, '..', 'app-core.js'), 'utf8');
 function load() {
   const start = core.indexOf('function qKey(');
   const end = core.indexOf('\n', core.indexOf('function ranked('));
-  const listStart = core.indexOf('function list()');
+  const listStart = core.indexOf('function list(');
   const listEnd = core.indexOf('\n', listStart);
   const mk = (name, brand, extra) => Object.assign({ name, brand, rel: 0, ts: 0, platformEligibleOffer: { price: 100, avail: true, storeId: 's1', flags: [] } }, extra);
   const context = vm.createContext({
@@ -62,7 +62,7 @@ test('an empty or blank query is no filter at all', () => {
 });
 
 test('the three search boxes (list, bundles, quick search) share the one matcher', () => {
-  assert.match(core, /return PERFUMES\.map\(function\(p\)\{return\{p:p,b:platformEligibleOffer\(p\)\}\}\)\.filter\(function\(x\)\{var p=x\.p;return x\.b&&qHit\(p\.name\+' '\+p\.brand,F\.q\)/, 'the perfume list');
+  assert.match(core, /return\(src\|\|PERFUMES\.map\(function\(p\)\{return\{p:p,b:platformEligibleOffer\(p\)\}\}\)\)\.filter\(function\(x\)\{var p=x\.p;return x\.b&&qHit\(p\.name\+' '\+p\.brand,F\.q\)/, 'the perfume list');
   assert.match(core, /return qHit\(hay,F\.q\)&&\(F\.br===''/, 'the bundle list');
   assert.match(core, /PERFUMES\.filter\(function\(p\)\{return qHit\(p\.name\+' '\+p\.brand,rawQuery\)\}\)/, 'the quick search under the header');
   assert.doesNotMatch(core, /\.toLowerCase\(\)\.indexOf\(q\)>-1/, 'no box keeps the whole-phrase substring test');

@@ -598,3 +598,5 @@ header .ic #quickSearchBtn svg{padding:.5px}
 [dir=rtl] .filter-panel .filter-grid.fg-6 select.has,[dir=rtl] .filter-panel .filter-grid.fg-5 select.has{background-position:left 8px center,0 0}
 [dir=ltr] .filter-panel .filter-grid.fg-6 select.has,[dir=ltr] .filter-panel .filter-grid.fg-5 select.has{background-position:right 8px center,0 0}
 @media(min-width:680px){.filter-panel .filter-grid.fg-6,.filter-panel .filter-grid.fg-5{width:64%}.filter-panel .filter-grid.fg-6 select,.filter-panel .filter-grid.fg-5 select{font-size:12px}}
+/* The pages of a brand and of a store keep the small pills of the old panel (the two kind buttons and the selects); the brand's page has no brand select and the store's no store select, so seven cells are left of the eight the grid had: the sort takes the last two, and the row ends flush (owner, 2026-12-20). */
+.filter-panel .filter-grid.fg-7>select:last-child{grid-column:span 2}

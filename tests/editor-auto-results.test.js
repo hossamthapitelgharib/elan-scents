@@ -25,7 +25,7 @@ function designHelpers(perfumes, announcements) {
 
 function coreCatalog(perfumes, filters, announcements) {
   const offerLine = storefront.split('\n').find((line) => line.startsWith('function platformEligibleOffer('));
-  const listLine = storefront.split('\n').find((line) => line.startsWith('function list()'));
+  const listLine = storefront.split('\n').find((line) => line.startsWith('function list('));
   assert.ok(offerLine && listLine, 'storefront platformEligibleOffer and list functions are present');
   const context = vm.createContext({
     PERFUMES: perfumes, ANNOUNCEMENTS: announcements || [], platformEligibleOffer: (p) => p.platformEligibleOffer,

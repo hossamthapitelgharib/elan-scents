@@ -81,7 +81,7 @@ test('every other page keeps the panel it had: the two kind buttons, the five se
 });
 
 test('the page decides the filter: the section page «all» and a category, an occasion or a note page get their own, nothing else does', () => {
-  assert.match(core, /var fmode=x\.k=='col'&&\{cats:1,occ:1,notes:1\}\[x\.id\]\?x\.id:x\.k=='sec'&&x\.id=='all'\?'all':'';/);
+  assert.match(core, /var fmode=x\.k=='col'&&\{cats:1,occ:1,notes:1\}\[x\.id\]\?x\.id:x\.k=='sec'&&x\.id=='all'\?'all':x\.k=='col'&&x\.id=='offers'\?\(x\.i=='bundles'\?'bundles':'offers'\):x\.k=='brand'\?'brand':x\.k=='store'\?'store':'';/);
 });
 
 test('five elements sit three and two, six sit three and three, a little taller than the eight small cells of the other pages', () => {
@@ -90,4 +90,46 @@ test('five elements sit three and two, six sit three and three, a little taller 
   assert.match(css, /\.fg-5>select:nth-child\(-n\+3\)\{grid-column:span 2\}/);
   assert.match(css, /\.fg-5>select:nth-child\(n\+4\)\{grid-column:span 3\}/);
   assert.match(css, /\.filter-grid\.fg-6 select,\.filter-panel \.filter-grid\.fg-5 select\{height:28px/);
+});
+
+/* Owner, 2026-12-20: the filters of the pages of the «باقات» card, the «عروض» card, a brand, a store and a section's card. */
+test('the pages of the «باقات» and «عروض» cards have no kind button; the price button is «الترتيب»', () => {
+  for (const mode of ['bundles', 'offers']) {
+    const html = panel(mode);
+    assert.deepEqual(cells(html), ['br', 'st', 'cat', 'nt', 'oc', 'sort'], mode);
+    assert.doesNotMatch(html, /data-okind|kind-row/, mode + ': no «باقات» and no «عروض»');
+    assert.match(html, /class="filter-grid fg-6"/);
+    assert.equal(labelOf(html, 'cat'), 'الفئة', 'the old words are kept (singular) where the owner did not ask for the plural');
+    assert.doesNotMatch(html, /السعر: من الأعلى|الأكثر صلة/);
+  }
+  const sortOf = (html) => [...html.match(/<select class="relevance-select[^>]*data-k="sort"[\s\S]*?<\/select>/)[0].matchAll(/<option value="(\d)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(sortOf(panel('offers')), [['0', 'الترتيب'], ['2', 'السعر: من الأقل للأعلى'], ['1', 'الأحدث']]);
+  assert.deepEqual(sortOf(panel('bundles')), [['0', 'الترتيب'], ['2', 'السعر: من الأقل للأعلى']], 'a bundle has no arrival date: no «الأحدث» to offer');
+});
+
+test('the page of a brand has no brand select, the page of a store no store select; both keep the two kind buttons and «الترتيب»', () => {
+  const brand = panel('brand'), store = panel('store');
+  assert.deepEqual(cells(brand), ['st', 'cat', 'nt', 'oc', 'sort']);
+  assert.deepEqual(cells(store), ['br', 'cat', 'nt', 'oc', 'sort']);
+  for (const html of [brand, store]) {
+    assert.match(html, /<div class="kind-row">/, 'the two buttons stay');
+    assert.match(html, /class="filter-grid fg-7"/, 'seven cells: the sort takes the last two');
+    assert.match(html, /<select class="relevance-select"[^>]*data-k="sort" aria-label="الترتيب"/);
+  }
+});
+
+test('the page of a section\'s card: search, store, sort, categories, notes, occasions', () => {
+  const html = panel('sx');
+  assert.match(html, /<input class="q" data-k="q"/);
+  assert.deepEqual(cells(html), ['st', 'sort', 'cat', 'nt', 'oc']);
+  assert.doesNotMatch(html, /data-okind|kind-row|data-k="br"/);
+  assert.match(html, /class="filter-grid fg-5"/);
+});
+
+test('the two kind buttons are alternatives: pressing one puts the other down', () => {
+  assert.match(core, /if\(F\[key\]\)F\[key=='bun'\?'off':'bun'\]=false;/);
+});
+
+test('fg-7 gives the last select two cells, so the second row ends flush with the first', () => {
+  assert.match(css, /\.filter-panel \.filter-grid\.fg-7>select:last-child\{grid-column:span 2\}/);
 });

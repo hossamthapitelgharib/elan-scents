@@ -179,7 +179,7 @@ test('«إنشاء سيكشن» and «إنشاء كارت عطر» make a CARD w
   assert.match(layer, /'sx\|' \+ b\.ref/, 'the card of a section opens its own page');
   assert.match(layer, /'prod\|' \+ first\.id/, 'and the card of a perfume opens the perfume\'s page, as a perfume card does');
   assert.match(core, /p=='sx'\?\{k:'sx',ref:a\[1\],n:''\}/, 'the page stack of a section card is الرئيسية › its name (a card of the home page: nothing in between, owner 18 Dec)');
-  assert.match(core, /if\(x\.k=='sx'\)\{h\+='<div class="grid section-perfume-grid"><\/div>'/, 'and the page lists its perfumes');
+  assert.match(core, /if\(x\.k=='sx'\)\{h\+='<div id="sxf"><\/div><div class="grid section-perfume-grid"><\/div>'/, 'and the page lists its perfumes (with its own filter above them since 20 Dec)');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'section-cards.chromium.js')), 'its browser test is there');
 });
 

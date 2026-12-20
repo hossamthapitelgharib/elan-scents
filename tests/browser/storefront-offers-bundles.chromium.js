@@ -129,8 +129,12 @@ async function openPanelPage(page) {
   await page.evaluate(() => go('brand|ماركة'));
   await page.waitForSelector('#res .card');
   await page.click('.filter-panel summary');
-  await page.selectOption('.filter-panel select[data-k="br"]', { index: 0 });
-  await page.waitForSelector('#res .card');
+}
+/* the page that keeps the whole old panel (the two kind buttons and all five selects), measured at three widths: «وصل حديثًا» */
+async function openFullPanel(page) {
+  await page.evaluate(() => go('sec|new'));
+  await page.waitForSelector('.filter-panel summary');
+  await page.click('.filter-panel summary');
 }
 
 test('the card of a bundle is a card of a perfume; its pieces and the store\'s whole description are on its own page', async () => {
@@ -204,7 +208,7 @@ test('the page of the «عروض» card: the perfumes a store promotes, with the
   } finally { await context.close(); }
 });
 
-test('the filters «باقات» and «عروض» sit in the filter panel and switch what the results show', async () => {
+test('the filters «باقات» and «عروض» sit in the panel of a brand and switch what the results show, and they are alternatives: pressing one puts the other down (owner, 2026-12-20)', async () => {
   const { context, page, errors } = await openStore(H.WIDTHS[0]);
   try {
     await openPanelPage(page);
@@ -216,12 +220,16 @@ test('the filters «باقات» and «عروض» sit in the filter panel and sw
     assert.deepEqual(await chips(), [['باقات', 'true'], ['عروض', 'false']]);
     assert.deepEqual(await names(), ['باقة مع قطعة إضافية*', 'باقة الهدايا (عنوان المتجر)*'], '«باقات»: the bundles, dearest first');
     await page.click('.filter-panel [data-okind="off"]');
-    assert.deepEqual((await names()).slice(0, 2), ['باقة مع قطعة إضافية*', 'باقة الهدايا (عنوان المتجر)*'], 'both on: the bundles first, the dearest first');
-    assert.equal((await names()).length, 4, 'then the two perfumes a store promotes');
+    assert.deepEqual(await chips(), [['باقات', 'false'], ['عروض', 'true']], '«عروض» pressed: «باقات» goes up');
+    assert.deepEqual((await names()).filter((n) => n.endsWith('*')), [], 'and no bundle is on the page: only the perfumes a store promotes');
+    assert.equal((await names()).length, 2, 'the two perfumes a store promotes');
     await page.click('.filter-panel [data-okind="bun"]');
-    assert.deepEqual((await names()).filter((n) => n.endsWith('*')), [], '«عروض» alone: only perfumes');
-    assert.equal((await names()).length, 2);
-    await page.click('.filter-panel [data-okind="off"]');
+    assert.deepEqual(await chips(), [['باقات', 'true'], ['عروض', 'false']], '«باقات» pressed: «عروض» goes up');
+    assert.equal((await names()).filter((n) => n.endsWith('*')).length, 2, 'the bundles are back');
+    assert.equal((await names()).length, 2, 'and no perfume with them');
+    await page.click('.filter-panel [data-okind="bun"]');
+    assert.deepEqual(await chips(), [['باقات', 'false'], ['عروض', 'false']], 'pressing the one that is on puts it down: both off');
+    assert.equal((await names()).length, 2, 'the perfumes alone');
     await page.click('.filter-panel [data-okind="bun"]');
     await page.fill('.filter-panel input[data-k="q"]', 'إضافية');
     assert.deepEqual(await names(), ['باقة مع قطعة إضافية*'], 'the words filter the bundles too');
@@ -229,7 +237,7 @@ test('the filters «باقات» and «عروض» sit in the filter panel and sw
     await page.selectOption('.filter-panel select[data-k="cat"]', { index: 1 });
     assert.equal(await page.evaluate(() => document.querySelectorAll('#res .card').length), 0, 'a category leaves no bundle');
     assert.match(await page.evaluate(() => document.querySelector('#res .empty').textContent), /لا توجد باقات/);
-    // reset goes back to the page's own state: all perfumes, no kind on
+    // reset goes back to the page's own state: all its perfumes, no kind on
     await page.click('[data-filter-reset]');
     assert.deepEqual(await chips(), [['باقات', 'false'], ['عروض', 'false']]);
     assert.deepEqual(errors, []);
@@ -239,7 +247,7 @@ test('the filters «باقات» and «عروض» sit in the filter panel and sw
 for (const size of H.WIDTHS) test('the filter panel is one family at ' + size.width + 'px: eight small pills, four to a row, in the owner\'s order, half the width they were, no price, no size, no «الكل»', async () => {
   const { context, page, errors } = await openStore(size);
   try {
-    await openPanelPage(page);
+    await openFullPanel(page);
     const panel = await page.evaluate(() => {
       const box = (e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, top: Math.round(r.top) }; };
       const cells = [...document.querySelectorAll('.filter-panel .filter-grid .chip, .filter-panel .filter-grid select')];
@@ -288,7 +296,7 @@ for (const size of H.WIDTHS) test('the filter panel is one family at ' + size.wi
   } finally { await context.close(); }
 });
 
-test('a chip turned off on a phone does not stay half-pressed (no sticky hover), and the store messages go with «عروض»', async () => {
+test('the page of the «عروض» card has its store messages and no kind button; a chip turned off on a phone (a brand\'s page) does not stay half-pressed (no sticky hover)', async () => {
   const { context, page, errors } = await openStore(H.WIDTHS[0], true);
   try {
     await page.evaluate(() => go('col|offers|offers'));
@@ -296,13 +304,16 @@ test('a chip turned off on a phone does not stay half-pressed (no sticky hover),
     const offx = () => page.evaluate(() => { const e = document.getElementById('offx'); return e ? { hidden: e.hidden, text: e.textContent.trim().length > 0 } : null; });
     assert.deepEqual(await offx(), { hidden: false, text: true }, 'the «عروض» page opens with its store messages');
     await page.click('.filter-panel summary');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.filter-panel [data-okind], .filter-panel .kind-row').length), 0, 'the page is the page of offers: it has no «باقات» and no «عروض» button of its own');
+    await page.evaluate(() => go('brand|ماركة'));
+    await page.waitForSelector('#res .card');
+    await page.click('.filter-panel summary');
     const border = (k) => page.evaluate((key) => new Promise((done) => setTimeout(() => done({ border: getComputedStyle(document.querySelector('[data-okind="' + key + '"]')).borderTopColor, hover: matchMedia('(hover:hover)').matches }), 450)), k);
     const rest = (await border('bun')).border;
     await page.tap('[data-okind="off"]');
-    assert.equal((await offx()).hidden, true, '«عروض» turned off: its store messages are gone with it');
-    assert.equal((await border('off')).border, rest, 'a finger leaves :hover behind; the chip that is off must look like the other one that is off');
+    assert.equal((await offx()), null, 'the brand\'s page has no store messages block');
     await page.tap('[data-okind="off"]');
-    assert.equal((await offx()).hidden, false, 'turned on again: the messages come back');
+    assert.equal((await border('off')).border, rest, 'a finger leaves :hover behind; the chip that is off must look like the other one that is off');
     await page.tap('[data-okind="bun"]');
     await page.tap('[data-okind="bun"]');
     assert.equal((await border('bun')).border, rest, 'the same for «باقات» after it is pressed and released');
@@ -378,4 +389,127 @@ test('the offers pages hold at every width', async () => {
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   }
+});
+
+/* Owner, 2026-12-20: the filter of each of these pages, measured in real Chromium.
+   - the page of the «باقات» card and the page of the «عروض» card have no «باقات» and no «عروض» button (the page is one of them), and the price button is «الترتيب», the dearest first until a choice;
+   - the page of a brand has no brand select, the page of a store no store select, both keep the two kind buttons (alternatives) and have «الترتيب»;
+   - the page of a section's card (the cards made with «إنشاء سيكشن») has a search and the store, the sort, the categories, the notes and the occasions, and they act on the perfumes the section holds. */
+const grid = (page) => page.evaluate(() => {
+  const fp = document.querySelector('#view .filter-panel'), g = fp.querySelector('.filter-grid');
+  const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: Math.round(b.top), h: Math.round(b.height * 10) / 10 }; };
+  const cells = Array.from(g.querySelectorAll('.chip, select'));
+  const sort = g.querySelector('select[data-k="sort"]');
+  return {
+    order: cells.map((c) => c.dataset.okind || c.dataset.k), labels: cells.map((c) => c.getAttribute('aria-label') || c.textContent.trim()),
+    kinds: Array.from(g.querySelectorAll('.chip')).map((c) => c.textContent.trim()), search: !!fp.querySelector('input[data-k="q"]'),
+    sortOptions: Array.from(sort.options).map((o) => o.textContent.trim()), panel: box(g), cells: cells.map(box), sortBox: box(sort),
+    wide: document.documentElement.scrollWidth <= document.documentElement.clientWidth
+  };
+});
+const openAt = async (size, g) => {
+  const o = await openStore(size);
+  await o.page.evaluate((x) => go(x), g);
+  await o.page.waitForSelector('#view .filter-panel summary');
+  await o.page.click('#view .filter-panel summary');
+  return o;
+};
+const resultNames = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#res .card')).map((c) => c.querySelector('h4').textContent.trim()));
+
+test('the page of the «باقات» card: no kind button, the price button is «الترتيب» with the dearest first by default and the cheapest first by choice', async () => {
+  const { context, page, errors } = await openAt(H.WIDTHS[0], 'col|offers|bundles');
+  try {
+    const g = await grid(page);
+    assert.deepEqual(g.order, ['br', 'st', 'cat', 'nt', 'oc', 'sort'], 'the brand, the store, the category, the note, the occasion, the sort');
+    assert.deepEqual(g.kinds, [], 'no «باقات» and no «عروض»');
+    assert.equal(g.search, true);
+    assert.deepEqual(g.sortOptions, ['الترتيب', 'السعر: من الأقل للأعلى'], 'a bundle has no arrival date, so «الأحدث» would do nothing and is not offered');
+    assert.deepEqual(await resultNames(page), ['باقة مع قطعة إضافية', 'باقة الهدايا (عنوان المتجر)'], 'the dearest first before any choice');
+    await page.selectOption('select[data-k="sort"]', { label: 'السعر: من الأقل للأعلى' });
+    assert.deepEqual(await resultNames(page), ['باقة الهدايا (عنوان المتجر)', 'باقة مع قطعة إضافية'], 'the cheapest first');
+    assert.ok(g.wide);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('the page of the «عروض» card: no kind button, «الترتيب» with the dearest first by default, and it still holds the store messages', async () => {
+  const { context, page, errors } = await openAt(H.WIDTHS[0], 'col|offers|offers');
+  try {
+    const g = await grid(page);
+    assert.deepEqual(g.order, ['br', 'st', 'cat', 'nt', 'oc', 'sort']);
+    assert.deepEqual(g.kinds, []);
+    assert.deepEqual(g.sortOptions, ['الترتيب', 'السعر: من الأقل للأعلى', 'الأحدث']);
+    assert.deepEqual(await resultNames(page), ['عطر ألف', 'عطر هاء'], 'the dearest first (A 100, E 80)');
+    await page.selectOption('select[data-k="sort"]', { label: 'السعر: من الأقل للأعلى' });
+    assert.deepEqual(await resultNames(page), ['عطر هاء', 'عطر ألف'], 'the cheapest first');
+    assert.equal(await page.evaluate(() => !!document.getElementById('offx') && !document.getElementById('offx').hidden), true, 'the messages of the stores stay on the page');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px the page of a brand has no brand select and the page of a store no store select; both keep the two alternatives and «الترتيب», in a grid that fits', async () => {
+    for (const pg of [{ go: 'brand|ماركة', order: ['bun', 'off', 'st', 'cat', 'nt', 'oc', 'sort'], without: 'br' }, { go: 'store|' + STORES[S1], order: ['bun', 'off', 'br', 'cat', 'nt', 'oc', 'sort'], without: 'st' }]) {
+      const { context, page, errors } = await openAt(size, pg.go);
+      try {
+        const g = await grid(page);
+        assert.deepEqual(g.order, pg.order, pg.go);
+        assert.ok(!g.order.includes(pg.without), 'the page is already the one ' + pg.without);
+        assert.deepEqual(g.kinds, ['باقات', 'عروض']);
+        assert.deepEqual(g.sortOptions, ['الترتيب', 'السعر: من الأقل للأعلى', 'الأحدث'], 'the price button is «الترتيب»; no «الأكثر صلة»');
+        assert.ok(g.wide, 'no sideways scroll');
+        assert.equal(new Set(g.cells.map((c) => c.h)).size, 1, 'one height');
+        assert.equal(new Set(g.cells.map((c) => c.t)).size, 2, 'two rows');
+        for (const c of g.cells) assert.ok(c.l >= g.panel.l - 1 && c.r <= g.panel.r + 1, 'nothing sticks out of the panel');
+        assert.ok(Math.abs(Math.min(...g.cells.map((c) => c.l)) - g.sortBox.l) <= 2, 'the sort takes the last two cells: the second row ends flush with the first');
+        assert.deepEqual(errors, []);
+      } finally { await context.close(); }
+    }
+  });
+}
+
+test('the page of «وصل حديثًا»: the two buttons are alternatives too', async () => {
+  const { context, page } = await openAt(H.WIDTHS[0], 'sec|new');
+  try {
+    const on = () => page.evaluate(() => Array.from(document.querySelectorAll('.filter-panel [data-okind]')).map((c) => c.getAttribute('aria-pressed')));
+    assert.deepEqual(await on(), ['false', 'false']);
+    await page.click('[data-okind="bun"]');
+    assert.deepEqual(await on(), ['true', 'false']);
+    await page.click('[data-okind="off"]');
+    assert.deepEqual(await on(), ['false', 'true'], 'pressing «عروض» puts «باقات» down');
+    await page.click('[data-okind="bun"]');
+    assert.deepEqual(await on(), ['true', 'false'], 'pressing «باقات» puts «عروض» down');
+    await page.click('[data-okind="bun"]');
+    assert.deepEqual(await on(), ['false', 'false'], 'pressing the one that is on puts it down');
+  } finally { await context.close(); }
+});
+
+test('the page of a section\'s card has the search and the store, the sort, the categories, the notes, the occasions, acting on the perfumes it holds', async () => {
+  const { context, page, errors } = await openStore(H.WIDTHS[0]);
+  try {
+    await page.evaluate((ids) => { window.ElanPendingSections['x-test1'] = { name: 'سيدرا', mode: 'manual', filters: {}, items: ids }; go('sx|x-test1'); }, [SZ.A, SZ.E]);
+    await page.waitForSelector('#view .filter-panel summary');
+    assert.deepEqual(await page.evaluate(() => document.querySelector('nav.bc b').textContent), 'سيدرا');
+    const names = () => page.evaluate(() => Array.from(document.querySelectorAll('#view .section-perfume-grid .card.pf')).map((c) => c.querySelector('h4').textContent.trim()));
+    assert.deepEqual(await names(), ['عطر ألف', 'عطر هاء'], 'the dearest first before any choice (A 100, E 80)');
+    await page.click('#view .filter-panel summary');
+    const g = await grid(page);
+    assert.deepEqual(g.order, ['st', 'sort', 'cat', 'nt', 'oc'], 'the store, the sort, the categories, the notes, the occasions');
+    assert.equal(g.search, true, 'and the search above them');
+    assert.deepEqual(g.labels, ['المتجر', 'الترتيب', 'الفئات', 'النوتات', 'المناسبات']);
+    assert.deepEqual(g.sortOptions, ['الترتيب', 'السعر: من الأقل للأعلى', 'الأحدث']);
+    assert.deepEqual(g.kinds, []);
+    await page.selectOption('select[data-k="sort"]', { label: 'السعر: من الأقل للأعلى' });
+    assert.deepEqual(await names(), ['عطر هاء', 'عطر ألف'], 'the cheapest first');
+    await page.selectOption('select[data-k="st"]', { index: 1 });
+    assert.deepEqual(await names(), ['عطر ألف'], 'the store: only what store A sells');
+    await page.selectOption('select[data-k="st"]', { index: 0 });
+    await page.fill('input[data-k="q"]', 'هاء');
+    assert.deepEqual(await names(), ['عطر هاء'], 'the words');
+    await page.fill('input[data-k="q"]', 'لا يوجد');
+    assert.equal(await page.evaluate(() => !!document.querySelector('#view .section-perfume-grid .empty')), true, 'nothing found says so');
+    await page.click('[data-filter-reset]');
+    assert.deepEqual(await names(), ['عطر ألف', 'عطر هاء'], 'the reset gives back every perfume of the section');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
 });
