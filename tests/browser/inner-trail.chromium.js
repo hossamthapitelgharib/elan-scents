@@ -1,5 +1,7 @@
 'use strict';
-/* Owner, 2026-11-26: «لما ادخل سيكشن أو كارت وأطلع منه بالضغط على الرئيسية في تسلسل الدخول بلاقيها ترميني بره عند الهيرو وليس عند السيكشن أو الكارت اللي أنا ضغطت عليه...
+/* Owner, 2026-12-18 changed the trail (page-trail.chromium.js is its test): a card opens الرئيسية › the card, with none of the steps in between («الفئات»، «البراندات»…); the steps this file still
+   pins are the ones that stand (the place «الرئيسية» returns to, the cards of the hub pages, the sizes and pictures of the cards). The words below about «الرئيسية › الفئات › رجالي» are the owner's of 26 Nov, replaced by this.
+   Owner, 2026-11-26: «لما ادخل سيكشن أو كارت وأطلع منه بالضغط على الرئيسية في تسلسل الدخول بلاقيها ترميني بره عند الهيرو وليس عند السيكشن أو الكارت اللي أنا ضغطت عليه...
    وكروت الفئات لما أضغط على كارت مثلا رجالي وأدخله يكون تسلسل الدخول الرئيسية ثم الفئات ثم رجالي، ولما أضغط على الفئات تفتح صفحة فيها كروت الفئات، ونفس الكلام على كروت المناسبات وكروت النوتات العطرية».
    Measured here in real Chromium at the three widths:
    (1) «الرئيسية» of the trail returns to the place the visitor left the home page from (the section or the card he pressed), after a card, after the menu (the page is frozen under it, scrollY reads 0),
@@ -59,7 +61,7 @@ for (const size of H.WIDTHS) {
       assert.ok(at.y > 300, 'the card is down the page: ' + at.y);
       await page.mouse.click(at.x, at.cy);
       await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
-      assert.equal((await trail(page)).length, 3, 'a card of the occasions opened its own page: ' + (await trail(page)).join(' › '));
+      assert.equal((await trail(page)).length, 2, 'a card of the occasions opened its own page, الرئيسية › the card, with no step in between: ' + (await trail(page)).join(' › '));
       assert.equal(await page.evaluate(() => scrollY), 0, 'the inner page is shown from its top');
       await homeBack(page);
       const back = await page.evaluate(() => { const r = document.querySelector('#occ .card[data-go^="col|occ|"]').getBoundingClientRect(); return { y: scrollY, top: r.top }; });
@@ -145,24 +147,27 @@ const withCatalog = async (context) => {
 };
 
 for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
-  test('at ' + size.width + 'px the home page card «رجالي» opens «رجالي» with the men\'s perfumes (الرئيسية › الفئات › رجالي), and «الفئات» opens the cards', async () => {
+  test('at ' + size.width + 'px the home page card «رجالي» opens «رجالي» with the men\'s perfumes (الرئيسية › رجالي), and the page of «الفئات» is a step only when the visitor came through it', async () => {
     const { context, page } = await openHome(size, withCatalog);
     try {
       await page.waitForFunction(() => typeof PERFUMES !== 'undefined' && PERFUMES.length === 3, null, { timeout: 15000 });
       const at = await showCard(page, '#cats .card[data-go="col|cats|0"]');
       await page.mouse.click(at.x, at.cy);
       await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
-      assert.deepEqual(await trail(page), ['الرئيسية', 'الفئات', 'رجالي'], 'the title of the page is the category, not its position');
-      const shown = await page.evaluate(() => Array.from(document.querySelectorAll('#view .section-perfume-grid .card')).map((c) => c.innerText));
+      assert.deepEqual(await trail(page), ['الرئيسية', 'رجالي'], 'the title of the page is the category, not its position, and no «الفئات» step in between (owner, 18 Dec)');
+      const shown = await page.evaluate(() => Array.from(document.querySelectorAll('#res .card.pf')).map((c) => c.innerText));
       assert.equal(shown.length, 2, 'the two men\'s perfumes, not an empty page: ' + shown.length);
       assert.ok(shown.every((t) => /رجالي/.test(t)) && !shown.some((t) => /نسائي/.test(t)), 'and only them');
-      await page.click('#view .bc a[data-bc="1"]');
+      await homeBack(page);
+      assert.ok(Math.abs(await page.evaluate(() => scrollY) - at.y) <= 2, 'and «الرئيسية» returns to the card of the home page the visitor pressed');
+      /* through the page of «الفئات» (the menu) the page is a step of the trail */
+      await page.evaluate(() => go('sec|cats'));
       assert.equal(await page.evaluate(() => document.querySelectorAll('#view .taxo-grid .card').length), 3, '«الفئات» opens the three cards of the categories');
       await page.click('#view .taxo-grid .card:nth-child(2)');
       assert.deepEqual(await trail(page), ['الرئيسية', 'الفئات', 'نسائي']);
-      assert.equal(await page.evaluate(() => document.querySelectorAll('#view .section-perfume-grid .card').length), 1, 'the women\'s perfume');
-      await homeBack(page);
-      assert.ok(Math.abs(await page.evaluate(() => scrollY) - at.y) <= 2, 'and «الرئيسية» returns to the card of the home page the visitor pressed');
+      assert.equal(await page.evaluate(() => document.querySelectorAll('#res .card.pf').length), 1, 'the women\'s perfume');
+      await page.click('#view .bc a[data-bc="1"]');
+      assert.equal(await page.evaluate(() => document.querySelectorAll('#view .taxo-grid .card').length), 3, 'pressing «الفئات» in the trail opens its cards');
     } finally { await context.close(); }
   });
 }

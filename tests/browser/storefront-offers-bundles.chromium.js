@@ -123,6 +123,16 @@ test('«باقات وعروض»: the home block and the page are two cards (5:7)
   } finally { await context.close(); }
 });
 
+/* The page of «سحر الخليج بين يديك» and the pages of a category, an occasion and a note have panels of their own since 18 Dec (page-filters.chromium.js); the panel with «باقات» and «عروض» is the one every other page of perfumes keeps
+   (a brand, a store, the new arrivals…). A brand page is opened on its brand, so the brand is cleared to have all the perfumes in front of the panel, as the page of all perfumes had. */
+async function openPanelPage(page) {
+  await page.evaluate(() => go('brand|ماركة'));
+  await page.waitForSelector('#res .card');
+  await page.click('.filter-panel summary');
+  await page.selectOption('.filter-panel select[data-k="br"]', { index: 0 });
+  await page.waitForSelector('#res .card');
+}
+
 test('the card of a bundle is a card of a perfume; its pieces and the store\'s whole description are on its own page', async () => {
   const { context, page, errors } = await openStore(H.WIDTHS[0]);
   try {
@@ -145,7 +155,7 @@ test('the card of a bundle is a card of a perfume; its pieces and the store\'s w
     await page.locator('#res .card', { hasText: 'باقة الهدايا (عنوان المتجر)' }).click();
     await page.waitForSelector('.bpage');
     const trail = await page.evaluate(() => [...document.querySelectorAll('#view .bc a, #view .bc b')].map((e) => e.textContent.trim()));
-    assert.deepEqual(trail, ['الرئيسية', 'باقات وعروض', 'باقات', 'باقة الهدايا (عنوان المتجر)'], 'the trail goes through every page of the way');
+    assert.deepEqual(trail, ['الرئيسية', 'باقات', 'باقة الهدايا (عنوان المتجر)'], 'the pages the visitor went through, none in between (owner, 18 Dec): the home page, the page of the bundles, the bundle');
     const detail = await page.evaluate(() => ({ title: document.querySelector('.bpage .pdn').textContent.trim(), price: document.querySelector('.bpage .price').textContent.replace(/\s+/g, ''),
       items: [...document.querySelectorAll('.bpage .bitems li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()), extra: !!document.querySelector('.bpage .bextra'), buy: document.querySelectorAll('.bpage button, .bpage [data-add]').length,
       text: (document.querySelector('.bpage .btext') || {}).innerText, imgs: document.querySelectorAll('.bpage .btext img').length }));
@@ -160,7 +170,7 @@ test('the card of a bundle is a card of a perfume; its pieces and the store\'s w
     await shot(page, 'bundle-page');
     assert.ok(await noSideScroll(page));
 
-    await page.click('#view .bc a[data-bc="2"]');
+    await page.click('#view .bc a[data-bc="1"]');
     await page.waitForSelector('#res .card.bf');
     await page.locator('#res .card', { hasText: 'باقة مع قطعة إضافية' }).click();
     await page.waitForSelector('.bpage');
@@ -197,13 +207,11 @@ test('the page of the «عروض» card: the perfumes a store promotes, with the
 test('the filters «باقات» and «عروض» sit in the filter panel and switch what the results show', async () => {
   const { context, page, errors } = await openStore(H.WIDTHS[0]);
   try {
-    await page.evaluate(() => go('sec|all'));
-    await page.waitForSelector('#res .card');
+    await openPanelPage(page);
     const names = () => page.evaluate(() => [...document.querySelectorAll('#res .card')].map((c) => c.querySelector('h4').textContent.trim() + (c.classList.contains('bf') ? '*' : '')));
     const chips = () => page.evaluate(() => [...document.querySelectorAll('.filter-panel .kind-row .chip')].map((c) => [c.textContent.trim(), c.getAttribute('aria-pressed')]));
     assert.deepEqual(await chips(), [['باقات', 'false'], ['عروض', 'false']], 'two buttons in the filter panel, off');
     assert.deepEqual((await names()).filter((n) => n.endsWith('*')), [], 'neither on: the perfumes alone, as before');
-    await page.click('.filter-panel summary');
     await page.click('.filter-panel [data-okind="bun"]');
     assert.deepEqual(await chips(), [['باقات', 'true'], ['عروض', 'false']]);
     assert.deepEqual(await names(), ['باقة مع قطعة إضافية*', 'باقة الهدايا (عنوان المتجر)*'], '«باقات»: the bundles, dearest first');
@@ -231,9 +239,7 @@ test('the filters «باقات» and «عروض» sit in the filter panel and sw
 for (const size of H.WIDTHS) test('the filter panel is one family at ' + size.width + 'px: eight small pills, four to a row, in the owner\'s order, half the width they were, no price, no size, no «الكل»', async () => {
   const { context, page, errors } = await openStore(size);
   try {
-    await page.evaluate(() => go('sec|all'));
-    await page.waitForSelector('#res .card');
-    await page.click('.filter-panel summary');
+    await openPanelPage(page);
     const panel = await page.evaluate(() => {
       const box = (e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, top: Math.round(r.top) }; };
       const cells = [...document.querySelectorAll('.filter-panel .filter-grid .chip, .filter-panel .filter-grid select')];

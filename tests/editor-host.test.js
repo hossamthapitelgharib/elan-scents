@@ -254,7 +254,7 @@ test('edit mode selects on a click, enters a dynamic page from the menu, and tra
   const edit = fs.readFileSync(path.join(root, 'edit-mode.js'), 'utf8');
   assert.match(edit, /function dynamicTarget\(e\)/);
   assert.match(edit, /function enterPage\(e\)/);
-  assert.match(edit, /window\.go\(g\)/);
+  assert.match(edit, /window\.go\(g, e\.el\)/);
   assert.match(edit, /id: 'go_back'/);
   assert.match(edit, /id: 'go_home'/);
 });

@@ -137,7 +137,7 @@ test('the page behind the open menu or a sheet is not clipped away, the menu pag
 test('«الرئيسية» of the trail returns to the place the visitor left the home page from, and the Categories / Occasions / Notes pages are pages of cards (owner, 26 Nov); the browser file inner-trail measures it', () => {
   const core = read('app-core.js');
   assert.match(core, /if\(!bd\.classList\.contains\('inner'\)\)bd\.dataset\.homeY=String\(bd\.classList\.contains\('sheet-open'\)\?\(parseInt\(bd\.dataset\.scrollY\|\|'0',10\)\|\|0\):\(window\.scrollY\|\|0\)\);/, 'the place is kept only when the visitor arrives from the home page (never overwritten between inner pages), and under a frozen page it is the one the lock kept');
-  assert.match(core, /if\(!i\)\{document\.body\.classList\.remove\('inner'\);var hy=parseInt\(document\.body\.dataset\.homeY[^\n]*scrollTo\(0,hy\)/, '«الرئيسية» puts the home page back at that place (it threw the visitor to the hero with scrollTo(0,0))');
+  assert.match(core, /if\(!i\)\{document\.body\.classList\.remove\('inner'\);jumpTo\(parseInt\(document\.body\.dataset\.homeY\|\|'0',10\)\|\|0\)\}/, '«الرئيسية» puts the home page back at that place (it threw the visitor to the hero with scrollTo(0,0))');
   assert.match(core, /function colKey\(id,i\)/, 'the home Categories cards link by position (col|cats|0, the owner\'s saved edits are keyed to the text) and the page goes by key');
   assert.match(core, /if\(x\.k=='sec'&&\(x\.id=='cats'\|\|x\.id=='occ'\|\|x\.id=='notes'\)\)\{var fallback=[^\n]*homeCards=document\.querySelectorAll\('#main #'\+x\.id\+' \.card'\)/, 'the page of Categories, Occasions or Notes is a page of its cards, taken from the cards of the home page as they are drawn now');
   assert.match(core, /tg\.appendChild\(homeCardCopy\(c\)\)/, 'each card of that page is a copy of the home page\'s card (its size and the picture the owner gave it), not a new card drawn from the page\'s own defaults, which showed the first size and the first pictures (owner, 26 Nov 14:03)');
@@ -178,7 +178,7 @@ test('«إنشاء سيكشن» and «إنشاء كارت عطر» make a CARD w
   assert.match(layer, /if \(isCardKind\(b\.kind\)\) \{ root\.classList\.add\('elan-smartcard'\);[^\n]*fillSmartCard\(root, b\); \}\n\s+else if \(b\.kind === 'perfumes'\) fillSmartPerfumes\(root, b\);\n\s+else fillSmart\(root, b\.ref\);/, 'only a block of kind section or perfume is a card, the perfume cards (kind perfumes, 5 Dec) are the platform\'s own cards; the store, occasion and note blocks stay the strip');
   assert.match(layer, /'sx\|' \+ b\.ref/, 'the card of a section opens its own page');
   assert.match(layer, /'prod\|' \+ first\.id/, 'and the card of a perfume opens the perfume\'s page, as a perfume card does');
-  assert.match(core, /p=='sx'\?\[H,\{k:'sx',ref:a\[1\],n:''\}\]/, 'the page stack of a section card is الرئيسية › its name');
+  assert.match(core, /p=='sx'\?\{k:'sx',ref:a\[1\],n:''\}/, 'the page stack of a section card is الرئيسية › its name (a card of the home page: nothing in between, owner 18 Dec)');
   assert.match(core, /if\(x\.k=='sx'\)\{h\+='<div class="grid section-perfume-grid"><\/div>'/, 'and the page lists its perfumes');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'section-cards.chromium.js')), 'its browser test is there');
 });
@@ -541,4 +541,18 @@ test('ملاحظات المالك 17 – 19 ديسمبر 2026: صور المحر
   assert.match(read('lib/media-store.js'), /cacheControl: FOREVER/, 'the stored file is cached for a year');
   assert.doesNotMatch(read('lib/media-store.js'), /require\(['"](?:sharp|canvas|jimp)|\.toBuffer\(|\.resize\(|OffscreenCanvas|createImageBitmap/, 'the bytes are never redrawn or recompressed on the way');
   for (const f of ['tests/media-store.test.js', 'tests/editor-upload-r2.test.js']) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f + ' exists');
+});
+
+test('ملاحظات المالك 18 ديسمبر 2026: تسلسل الدخول — كل كارت يضيف خطوته فقط (الرئيسية › رجالي › العطر) بلا «كل العطور» ولا «الفئات» ولا «البراندات»، وكل خطوة تعيد صفحتها بفلاترها ومكان التمرير، والرئيسية تعيد الكارت (page-trail.chromium.js)', () => {
+  const core = read('app-core.js'), edit = read('edit-mode.js');
+  assert.match(core, /function go\(g,el\)\{[^\n]*inPage=!!\(P\.length&&document\.body\.classList\.contains\('inner'\)&&el&&\(el===true\|\|\(el\.closest&&el\.closest\('#view'\)\)\)\)/, 'a card inside the page adds itself to the trail of the page; anything outside it (the menu, the header, a sheet, the quick search) starts one from the home page');
+  assert.doesNotMatch(core, /P=p=='prod'\?\[H,\{k:'sec',id:'all'\}/, 'the generic «كل العطور» step is gone from the trail of a perfume');
+  assert.doesNotMatch(core, /\[H,\{k:'sec',id:'brands'\},\{k:'brand'|\[H,\{k:'sec',id:'stores'\},\{k:'store'|\[H,\{k:'sec',id:'offers'\},\{k:'col',id:'offers',i:'bundles'\}/, 'and so are the steps of the brands, the stores and the bundles');
+  assert.match(core, /cur\.F=keepF\(\);cur\.y=window\.scrollY\|\|0;cur\.fo=!!document\.querySelector\('#view \.filter-panel\[open\]'\);/, 'the page the visitor leaves keeps its filters, its place and whether the panel of the filters is open');
+  assert.match(core, /if\(t\.k=='prod'&&cur\.k=='prod'\)base\.pop\(\)/, 'a perfume after a perfume replaces it');
+  assert.match(core, /if\(back&&x\.F\)\{for\(var fk in x\.F\)F\[fk\]=x\.F\[fk\]\}/, 'coming back gives the page its filters before it is drawn');
+  assert.match(core, /\{P=P\.slice\(0,i\+1\);openP\(true\)\}/, 'a step of the trail is opened as a way back, not as a new page');
+  assert.match(core, /if\(x\.ry!=null\)\{jumpTo\(x\.ry\);x\.ry=null\}\}\);return\}/, 'the page of a section\'s card, which fills late, takes its place when it has filled');
+  assert.match(edit, /window\.go\(g, e\.el\)/, 'the editor enters a page as the visitor does, with the card he pressed');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'page-trail.chromium.js')), 'its browser test is there');
 });

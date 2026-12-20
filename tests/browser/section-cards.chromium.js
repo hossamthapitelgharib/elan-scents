@@ -78,6 +78,27 @@ async function openHome(size, design) {
 const trail = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#view .bc a, #view .bc b')).map((e) => e.textContent.trim()));
 const frame = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
 
+/* Owner, 2026-12-18: a perfume opened from the page of a section's card adds only its name (الرئيسية › the section › the perfume, with no «كل العطور» step), and the section in the trail is the same page again, with its perfumes
+   (they come late, from the catalog: the page is filled before it is shown again). */
+for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
+  test('at ' + size.width + 'px a perfume of the page of a section\'s card is الرئيسية › the section › the perfume, and the section comes back with its perfumes', async () => {
+    const { context, page, errors } = await openHome(size);
+    try {
+      await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.elan-smartcard[data-elan-kind="section"]').scrollIntoView({ block: 'center' }); });
+      await page.click('.elan-smartcard[data-elan-kind="section"]');
+      await page.waitForFunction(() => document.querySelectorAll('#view .section-perfume-grid .card').length === 2, null, { timeout: 4000 });
+      const name = await page.evaluate(() => document.querySelector('#view .section-perfume-grid .card h4').textContent.trim());
+      await page.click('#view .section-perfume-grid .card');
+      await page.waitForFunction(() => document.querySelectorAll('#view .bc a, #view .bc b').length === 3, null, { timeout: 4000 });
+      assert.deepEqual(await trail(page), ['الرئيسية', 'عروض الأسبوع', name], 'no «كل العطور» step in between');
+      await page.click('#view .bc a[data-bc="1"]');
+      await page.waitForFunction(() => document.querySelectorAll('#view .section-perfume-grid .card').length === 2, null, { timeout: 4000 });
+      assert.deepEqual(await trail(page), ['الرئيسية', 'عروض الأسبوع']);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
 for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
   test('at ' + size.width + 'px «إنشاء سيكشن» is a card (340 wide, 4:3 until the owner picks a size) that opens the page of its perfumes', async () => {
     const { context, page, errors } = await openHome(size);

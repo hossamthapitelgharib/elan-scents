@@ -100,7 +100,7 @@ test('the brands strip has no title, no gold line and no arrow and sits right un
     assert.equal(brand.titles, 0, 'a brand\'s own page has no title');
     assert.equal(brand.crumb, 'AMOUAGE', 'the breadcrumb still says which brand this is');
     assert.ok(brand.filters, 'the filters follow the breadcrumb');
-    assert.equal(brand.middle, 'البراندات', 'on a brand\'s page the breadcrumb calls the brands section «البراندات», not its long tagline');
+    assert.equal(brand.middle, '', 'a brand\'s page is الرئيسية › the brand, with no «البراندات» step in between (owner, 18 Dec; through the page of the brands it is a step, below)');
 
     await page.evaluate(() => { go('sec|brands'); });
     await page.waitForTimeout(400);
@@ -125,7 +125,7 @@ test('the brands strip has no title, no gold line and no arrow and sits right un
       await page.waitForTimeout(300);
       const r = await page.evaluate(() => ({ titles: document.querySelectorAll('#view h3').length, crumbs: [...document.querySelectorAll('#view .bc a, #view .bc b')].map((e) => e.textContent.trim()) }));
       assert.equal(r.titles, 0, go + ': no title (and no gold line under it)');
-      const second = r.crumbs[1], expected = await page.evaluate((id) => (id ? T().menu[id] : null), menuWord[go.split('|')[1]]);
+      const second = r.crumbs[1], expected = await page.evaluate((id) => (id ? T().menu[id] : null), go.startsWith('sec|') ? menuWord[go.split('|')[1]] : null);   // (a card, col|cats|0, is الرئيسية › the category: the section word is not in its trail since 18 Dec)
       if (expected) assert.equal(second, expected, go + ': the breadcrumb calls the section «' + expected + '»');
       assert.ok(r.crumbs.length >= 2 && r.crumbs.every(Boolean), go + ': the breadcrumb names the page: ' + r.crumbs.join(' › '));
     }

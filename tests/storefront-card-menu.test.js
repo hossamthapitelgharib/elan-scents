@@ -186,7 +186,7 @@ test('favourites sheet lists the saved perfumes as compact cards and says so whe
   assert.match(h.sheetBody.innerHTML, /<h4>Asad<\/h4>/);
   assert.doesNotMatch(h.sheetBody.innerHTML, /Club de Nuit/);
   assert.equal(h.sheetEl.dataset.kind, 'fav');
-  assert.match(core, /if\(g\.closest\('#sheet'\)\)closeSheet\(\);go\(g\.dataset\.go\)/, 'opening a card from the sheet closes the sheet');
+  assert.match(core, /if\(g\.closest\('#sheet'\)\)closeSheet\(\);go\(g\.dataset\.go,g\)/, 'opening a card from the sheet closes the sheet');
 });
 
 test('favourites stay out of the editor preview and out of the visitor tracking', () => {

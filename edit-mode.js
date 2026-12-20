@@ -614,7 +614,7 @@
   function goHome() { selectedId = null; var first = returnedTo(1); trail = []; document.body.classList.remove('inner'); scrollTo(0, 0); reselect(); if (first) restoreFrom(first); }
   function goBack() {
     selectedId = null;
-    try { if (typeof P !== 'undefined' && P.length > 2) { P = P.slice(0, -1); openP(); } else { document.body.classList.remove('inner'); scrollTo(0, 0); } } catch (_) { goHome(); return; }
+    try { if (typeof P !== 'undefined' && P.length > 2) { P = P.slice(0, -1); openP(true); } else { document.body.classList.remove('inner'); scrollTo(0, 0); } } catch (_) { goHome(); return; }
     var point = returnedTo(depthNow());
     reselect(); if (point) restoreFrom(point);
   }
@@ -622,7 +622,7 @@
     var g = dynamicTarget(e); if (!g || typeof window.go !== 'function') return false;
     if (editing) commitText();
     trail.push({ y: Math.round(scrollY), id: e.id, depth: depthNow() }); selectedId = null;
-    window.go(g);
+    window.go(g, e.el);
     setTimeout(function () { reselect(); say('دخلتي صفحة جديدة' + (pageName() ? ': ' + pageName() : '') + '. كليك يمين فيها للأدوات، ومن زرار «صفحة سابقة» فوق ترجعي.'); }, 60);
     return true;
   }
