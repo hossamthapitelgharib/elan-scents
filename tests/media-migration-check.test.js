@@ -36,3 +36,17 @@ test('a copy identical to the original passes, and every kind of difference is n
   assert.match((await run('redirect')).notes.join(), /redirect to Supabase/);
   assert.match((await run('nocache')).notes.join(), /not cached for a year/);
 });
+
+test('with the Supabase original gone, the bucket copy is judged on its own', async () => {
+  const gone = (mode) => async (url, init) => {
+    if (String(url).startsWith(SUPABASE_PUBLIC)) return new Response('{}', { status: 404 });
+    return fakeFetch(mode)(url, init);
+  };
+  const run = async (mode) => (await check(SITE, [KEY], { fetch: gone(mode) }))[0];
+  const ok = await run('same');
+  assert.equal(ok.ok, true, ok.notes.join()); assert.equal(ok.compared, false); assert.equal(ok.bytes, 300);
+  assert.match((await run('nocache')).notes.join(), /not cached for a year/);
+  assert.match((await run('redirect')).notes.join(), /redirect to Supabase/);
+  const missing = (await check(SITE, [KEY], { fetch: async () => new Response('{}', { status: 404 }) }))[0];
+  assert.equal(missing.ok, false); assert.match(missing.notes.join(), /answered 404/);
+});

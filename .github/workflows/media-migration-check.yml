@@ -1,8 +1,8 @@
 name: Media bucket check
 
-# By hand only (Actions tab -> Run workflow). Downloads every picture the design uses twice (the Supabase original and the copy served from
-# /media/) and proves they are the same bytes, with the headers a browser needs. It counts against the Supabase transfer quota, so it never
-# runs by itself. See scripts/media-migration-check.js and lib/media-store.js.
+# By hand only (Actions tab -> Run workflow). Downloads every picture the design uses from /media/ and proves it is served well (a picture,
+# one-year cache, ETag, 304, byte range); for a file that still has a Supabase original it also compares the bytes, which counts against the
+# Supabase transfer quota, so it never runs by itself. The Supabase originals were deleted on 20 Dec 2026. See scripts/media-migration-check.js.
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +22,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Compare the bucket with Supabase
+      - name: Check the bucket copies
         shell: bash
         run: node scripts/media-migration-check.js "${{ github.event.inputs.url }}" 2>&1 | tee check.txt
