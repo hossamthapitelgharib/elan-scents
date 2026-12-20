@@ -54,6 +54,11 @@ async function openContext(browser, server, size) {
   const problems = [];
   await context.route('**/*', async (route) => {
     const request = route.request(), url = new URL(request.url());
+    /* The site's own pictures are at /media/<key>. The local test server has no bucket, so it would answer with a redirect to Supabase, and a redirect that a fulfilled
+       route hands to the browser is followed OUTSIDE this route: in CI it reached the real storage, so the real pictures loaded into the cards (a dark photo where a test
+       had put a white picture) and every run downloaded the home page's pictures from Supabase's quota. A picture here answers 404, exactly like the Supabase storage
+       address it replaced (below), and never leaves the test. */
+    if (url.hostname === 'elan.test' && url.pathname.startsWith('/media/')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
     if (url.hostname === 'elan.test') {
       const headers = Object.assign({}, request.headers(), FORWARDED); delete headers.host;
       try { return await route.fulfill({ response: await route.fetch({ url: server.local + url.pathname + url.search, headers, maxRedirects: 0 }) }); }
