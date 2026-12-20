@@ -38,8 +38,9 @@ test('a copy identical to the original passes, and every kind of difference is n
 });
 
 test('with the Supabase original gone, the bucket copy is judged on its own', async () => {
-  const gone = (mode) => async (url, init) => {
-    if (String(url).startsWith(SUPABASE_PUBLIC)) return new Response('{}', { status: 404 });
+  /* Supabase answers a file it no longer holds with 400 (its body says statusCode 404); other hosts say 404 */
+  const gone = (mode, status) => async (url, init) => {
+    if (String(url).startsWith(SUPABASE_PUBLIC)) return new Response('{}', { status: status || 404 });
     return fakeFetch(mode)(url, init);
   };
   const run = async (mode) => (await check(SITE, [KEY], { fetch: gone(mode) }))[0];
@@ -47,6 +48,8 @@ test('with the Supabase original gone, the bucket copy is judged on its own', as
   assert.equal(ok.ok, true, ok.notes.join()); assert.equal(ok.compared, false); assert.equal(ok.bytes, 300);
   assert.match((await run('nocache')).notes.join(), /not cached for a year/);
   assert.match((await run('redirect')).notes.join(), /redirect to Supabase/);
+  const as400 = (await check(SITE, [KEY], { fetch: gone('same', 400) }))[0];
+  assert.equal(as400.ok, true, as400.notes.join()); assert.equal(as400.compared, false);
   const missing = (await check(SITE, [KEY], { fetch: async () => new Response('{}', { status: 404 }) }))[0];
   assert.equal(missing.ok, false); assert.match(missing.notes.join(), /answered 404/);
 });

@@ -5,7 +5,7 @@
    the bucket: lib/media-store.js copies a file it does not hold yet), and compares the SHA-256 of both, the type, and the headers a browser needs
    (one-year cache, ETag, a 304 for a browser that already has it, a byte range). It reads nothing secret and writes nothing but a report.
    Since 20 Dec 2026 the originals are gone from Supabase (owner's decision: the bucket on Cloudflare is the only copy). When Supabase answers
-   404 for a file the check judges the bucket copy on its own: it must answer 200 with a picture, the one-year cache, an ETag, a 304 and a byte
+   400 or 404 for a file the check judges the bucket copy on its own: it must answer 200 with a picture, the one-year cache, an ETag, a 304 and a byte
    range, and it can no longer be compared with an original. While an original still exists it is compared byte for byte, as before.
    Run by .github/workflows/media-migration-check.yml by hand: with originals still in Supabase it loads every picture twice, which counts against
    the Supabase transfer quota. */
@@ -42,7 +42,7 @@ async function get(doFetch, url, headers) {
 async function checkOne(site, key, doFetch) {
   const notes = [];
   let original = await get(doFetch, SUPABASE_PUBLIC + key);
-  const originalGone = original.status === 404;
+  const originalGone = original.status === 404 || original.status === 400;   /* Supabase answers a missing public file with 400 (statusCode 404 in the body), a plain 404 elsewhere */
   if (original.status !== 200 && !originalGone) return { key, ok: false, bytes: 0, notes: ['Supabase original answered ' + (original.status || original.error)] };
   const url = site + '/media/' + key;
   const copy = await get(doFetch, url);
