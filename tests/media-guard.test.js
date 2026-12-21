@@ -570,3 +570,17 @@ test('ملاحظات المالك 20 – 21 ديسمبر 2026: ثقل فتح ا�
   assert.match(core, /pic\+=hit;if\(on\?\(pic>=2\|\|pic\+n-i-1<2\):\(pic>=3\|\|pic\+n-i-1<3\)\)break\}/, 'and stops as soon as the answer is settled');
   for (const f of ['lazy-pictures', 'scroll-cost']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f + '.chromium.js')), f + ' browser test is there');
 });
+
+test('ملاحظات المالك 20 ديسمبر 2026: «الترتيب» بدل زر السعر في خمس صفحات، «باقات» و«عروض» تبادليان، فلتر لصفحة كارت السيكشن، وسهم الصعود العائم، والواتساب في الفوتر لا عائمًا', () => {
+  const core = read('app-core.js'), html = read('index.html'), css = read('style-3.css');
+  assert.match(core, /\{P\.length&&xs&&xs\.k=='sx'|var xs=P\[P\.length-1\];if\(xs&&xs\.k=='sx'\)\{sxPaint\(xs\);return\}/, 'the page of a section card is filtered and painted by its own function');
+  assert.match(core, /if\(F\[key\]\)F\[key=='bun'\?'off':'bun'\]=false;/, 'the bundles and offers buttons are alternatives');
+  assert.doesNotMatch(core, /closest\('#wa'\)/, 'the floating WhatsApp sign has no click handler any more');
+  assert.doesNotMatch(html, /id="wa"/, 'and it is not in the page');
+  assert.match(html, /<button id="totop" type="button"/, 'the floating back-to-top button is in the page');
+  assert.match(html, /<script src="\/scroll-top\.js\?v=dev" defer><\/script>/, 'and its script is loaded');
+  assert.match(read('vercel.json'), /scroll-top\.js/, 'and is fingerprinted with the other shared scripts');
+  assert.match(css, /footer \.fcols \.fwa\{display:flex!important/, 'the WhatsApp entry of the footer beats the footer\'s block rule');
+  assert.doesNotMatch(css, /#totop\{[^}]*safe-area-inset/, 'the button asks the browser for no safe-area inset');
+  for (const f of ['scroll-top', 'storefront-offers-bundles']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f + '.chromium.js')), f + ' browser test is there');
+});
