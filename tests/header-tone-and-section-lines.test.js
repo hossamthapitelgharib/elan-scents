@@ -64,7 +64,11 @@ test('the hero position is measured again when the page changes shape: resize, l
   assert.match(core, /new ResizeObserver\(hdRefresh\)/);
   assert.match(core, /function hdRefresh\(\)\{hdMeasure\(\);hdTone\(\);hdWashMeasure\(\);hdSoon\(\)\}/, 'the tagline edge is remeasured with the responsive header');
   assert.match(core, /document\.addEventListener\('transitionend',[^;]*hdWashMeasure\(\)/, 'the wash follows the end of the compact-header transition');
-  assert.match(core, /function hdSoon\(\)\{if\(!hdUT\)hdUT=setTimeout\(function\(\)\{hdUT=0;hdUnder\(\)\},90\)\}/, 'hdUnder() runs at most once per 90ms, not on every scroll event');
+  /* owner, 21 Dec 2026: «الاسكرول لفوق وتحت تقيل». hdUnder() is six hit tests of the whole page; every 90 ms of scrolling it was a dropped frame on a phone (measured: 2.1 s of a 6.6 s main thread in a 9 s scroll). */
+  assert.match(core, /function hdSoon\(\)\{if\(!hdUT\)hdUT=setTimeout\(function\(\)\{hdUT=0;hdUAt=Date\.now\(\);hdUnder\(\)\},Math\.max\(90,250-\(Date\.now\(\)-hdUAt\)\)\);clearTimeout\(hdUS\);hdUS=setTimeout\(function\(\)\{hdUS=0;hdUAt=Date\.now\(\);hdUnder\(\)\},140\)\}/, 'hdUnder() runs at most once per 250ms while the page moves, and once more 140ms after it stops');
+  assert.match(core, /on=b\.classList\.contains\('hd-pic'\);for\(i=0;i<n;i\+\+\)\{st=document\.elementsFromPoint\(/, 'the state is read first, so that the points can stop as soon as the answer cannot change');
+  assert.match(core, /pic\+=hit;if\(on\?\(pic>=2\|\|pic\+n-i-1<2\):\(pic>=3\|\|pic\+n-i-1<3\)\)break\}want=on\?pic>=2:pic>=3;/, 'the points stop once the answer is settled (the same answer as with all six)');
+  assert.match(core, /!document\.elementsFromPoint\|\|document\.hidden\)return;/, 'a hidden page is not measured');
 });
 
 test('header icons, logo, tagline and strip stay white over the darker single wash ending with the tagline', () => {
