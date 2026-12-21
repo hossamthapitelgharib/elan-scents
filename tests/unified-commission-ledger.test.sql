@@ -1,6 +1,8 @@
 -- اختبار تكاملي حي لترحيلات دفتر العمولات والتسويات.
 -- ينشئ بيانات اصطناعية ويعدّل شروط متجر داخل معاملة واحدة تنتهي دائمًا بـROLLBACK.
 begin;
+
+select public.platform_set_bank_account('Test Bank', 'Test Holder', '0000-0000-TEST', null, null, null, null, null); -- the platform bank account (synthetic): a claim cannot be issued without one
 do $test$
 declare
   v_user uuid := gen_random_uuid();

@@ -8,6 +8,8 @@
 -- every way the database refuses a payment; the accepted payment and everything that follows from it; the freeze lifted only by its own claim; a claim whose figure later differs.
 begin;
 
+select public.platform_set_bank_account('Test Bank', 'Test Holder', '0000-0000-TEST', null, null, null, null, null); -- the platform bank account (synthetic): a claim cannot be issued without one
+
 create function pg_temp.place(p_user uuid, p_store uuid, p_prod uuid, p_qty integer, p_key text) returns jsonb language plpgsql as $f$
 declare v_sub numeric;
 begin
@@ -208,8 +210,9 @@ begin
   assert v_el ->> 'sendNo' = '1' and v_el ->> 'endpoint' = 'https://merchant.example.invalid/elan/orders' and v_el ->> 'secret' = 'fake-webhook-secret-for-test-0000000000' and v_el ->> 'storeId' = v_store::text, 'the Worker gets where to send and what to sign with';
   assert v_el -> 'payload' ->> 'claimNumber' = 'CLM-' || v_trk and (v_el -> 'payload' ->> 'amount')::numeric = am_a and v_el -> 'payload' ->> 'currency' = 'EGP' and v_el -> 'payload' ->> 'basis' = 'return_window_ended'
      and jsonb_array_length(v_el -> 'payload' -> 'lines') = 1 and (v_el -> 'payload' -> 'lines' -> 0 ->> 'amount')::numeric = am_a and (v_el -> 'payload' -> 'lines' -> 0 ->> 'quantity')::integer = 2, 'the message is the claim and its lines';
-  assert not exists (select 1 from jsonb_object_keys(v_el -> 'payload') k where k ~* '(secret|iban|bank|account|password|key|webhook)')
-     and not exists (select 1 from jsonb_object_keys(v_el -> 'payload' -> 'lines' -> 0) k where k ~* '(secret|iban|bank|account|password|key|webhook)'), 'no secret and no payment instruction travels in it';
+  assert not exists (select 1 from jsonb_object_keys(v_el -> 'payload') k where k ~* '(secret|password|key|webhook)')
+     and not exists (select 1 from jsonb_object_keys(v_el -> 'payload' -> 'lines' -> 0) k where k ~* '(secret|iban|bank|account|password|key|webhook)')
+     and v_el -> 'payload' -> 'bankAccount' ->> 'bankName' = 'Test Bank' and v_el -> 'payload' -> 'bankAccount' ->> 'accountNumber' = '0000-0000-TEST', 'no secret travels in it; the platform bank account does (owner decision 19 Dec 2026), and the lines carry none';
   select e into v_el from jsonb_array_elements(v_out) e where e ->> 'claimId' = k_e::text;
   assert v_el -> 'payload' ->> 'basis' = 'platform_data' and v_el -> 'payload' ->> 'status' = 'overdue' and (v_el -> 'payload' -> 'lines' -> 0 ->> 'amount')::numeric = am_e, 'a claim from platform data carries its own lines, and says it is overdue';
   assert (select count(*) from public.commission_claims where id in (k_a, k_b, k_c, k_d, k_e, k_g) and send_count = 1 and last_slot_key is not null and last_send_outcome is null) = 6, 'each was counted once and waits for the Worker''s report';

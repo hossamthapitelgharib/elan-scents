@@ -6,6 +6,8 @@
 -- Synthetic users only; the integration row and the payment channel (fake addresses, fake keys) live and die inside the transaction.
 begin;
 
+select public.platform_set_bank_account('Test Bank', 'Test Holder', '0000-0000-TEST', null, null, null, null, null); -- the platform bank account (synthetic): a claim cannot be issued without one
+
 create function pg_temp.place(p_user uuid, p_store uuid, p_prod uuid, p_qty integer, p_key text) returns jsonb language plpgsql as $f$
 declare v_sub numeric;
 begin
