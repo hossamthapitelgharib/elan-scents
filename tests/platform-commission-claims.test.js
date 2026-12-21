@@ -52,6 +52,8 @@ async function run({ method = 'POST', body = {}, url = '/api/platform-commission
         ? json(options.openRows || OPEN_ROWS)
         : json(options.listRows || [LIST_ROW]);
     }
+    if (p === '/rest/v1/platform_bank_accounts') return options.bankRows !== undefined ? json(options.bankRows) : json([]);
+    if (p === '/rest/v1/rpc/platform_set_bank_account') return options.setBank ? options.setBank() : json({ id: 'bank-1', bankName: 'Test Bank', accountHolder: 'Test Holder', accountNumber: '0000-0000-TEST', since: '2026-12-19T19:40:17Z' });
     if (p === '/rest/v1/store_freezes') return json(options.freezes || [{ store_id: STORE_B, reason: 'claim_unpaid' }, { store_id: STORE_B, reason: 'claim_unpaid' }, { store_id: STORE_A, reason: 'second_notice_missing' }]);
     if (p === '/rest/v1/rpc/platform_attach_payment_evidence') return options.attach ? options.attach() : json(EVIDENCE_ID);
     if (p === '/rest/v1/rpc/platform_accept_claim_payment') return options.accept ? options.accept() : json({ accepted: true, paymentId: 'pay-1', claims: 2, freezesLifted: 1, storeStatus: 'active' });
@@ -309,4 +311,68 @@ test('the door is registered with the Worker and takes the large body only for s
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     assert.match(source, /EVIDENCE_PATHS[^\n]*\/api\/platform-commission-claims/, `${file} gives the claims door the slip-sized body`);
   }
+});
+
+// The platform bank account: every claim tells the merchant to pay into it, so the page reads it and the admin records it here. It lives only in the database.
+const BANK_ROW = { id: 'bank-1', bank_name: 'Test Bank', account_holder: 'Test Holder', account_number: '0000-0000-TEST', iban: null, swift_code: null, branch: null, note: null, created_at: '2026-12-19T19:40:17Z' };
+
+test('the first page carries the current platform bank account (newest row), or null when none is recorded; later pages and one store do not', async () => {
+  const none = await run({ method: 'GET' });
+  assert.equal(none.res.body.bankAccount, null, 'no account recorded yet');
+  const read = none.calls.find(c => c.url.pathname === '/rest/v1/platform_bank_accounts').url;
+  assert.equal(read.searchParams.get('order'), 'created_at.desc,id.desc');
+  assert.equal(read.searchParams.get('limit'), '1', 'the newest row only');
+  const some = await run({ method: 'GET', bankRows: [BANK_ROW] });
+  assert.deepEqual(some.res.body.bankAccount, { id: 'bank-1', bankName: 'Test Bank', accountHolder: 'Test Holder', accountNumber: '0000-0000-TEST', iban: null, swiftCode: null, branch: null, note: null, since: '2026-12-19T19:40:17Z' });
+  assert.ok(some.calls.every(c => !c.init.method || c.init.method === 'GET'), 'reading it never writes');
+  const later = await run({ method: 'GET', url: '/api/platform-commission-claims?offset=50', bankRows: [BANK_ROW] });
+  assert.equal('bankAccount' in later.res.body, false);
+  assert.equal(later.calls.filter(c => c.url.pathname === '/rest/v1/platform_bank_accounts').length, 0);
+  const oneStore = await run({ method: 'GET', url: `/api/platform-commission-claims?storeId=${STORE_A}`, bankRows: [BANK_ROW] });
+  assert.equal('bankAccount' in oneStore.res.body, false);
+  const down = await run({ method: 'GET', bankRows: { message: 'boom' } });
+  assert.deepEqual([down.res.status, down.res.body.error], [502, 'commission_claims_unavailable'], 'a bank read that fails is never shown as "no account recorded"');
+});
+
+test('recording the platform bank account: written under the admin\'s name, trimmed, empty fields sent as null, and nothing without a name and a number', async () => {
+  const typed = { action: 'set_bank_account', bankName: '  Test Bank ', accountHolder: ' Test Holder ', accountNumber: ' 0000-0000-TEST ', iban: '', swiftCode: null, branch: '  ', note: 'Write the claim number in the transfer' };
+  const { res, calls } = await run({ body: typed });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.bankAccount.bankName, 'Test Bank');
+  const rpcs = rpcCalls(calls);
+  assert.equal(rpcs.length, 1);
+  assert.equal(rpcs[0].url.pathname, '/rest/v1/rpc/platform_set_bank_account');
+  assert.deepEqual(JSON.parse(rpcs[0].init.body), {
+    p_actor: ADMIN_ID, p_bank_name: 'Test Bank', p_account_holder: 'Test Holder', p_account_number: '0000-0000-TEST', p_iban: null, p_swift_code: null, p_branch: null,
+    p_note: 'Write the claim number in the transfer'
+  });
+  for (const body of [
+    { action: 'set_bank_account' }, { action: 'set_bank_account', bankName: 'Test Bank' }, { action: 'set_bank_account', accountNumber: '1234-5678' },
+    { action: 'set_bank_account', bankName: 'Test Bank', accountNumber: 12345678 }, { action: 'set_bank_account', bankName: ['Test Bank'], accountNumber: '1234-5678' },
+    { action: 'set_bank_account', bankName: 'x'.repeat(121), accountNumber: '1234-5678' }, { action: 'set_bank_account', bankName: 'Test Bank', accountNumber: '1'.repeat(65) },
+    { action: 'set_bank_account', bankName: 'Test Bank', iban: { x: 1 } }
+  ]) {
+    const refused = await run({ body });
+    assert.deepEqual([refused.res.status, refused.res.body.error], [400, 'invalid_bank_account'], JSON.stringify(body));
+    assert.equal(rpcCalls(refused.calls).length, 0, 'nothing reaches the database');
+  }
+  const onlyIban = await run({ body: { action: 'set_bank_account', bankName: 'Test Bank', iban: 'EG380019000500000000263180002' } });
+  assert.equal(onlyIban.res.status, 200, 'an IBAN is enough without an account number');
+});
+
+test('the database\'s verdict on the bank account is passed on: a refusal is a 400, anything else a 502, and the temporary key entry cannot record it', async () => {
+  const typed = { action: 'set_bank_account', bankName: 'Test Bank', accountNumber: '0000-0000-TEST' };
+  const invalid = await run({ body: typed, setBank: () => json({ message: 'Invalid bank account' }, 400) });
+  assert.deepEqual([invalid.res.status, invalid.res.body.error], [400, 'invalid_bank_account']);
+  const broken = await run({ body: typed, setBank: () => json({ message: 'boom' }, 500) });
+  assert.deepEqual([broken.res.status, broken.res.body.error], [502, 'bank_account_failed']);
+  const odd = await run({ body: typed, setBank: () => json('ok') });
+  assert.deepEqual([odd.res.status, odd.res.body.error], [502, 'bank_account_failed']);
+  const keyEntry = await run({ body: typed, userId: 'editor-access-key' });
+  assert.deepEqual([keyEntry.res.status, keyEntry.res.body.error], [403, 'actor_required']);
+  assert.equal(rpcCalls(keyEntry.calls).length, 0);
+  const merchant = await run({ body: typed, role: 'store_admin' });
+  assert.equal(merchant.res.status, 403);
+  assert.equal(rpcCalls(merchant.calls).length, 0);
 });

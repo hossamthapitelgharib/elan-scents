@@ -217,3 +217,85 @@ test('the page offers no way to close a debt by a word: the amount is typed by t
   assert.match(html, /<input name="evidenceFile" type="file" accept="application\/pdf,image\/jpeg,image\/png"/);
   assert.match(html, /<button class="primary" type="submit">/);
 });
+
+// The platform's bank account: every claim tells the merchant to pay into it, and no claim is issued without one.
+const bank = (extra = {}) => ({ id: 'b1', bankName: 'Test Bank', accountHolder: 'Test Holder', accountNumber: '0000-0000-TEST', iban: 'EG380019000500000000263180002', since: '2026-12-19T19:40:17Z', ...extra });
+
+test('the bank account block names a missing account loudly, shows a recorded one with its numbers left-to-right and escapes what the database gave', () => {
+  const { page } = load();
+  assert.equal(page.bankMarkup(undefined), '', 'a server that did not say anything draws nothing');
+  assert.match(page.bankMarkup(null), /لم يُسجَّل حساب المنصة البنكي بعد/);
+  assert.match(page.bankMarkup(null), /لا تصدر أي مطالبة/);
+  const markup = page.bankMarkup(bank({ branch: '"><img src=x onerror=alert(1)>' }));
+  assert.match(markup, /Test Bank/);
+  assert.match(markup, /Test Holder/);
+  assert.match(markup, /<bdi dir="ltr">0000-0000-TEST<\/bdi>/);
+  assert.match(markup, /<bdi dir="ltr">EG380019000500000000263180002<\/bdi>/);
+  assert.doesNotMatch(markup, /SWIFT/, 'a field that was not recorded is not shown');
+  assert.doesNotMatch(markup, /<img/i);
+  assert.match(markup, /&lt;img src=x onerror=alert\(1\)&gt;/);
+});
+
+test('loading the page shows the account, and asks for attention only when none is recorded (not when the server said nothing)', async () => {
+  const ids = ['claimsError', 'claimsBank', 'claimsDebts', 'claimPayStore', 'claimPayClaims', 'claimPaySum', 'claimsList', 'claimsMore'];
+  const none = load({ present: ids, responses: [{ body: { ok: true, claims: [], debts: [], bankAccount: null } }] });
+  await none.registered.claims.load();
+  assert.match(none.els.claimsBank.innerHTML, /لم يُسجَّل حساب المنصة البنكي/);
+  assert.equal(none.attention['claims-bank'].count, 1);
+  assert.equal(none.attention['claims-bank'].href, '#claims');
+  const some = load({ present: ids, responses: [{ body: { ok: true, claims: [], debts: [], bankAccount: bank() } }] });
+  await some.registered.claims.load();
+  assert.match(some.els.claimsBank.innerHTML, /Test Bank/);
+  assert.equal(some.attention['claims-bank'].count, 0);
+  const silent = load({ present: ids, responses: [{ body: { ok: true, claims: [], debts: [] } }] });
+  await silent.registered.claims.load();
+  assert.equal(silent.els.claimsBank.innerHTML, '');
+  assert.equal(silent.attention['claims-bank'].count, 0, 'an older server that does not send the account is not read as "no account"');
+});
+
+function bankForm(values = {}) {
+  const typed = { bankName: ' Test Bank ', accountHolder: 'Test Holder', accountNumber: '0000-0000-TEST', iban: '', swiftCode: '', branch: '', note: '', ...values };
+  const button = { disabled: false };
+  return { elements: Object.fromEntries(Object.entries(typed).map(([key, value]) => [key, { value }])), querySelector: () => button, reset() { this.wasReset = true; }, button };
+}
+
+test('the account is sent as typed (trimmed), shown at once, and the form clears; a refusal is said in words and keeps what was typed', async () => {
+  const ids = ['claimsError', 'claimsBank', 'claimBankResult'];
+  const { page, calls, els, attention } = load({ present: ids, responses: [
+    { body: { ok: true, bankAccount: bank() } },
+    { status: 400, body: { error: 'invalid_bank_account' } }
+  ] });
+  const form = bankForm();
+  await page.submitBank(form);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].body, { action: 'set_bank_account', bankName: 'Test Bank', accountHolder: 'Test Holder', accountNumber: '0000-0000-TEST', iban: '', swiftCode: '', branch: '', note: '' });
+  assert.equal(calls[0].method, 'POST');
+  assert.match(els.claimsBank.innerHTML, /Test Bank/);
+  assert.equal(attention['claims-bank'].count, 0);
+  assert.equal(form.wasReset, true);
+  assert.match(els.claimBankResult.textContent, /حُفظ حساب المنصة/);
+  assert.equal(form.button.disabled, false);
+  const bad = bankForm({ bankName: 'Test Bank', accountNumber: '12' });
+  await page.submitBank(bad);
+  assert.equal(calls.length, 2);
+  assert.equal(els.claimsError.textContent, page.ERRORS.invalid_bank_account);
+  assert.notEqual(bad.wasReset, true, 'the form keeps what was typed');
+});
+
+test('nothing is sent without a bank name and an account number or IBAN', async () => {
+  const { page, calls, els } = load({ present: ['claimsError', 'claimsBank', 'claimBankResult'] });
+  for (const values of [{ bankName: '' }, { accountNumber: '' }, { bankName: '   ' }]) {
+    await page.submitBank(bankForm(values));
+    assert.equal(els.claimsError.textContent, page.ERRORS.invalid_bank_account);
+  }
+  assert.equal(calls.length, 0);
+  await assert.doesNotReject(async () => { await page.submitBank(bankForm({ accountNumber: '', iban: 'EG380019000500000000263180002' })); }, 'an IBAN alone is enough to try (no network in this test, so it is shown as an error)');
+});
+
+test('the page holds the bank account form and the script binds it', () => {
+  assert.match(html, /id="claimBankForm"/);
+  assert.match(html, /id="claimsBank"/);
+  for (const name of ['bankName', 'accountHolder', 'accountNumber', 'iban', 'swiftCode', 'branch', 'note']) assert.match(html, new RegExp(`name="${name}"`), name);
+  assert.match(source, /claimBankForm/);
+  assert.doesNotMatch(html.slice(html.indexOf('claimBankForm') - 100, html.indexOf('claimBankResult') + 100), /value="[^"]*\d{6,}/, 'no account number is ever written in the page');
+});

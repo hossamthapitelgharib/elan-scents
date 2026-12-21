@@ -1,4 +1,4 @@
-/* The platform admin's door to the commission claims (stage 4 of the purchase flow, step 10): what every store owes, and entering a store's payment.
+/* The platform admin's door to the commission claims (stage 4 of the purchase flow, step 10): what every store owes, entering a store's payment, and the platform bank account the claims point to.
    Reading never changes anything. A payment is entered in two calls: the slip is uploaded (upload_evidence), then the database is asked to accept the payment
    (accept_payment) with exactly what the admin typed. The database decides: the amount must equal the sum of the chosen claims to the piastre, and the reference and the
    slip must never have been used. A refusal is a normal answer (200 with accepted:false and its reason), not an error, and the database has already written it down. */
@@ -9,6 +9,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const STATUS_FILTERS = { open: 'in.(issued,overdue)', issued: 'eq.issued', overdue: 'eq.overdue', paid: 'eq.paid', all: null };
 const DEBT_ROWS_MAX = 1000;
 const CLAIM_FIELDS = 'id,store_id,claim_number,amount,rate,status,basis,due_at,send_count,last_send_outcome,payment_id,issued_at,stores(name),store_order_requests(tracking_number),commission_payments(method,reference,paid_on,evidence_id)';
+
+const BANK_FIELDS_READ = 'id,bank_name,account_holder,account_number,iban,swift_code,branch,note,created_at';
+// The newest row is the current platform bank account (the table keeps every earlier one); null when none was ever recorded.
+const bankRow = row => (row ? { id: row.id, bankName: row.bank_name, accountHolder: row.account_holder || null, accountNumber: row.account_number || null, iban: row.iban || null, swiftCode: row.swift_code || null, branch: row.branch || null, note: row.note || null, since: row.created_at } : null);
 
 function reply(res, status, body) { res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json'); return res.status(status).json(body); }
 const one = value => (Array.isArray(value) ? value[0] : value) || null;
@@ -69,6 +73,7 @@ async function readClaims(context, req, res) {
   if (withDebts) {
     requests.push(fetch(`${base}commission_claims?${new URLSearchParams({ select: 'store_id,amount,status,stores(name)', status: STATUS_FILTERS.open, order: 'issued_at.asc,id.asc', limit: String(DEBT_ROWS_MAX + 1) })}`, { headers }));
     requests.push(fetch(`${base}store_freezes?${new URLSearchParams({ select: 'store_id,reason', lifted_at: 'is.null', limit: '1000' })}`, { headers }));
+    requests.push(fetch(`${base}platform_bank_accounts?${new URLSearchParams({ select: BANK_FIELDS_READ, order: 'created_at.desc,id.desc', limit: '1' })}`, { headers }));
   }
   const responses = await Promise.all(requests);
   const bodies = await Promise.all(responses.map(response => response.json().catch(() => null)));
@@ -79,6 +84,7 @@ async function readClaims(context, req, res) {
     const truncated = bodies[1].length > DEBT_ROWS_MAX;
     out.debts = debtRows(bodies[1].slice(0, DEBT_ROWS_MAX), bodies[2]);
     out.debtsTruncated = truncated;
+    out.bankAccount = bankRow(bodies[3][0]);
   }
   return reply(res, 200, out);
 }
@@ -117,6 +123,34 @@ async function acceptPayment(context, body, actor, res) {
   return reply(res, 200, { ok: true, ...result });
 }
 
+const BANK_FIELDS = { bankName: ['p_bank_name', 120], accountHolder: ['p_account_holder', 160], accountNumber: ['p_account_number', 64], iban: ['p_iban', 64], swiftCode: ['p_swift_code', 16], branch: ['p_branch', 120], note: ['p_note', 300] };
+
+/* The platform's own bank account, the one every claim tells the merchant to pay into. It is only ever typed here by the admin and kept by the database (an append-only
+   history; the newest is the current one), never written in code or files. Without a recorded account no claim is issued, so the page asks for it first. */
+async function setBankAccount(context, body, actor, res) {
+  const params = { p_actor: actor };
+  for (const [key, [param, max]] of Object.entries(BANK_FIELDS)) {
+    const value = body[key];
+    if (value === undefined || value === null) { params[param] = null; continue; }
+    if (typeof value !== 'string' || value.trim().length > max) return reply(res, 400, { ok: false, error: 'invalid_bank_account' });
+    params[param] = value.trim() || null;
+  }
+  if (!params.p_bank_name || (!params.p_account_number && !params.p_iban)) return reply(res, 400, { ok: false, error: 'invalid_bank_account' });
+  const response = await fetch(`${context.supabaseUrl}/rest/v1/rpc/platform_set_bank_account`, {
+    method: 'POST',
+    headers: { apikey: context.serviceRoleKey, Authorization: `Bearer ${context.serviceRoleKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(params)
+  });
+  let result = null; try { result = await response.json(); } catch (_) { result = null; }
+  if (!response.ok) {
+    const message = result && typeof result.message === 'string' ? result.message : '';
+    if (/invalid bank account/i.test(message)) return reply(res, 400, { ok: false, error: 'invalid_bank_account' });
+    return reply(res, 502, { ok: false, error: 'bank_account_failed' });
+  }
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return reply(res, 502, { ok: false, error: 'bank_account_failed' });
+  return reply(res, 200, { ok: true, bankAccount: result });
+}
+
 module.exports = async function platformCommissionClaims(req, res) {
   if (!['GET', 'POST'].includes(req.method)) return reply(res, 405, { ok: false, error: 'method_not_allowed' });
   try {
@@ -142,6 +176,11 @@ module.exports = async function platformCommissionClaims(req, res) {
     if (action === 'accept_payment') {
       if (!actor) return reply(res, 403, { ok: false, error: 'actor_required' });
       return await acceptPayment(context, body, actor, res);
+    }
+
+    if (action === 'set_bank_account') {
+      if (!actor) return reply(res, 403, { ok: false, error: 'actor_required' });
+      return await setBankAccount(context, body, actor, res);
     }
 
     if (action === 'sign_evidence') {

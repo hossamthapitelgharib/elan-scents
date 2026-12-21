@@ -3,7 +3,8 @@
    The debt closes ONLY here and only through the database's own acceptance: the admin enters the payment as it appears on the bank slip (the amount is typed, never filled
    in for him, because the slip is what is being checked), uploads the slip, and the database accepts it only if the amount equals the sum of the chosen claims, the reference
    and the slip were never used, the method and the date make sense. A refusal is shown with its reason and nothing changes. Every text that came from the database goes through
-   escP; a tracking number or a reference is shown left-to-right. Scripts of the panel share one global scope, so everything here is inside AdminClaims. */
+   escP; a tracking number or a reference is shown left-to-right. The platform's own bank account, which every claim tells the merchant to pay into, is read and recorded at the top of the page:
+   without one no claim is issued, so a missing account is said loudly. Scripts of the panel share one global scope, so everything here is inside AdminClaims. */
 const AdminClaims = (() => {
   const PAGE = 50;
   const STATUS = {
@@ -37,9 +38,13 @@ const AdminClaims = (() => {
     evidence_file_too_large: 'الملف أكبر من 10 ميغابايت.', evidence_upload_failed: 'تعذّر حفظ الملف، حاول مرة أخرى.', evidence_record_failed: 'تعذّر تسجيل المستند، حاول مرة أخرى.',
     store_not_found: 'المتجر غير موجود.', actor_required: 'هذا الدخول المؤقت لا يسجّل السداد؛ ادخل بحسابك.', commission_payment_failed: 'تعذّر تسجيل السداد، حاول مرة أخرى ولن يتكرر ما قُبل.',
     invalid_claim_status: 'حالة المطالبات غير معروفة.', invalid_paging: 'ترقيم الصفحات غير صالح.', invalid_claim_action: 'إجراء غير معروف.', commission_claims_failed: 'تعذّر قراءة المطالبات الآن، حاول مرة أخرى.',
-    commission_claims_unavailable: 'تعذّر قراءة المطالبات الآن.', evidence_not_found: 'المستند غير موجود.', evidence_sign_failed: 'تعذّر فتح المستند.'
+    commission_claims_unavailable: 'تعذّر قراءة المطالبات الآن.', evidence_not_found: 'المستند غير موجود.', evidence_sign_failed: 'تعذّر فتح المستند.',
+    invalid_bank_account: 'اكتب اسم البنك (حرفان على الأقل) مع رقم الحساب أو IBAN صحيحًا؛ والباقي اختياري.', bank_account_failed: 'تعذّر حفظ حساب المنصة، حاول مرة أخرى.'
   };
-  const state = { claims: [], debts: [], debtsTruncated: false, offset: 0, hasMore: false, status: 'open', busy: false, evidence: null, picked: new Set() };
+  const BANK_ROWS = [['البنك', 'bankName'], ['باسم', 'accountHolder'], ['رقم الحساب', 'accountNumber', true], ['IBAN', 'iban', true], ['SWIFT', 'swiftCode', true], ['الفرع', 'branch'], ['ملاحظة', 'note']];
+  const BANK_FIELDS = ['bankName', 'accountHolder', 'accountNumber', 'iban', 'swiftCode', 'branch', 'note'];
+  // bank: undefined = the server did not say, null = no account recorded yet, an object = the current account.
+  const state = { claims: [], debts: [], debtsTruncated: false, offset: 0, hasMore: false, status: 'open', busy: false, evidence: null, picked: new Set(), bank: undefined };
 
   const chip = (text, tone) => `<span class="chip chip-${escP(tone)}">${escP(text)}</span>`;
   const ltr = value => (value ? `<bdi dir="ltr">${escP(value)}</bdi>` : '—');
@@ -57,6 +62,7 @@ const AdminClaims = (() => {
   }
   function showError(error) { const box = $('#claimsError'); if (box) { box.textContent = explain(error); box.hidden = false; } }
   function clearError() { const box = $('#claimsError'); if (box) box.hidden = true; }
+  function sayBank(text, bad) { const box = $('#claimBankResult'); if (box) { box.textContent = text || ''; box.hidden = !text; box.classList.toggle('is-bad', !!bad); } }
   function say(text, bad) { const box = $('#claimPayResult'); if (box) { box.textContent = text || ''; box.hidden = !text; box.classList.toggle('is-bad', !!bad); } }
 
   async function request(url, options) {
@@ -68,6 +74,15 @@ const AdminClaims = (() => {
   }
   const getJson = url => request(url, { headers: Portal.auth() });
   const sendJson = body => request('/api/platform-commission-claims', { method: 'POST', headers: { ...Portal.auth(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+  /* The platform's bank account: what the merchants are told to pay into, or a loud notice that none is recorded (and so no claim can be issued). */
+  function bankMarkup(bank) {
+    if (bank === undefined) return '';
+    if (!bank) return '<p class="platform-error" role="status">لم يُسجَّل حساب المنصة البنكي بعد، ولا تصدر أي مطالبة عمولة قبل تسجيله. سجّله بالنموذج أدناه.</p>';
+    const rows = BANK_ROWS.filter(([, key]) => bank[key]).map(([title, key, number]) => `<tr><th scope="row">${escP(title)}</th><td>${number ? ltr(bank[key]) : escP(bank[key])}</td></tr>`).join('');
+    const since = bank.since ? `<p class="case-hint">سُجّل في ${escP(dateP(bank.since))}</p>` : '';
+    return `<div class="activity-table-wrap"><table class="activity-table"><tbody>${rows}</tbody></table></div>${since}`;
+  }
 
   /* What each store owes: the open claims, the part past its date (a debt), and why the store is frozen if it is. */
   function debtsMarkup(debts, truncated) {
@@ -113,6 +128,11 @@ const AdminClaims = (() => {
   const sumOf = (claims, picked) => claims.filter(claim => picked.has(claim.id)).reduce((sum, claim) => sum + cents(claim.amount), 0) / 100;
   const openOf = storeId => state.claims.filter(claim => claim.storeId === storeId && claim.status !== 'paid');
 
+  function renderBank() {
+    const box = $('#claimsBank'); if (box) box.innerHTML = bankMarkup(state.bank);
+    AdminAttention.set('claims-bank', { count: state.bank === null ? 1 : 0, text: 'سجّل حساب المنصة البنكي لتصدر مطالبات العمولة', href: '#claims', tone: 'warn', order: 24 });
+  }
+
   function renderDebts() {
     const box = $('#claimsDebts'); if (box) box.innerHTML = debtsMarkup(state.debts, state.debtsTruncated);
     const overdue = state.debts.reduce((sum, debt) => sum + debt.overdueClaims, 0);
@@ -149,9 +169,12 @@ const AdminClaims = (() => {
       state.claims = append ? state.claims.concat(rows) : rows;
       state.offset = state.claims.length;
       state.hasMore = Boolean(data.hasMore);
-      if (!append) { state.debts = Array.isArray(data.debts) ? data.debts : []; state.debtsTruncated = Boolean(data.debtsTruncated); }
+      if (!append) {
+        state.debts = Array.isArray(data.debts) ? data.debts : []; state.debtsTruncated = Boolean(data.debtsTruncated);
+        state.bank = Object.prototype.hasOwnProperty.call(data, 'bankAccount') ? data.bankAccount || null : undefined;
+      }
       clearError();
-      renderDebts(); renderPicker(); renderClaims();
+      renderBank(); renderDebts(); renderPicker(); renderClaims();
     } finally { state.busy = false; }
   }
 
@@ -207,6 +230,25 @@ const AdminClaims = (() => {
     } finally { if (submit) submit.disabled = false; }
   }
 
+  async function submitBank(form) {
+    const submit = form.querySelector('button[type=submit]');
+    const body = { action: 'set_bank_account' };
+    for (const name of BANK_FIELDS) body[name] = String(form.elements[name].value || '').trim();
+    sayBank('');
+    clearError();
+    if (!body.bankName || (!body.accountNumber && !body.iban)) { showError(new Error('invalid_bank_account')); return; }
+    if (submit) submit.disabled = true;
+    try {
+      const result = await sendJson(body);
+      state.bank = result.bankAccount || null;
+      renderBank();
+      form.reset();
+      sayBank('حُفظ حساب المنصة. كل مطالبة تُصدَر أو تُرسَل من الآن تحمله، والمطالبات التي كانت منتظرة تصدر تلقائيًا.');
+    } catch (error) {
+      showError(error);
+    } finally { if (submit) submit.disabled = false; }
+  }
+
   async function openEvidence(button) {
     button.disabled = true;
     try {
@@ -217,6 +259,8 @@ const AdminClaims = (() => {
   }
 
   function bind() {
+    const bankForm = $('#claimBankForm');
+    if (bankForm) bankForm.addEventListener('submit', event => { event.preventDefault(); submitBank(bankForm); });
     const form = $('#claimPayForm');
     if (!form) return;
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
@@ -242,6 +286,6 @@ const AdminClaims = (() => {
 
   bind();
   AdminPages.register('claims', { load: () => loadClaims(false), onError: showError });
-  return { debtsMarkup, claimsMarkup, pickerMarkup, sumOf, explain, REASONS, ERRORS, submitPayment, loadClaims, state };
+  return { debtsMarkup, claimsMarkup, pickerMarkup, bankMarkup, sumOf, explain, REASONS, ERRORS, submitPayment, submitBank, loadClaims, state };
 })();
 

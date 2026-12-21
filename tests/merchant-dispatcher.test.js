@@ -391,25 +391,27 @@ test('the Cron run also asks for the discrepancy alerts that came due: the datab
   assert.equal(out.discrepancyAlerts, 0);
 });
 
-// ---- commission claims (stage 4): sent twice a day until paid, signed like an order, nothing about money instructions or the customer ----
+// ---- commission claims (stage 4): sent twice a day until paid, signed like an order, carrying the platform's own bank account (synthetic here) to pay into and nothing about the customer ----
 const CLAIM_ID = '66666666-6666-4666-8666-666666666666';
 const CLAIM_PAYLOAD = {
   claimId: CLAIM_ID, claimNumber: `CLM-${ORDER_PAYLOAD.trackingNumber}`, trackingNumber: ORDER_PAYLOAD.trackingNumber,
   merchantOrderNumber: 'M-1001', merchantInvoiceNumber: 'INV-1001', amount: 25, currency: 'EGP', rate: 12.5, basis: 'return_window_ended', status: 'issued',
   issuedAt: '2026-12-14T09:00:00Z', dueAt: '2026-12-17T09:00:00Z',
+  bankAccount: { id: 'bank-1', bankName: 'Test Bank', accountHolder: 'Test Holder', accountNumber: '0000-0000-TEST', since: '2026-12-19T19:40:17Z' },
   lines: [{ platformOrderNumber: `${ORDER_PAYLOAD.trackingNumber}-1`, merchantOrderReference: 'M-1001', productName: 'Test Perfume', quantity: 2, rate: 12.5, amount: 25 }]
 };
 function claim(overrides = {}) {
   return { claimId: CLAIM_ID, storeId: STORE_ID, trackingNumber: ORDER_PAYLOAD.trackingNumber, claimNumber: CLAIM_PAYLOAD.claimNumber, sendNo: 2, endpoint: ENDPOINT, secret: SECRET, payload: CLAIM_PAYLOAD, ...overrides };
 }
 
-test('a commission claim is the database\'s frozen claim with its send number, signed under its own event with the claim and send as the webhook id, and holds no secret, bank detail or customer data', async () => {
+test('a commission claim is the database\'s frozen claim with its send number, signed under its own event with the claim and send as the webhook id, and carries the platform\'s own bank account to pay into, and holds no secret or customer data', async () => {
   const message = dispatcher.buildMessage({ ...claim(), kind: 'commission_claim' });
   assert.equal(message.event, 'commission_claim');
   const body = JSON.parse(message.body);
   assert.deepEqual(body, { ...CLAIM_PAYLOAD, type: 'elan_commission_claim', version: 1, send: { no: 2 } });
   assert.doesNotMatch(message.body, new RegExp(SECRET), 'the signing secret never travels in the body');
-  assert.doesNotMatch(message.body, /iban|account_number|bank|returnUrls|customer|phone/i, 'no payment instruction and nothing about the customer');
+  assert.deepEqual(body.bankAccount, CLAIM_PAYLOAD.bankAccount, 'the account the merchant pays into travels as the database gave it');
+  assert.doesNotMatch(message.body, /returnUrls|customer|phone|secret|password|webhook/i, 'nothing about the customer, and no secret');
   const store = merchant({}, { status: 200 });
   const result = await dispatcher.sendJob({ ...claim(), kind: 'commission_claim', deliveryId: `claim-${CLAIM_ID}`, attemptNo: 2 }, { fetchImpl: store.fetchImpl });
   assert.equal(result.outcome, 'responded');

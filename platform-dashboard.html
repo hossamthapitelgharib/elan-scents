@@ -330,7 +330,23 @@
         <section class="page" id="page-claims" data-page="claims" hidden aria-label="المطالبات والمديونيات">
           <p class="page-purpose">ما على المتاجر للمنصة من عمولات: تصدر المطالبة بعد انتهاء مهلة الارتجاع (أو من بيانات المنصة إن لم يصل إشعار المتجر الثاني)، وتُرسَل للمتجر مرتين يوميًا، وتصير مديونية بعد 3 أيام فيُجمَّد المتجر. المديونية لا تُقفل بكلمة: تُسجَّل هنا بمستند التحويل وتقبلها القاعدة وحدها.</p>
           <p id="claimsError" class="platform-error" role="alert" hidden></p>
-          <section class="block block-first" aria-labelledby="claimsDebtsTitle">
+          <section class="block block-first" aria-labelledby="claimBankTitle">
+            <div class="block-head"><h2 id="claimBankTitle">حساب المنصة البنكي</h2></div>
+            <p class="page-purpose">هذا هو الحساب الذي يحوّل إليه المتجر العمولة؛ يظهر في كل مطالبة وفي رسالتها وتذكيراتها مع رقم المطالبة ليكتبه في بيان التحويل. لا تُصدَر أي مطالبة قبل تسجيله، وتصدر المطالبات المنتظرة تلقائيًا بعد حفظه. الحساب الأحدث هو الحالي، وما سبقه يبقى في سجل القاعدة، والرسائل التي تُرسل بعد الحفظ تحمل الحساب الجديد.</p>
+            <div id="claimsBank"></div>
+            <form id="claimBankForm" class="claim-pay-form" aria-label="تسجيل حساب المنصة البنكي">
+              <label class="claim-field"><span>اسم البنك</span><input name="bankName" type="text" required autocomplete="off" minlength="2" maxlength="120"></label>
+              <label class="claim-field"><span>اسم صاحب الحساب</span><input name="accountHolder" type="text" autocomplete="off" maxlength="160"></label>
+              <label class="claim-field"><span>رقم الحساب</span><input name="accountNumber" type="text" dir="ltr" autocomplete="off" maxlength="64"></label>
+              <label class="claim-field"><span>IBAN (إن وُجد)</span><input name="iban" type="text" dir="ltr" autocomplete="off" maxlength="64"></label>
+              <label class="claim-field"><span>SWIFT (إن وُجد)</span><input name="swiftCode" type="text" dir="ltr" autocomplete="off" maxlength="16"></label>
+              <label class="claim-field"><span>الفرع (إن وُجد)</span><input name="branch" type="text" autocomplete="off" maxlength="120"></label>
+              <label class="claim-field"><span>ملاحظة تظهر مع الحساب (اختياري)</span><input name="note" type="text" autocomplete="off" maxlength="300"></label>
+              <button class="ghost" type="submit">حفظ الحساب</button>
+            </form>
+            <p id="claimBankResult" class="channel-result" role="status" hidden></p>
+          </section>
+          <section class="block" aria-labelledby="claimsDebtsTitle">
             <div class="block-head"><h2 id="claimsDebtsTitle">المديونيات على المتاجر</h2></div>
             <div id="claimsDebts"></div>
           </section>

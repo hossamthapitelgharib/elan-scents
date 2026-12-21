@@ -49,6 +49,7 @@ const AdminAlerts = (() => {
     commission_claim: { label: 'صدرت مطالبة عمولة على متجر', sound: false, href: '#claims', tone: 'info' },
     commission_claim_reminder: { label: 'تذكير: مطالبة عمولة غير مسددة', sound: false, href: '#claims', tone: 'info' },
     commission_claim_overdue: { label: 'مديونية عمولة على متجر', sound: true, href: '#claims', tone: 'warn' },
+    claim_bank_account_missing: { label: 'سجّل حساب المنصة البنكي لتصدر مطالبات العمولة', sound: true, href: '#claims', tone: 'warn' },
     claim_amount_differs: { label: 'مبلغ مطالبة يختلف عن التسوية', sound: true, href: '#claims', tone: 'warn' },
     claim_return_late: { label: 'إرجاع شحنة بعد صدور المطالبة أو انتهاء المهلة', sound: true, href: '#claims', tone: 'warn' },
     commission_return_deducted: { label: 'خُصمت عمولة شحنة مرتجعة', sound: false, href: '#claims', tone: 'info' },
