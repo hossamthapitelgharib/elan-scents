@@ -556,3 +556,17 @@ test('ملاحظات المالك 18 ديسمبر 2026: تسلسل الدخول 
   assert.match(edit, /window\.go\(g, e\.el\)/, 'the editor enters a page as the visitor does, with the card he pressed');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'page-trail.chromium.js')), 'its browser test is there');
 });
+
+test('ملاحظات المالك 20 – 21 ديسمبر 2026: ثقل فتح المنصة والسكرول — صورة التصميم تُطلب عند اقتراب عنصرها وبنفس عنوانها، وكارت الشريط يُراقَب بالنسبة لشريطه، وصور الكروت المدمجة تنتظر التصميم، وفحص الهيدر يُخفَّف', () => {
+  const dl = read('design-layer.js'), core = read('app-core.js'), early = read('hero-early.js'), css = read('style.css');
+  assert.match(dl, /function setBackground\(el, url, important\) \{\s*if \(!lazyOn\(\)\) \{/, 'a visitor\'s picture is held back until its element is near; the editor (lazyOn false) draws it at once');
+  assert.match(dl, /new IntersectionObserver\(function \(entries\) \{\s*entries\.forEach\(function \(e\) \{ if \(e\.isIntersecting\) showPicture\(e\.target\); \}\);\s*\}, \{ root: strip, rootMargin: STRIP_MARGIN \}\)/, 'the cards of a strip are watched against the strip itself, one by one');
+  assert.match(dl, /rootMargin: '900px 700px'/, 'the strip (or the element) is first watched against the window with a margin');
+  assert.doesNotMatch(dl, /\.url\s*\+\s*['"]\?|toDataURL|OffscreenCanvas|createImageBitmap/, 'the address of a picture is never changed and the picture never redrawn');
+  assert.match(early, /root\.classList\.add\('elan-art-wait'\);\s*setTimeout\(artDone, 6000\)/, 'the built-in card pictures wait for the saved design, and never for more than six seconds');
+  assert.match(dl, /function artReady\(\)/, 'and the design layer lets them go once the design is painted, missing or failed');
+  assert.match(css, /html\.elan-art-wait \.card\.art \.artbg img/, 'the built-in pictures of the cards are hidden while it waits');
+  assert.match(core, /Math\.max\(90,250-\(Date\.now\(\)-hdUAt\)\)/, 'the header looks at what is under it at most once per 250 ms while the page moves');
+  assert.match(core, /pic\+=hit;if\(on\?\(pic>=2\|\|pic\+n-i-1<2\):\(pic>=3\|\|pic\+n-i-1<3\)\)break\}/, 'and stops as soon as the answer is settled');
+  for (const f of ['lazy-pictures', 'scroll-cost']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f + '.chromium.js')), f + ' browser test is there');
+});
