@@ -22,10 +22,11 @@ const { designBrowser } = require('./browser-fixture');
 
 const SUPA = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/hero.jpg';
 
-function run(json, { width = 393, named = '', map = '', classes: served = [], cached = false } = {}) {
-  const classes = new Set(served), props = {}, images = [], timers = [];
+function run(json, { width = 393, named = '', map = '', classes: served = [], cached = false, search = '' } = {}) {
+  /* `art` is the class that holds the cards' built-in pictures back (elan-art-wait) and `artTimers` its 6 s fallback: kept apart so the hero's own class list and timers read as they always did */
+  const classes = new Set(served), props = {}, images = [], timers = [], art = new Set(), artTimers = [];
   const rootEl = {
-    classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), contains: (c) => classes.has(c) },
+    classList: { add: (...c) => c.forEach((x) => (x === 'elan-art-wait' ? art : classes).add(x)), remove: (...c) => c.forEach((x) => (x === 'elan-art-wait' ? art : classes).delete(x)), contains: (c) => (c === 'elan-art-wait' ? art : classes).has(c) },
     style: { setProperty: (k, v) => { props[k] = String(v); }, removeProperty: (k) => { delete props[k]; } },
   };
   function Image() {
@@ -35,12 +36,12 @@ function run(json, { width = 393, named = '', map = '', classes: served = [], ca
     Object.defineProperty(this, 'src', { get: () => src, set: (v) => { src = v; if (cached) { this.complete = true; this.naturalWidth = 540; this.naturalHeight = 960; } }, enumerable: true });
   }
   // `named` is what the stylesheet's --hero-img holds when the page itself already names its picture (the Cloudflare build does).
-  const window = { innerWidth: width, getComputedStyle: () => ({ getPropertyValue: (name) => (name === '--hero-img' ? named : name === '--hero-map' ? map : '') }) };
+  const window = { innerWidth: width, location: { search }, getComputedStyle: () => ({ getPropertyValue: (name) => (name === '--hero-img' ? named : name === '--hero-map' ? map : '') }) };
   const requests = [];
   const fetch = async (url, opts) => { requests.push([url, opts]); if (json === 'fail') throw new Error('offline'); return { ok: true, json: async () => json }; };
-  const sandbox = { document: { documentElement: rootEl }, window, fetch, Image, setTimeout: (fn, ms) => { timers.push([fn, ms]); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1] = null; } };
+  const sandbox = { document: { documentElement: rootEl }, window, fetch, Image, setTimeout: (fn, ms) => { if (ms === 6000) { artTimers.push(fn); return 1000 + artTimers.length; } timers.push([fn, ms]); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1] = null; } };
   vm.runInNewContext(early, sandbox);
-  return { classes, props, images, window, requests, timers, ready: () => window.__elanDesignJson };
+  return { classes, props, images, window, requests, timers, art, artTimers, ready: () => window.__elanDesignJson };
 }
 const design = (edits) => ({ version: 1, edits });
 const heroOf = (media) => design({ all: { hero: { style: { media } } } });
@@ -449,4 +450,22 @@ test('a picture goes up exactly as it was chosen: the very same file, never redr
   sent.length = 0;
   assert.equal(await upload(big, 'hero'), 'https://x.test/direct/full.png');
   assert.equal(direct.length, 1); assert.equal(direct[0].f, big, 'the very same file, not a copy'); assert.equal(direct[0].folder, 'hero'); assert.equal(sent.length, 0, 'and nothing is sent through the server');
+});
+
+test('the cards\' built-in pictures wait for the saved design: held back at once, released by design-layer.js, after 6 s at the latest, and never in the editor', () => {
+  const page = run(heroOf(SUPA));
+  assert.equal(page.art.has('elan-art-wait'), true, 'the old default pictures are held back from the first moment');
+  assert.equal(typeof page.window.ElanArtReady, 'function');
+  page.window.ElanArtReady();
+  assert.equal(page.art.has('elan-art-wait'), false, 'design-layer.js lets them show once the page is painted with the design');
+  const slow = run(heroOf(SUPA));
+  assert.equal(slow.artTimers.length, 1, 'a design that never comes does not leave the cards empty');
+  slow.artTimers[0]();
+  assert.equal(slow.art.has('elan-art-wait'), false);
+  const editor = run(heroOf(SUPA), { search: '?elan_editor=1' });
+  assert.equal(editor.art.has('elan-art-wait'), false, 'the editor keeps drawing them');
+  assert.match(top, /html\.elan-art-wait \.card\.art \.artbg img[\s\S]*?visibility:\s*hidden !important/);
+  assert.match(top, /html\.elan-art-wait \.cb > \.card\.msel \{\s*background-image:\s*none !important/);
+  const calls = (layer.match(/artReady\(\)/g) || []).length;
+  assert.ok(calls >= 4, 'design-layer.js releases them when the design is painted, empty, missing or failed to load: ' + calls);
 });

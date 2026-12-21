@@ -116,6 +116,12 @@
 
   // Until the design file answers, a hero picture is assumed (the page waits instead of flashing a bare hero).
   root.classList.add('hero-pending');
+  /* The cards' built-in pictures (the little old default ones: category-men.webp, masterpieces.webp...) are not drawn until the page has been painted with the saved design (owner, 2026-12-20: «صور
+     قديمة جدا بتظهر في تحميل المنصة عند فتح المتصفح»): they showed for as long as the design file and the big pictures took to arrive, then gave way to the real ones. design-layer.js calls
+     ElanArtReady() once the design is painted (or when there is none); a design that never comes must not leave the cards empty, so it also ends after 6 s. The editor keeps drawing them. */
+  var artDone = function () { root.classList.remove('elan-art-wait'); };
+  window.ElanArtReady = artDone;
+  if (!/[?&]elan_editor=1/.test((window.location && window.location.search) || '')) { root.classList.add('elan-art-wait'); setTimeout(artDone, 6000); }
   // The page may already name its picture (Cloudflare build): start tracking that one at once, before the design file answers.
   try { readMirrors(); var first = named(); if (first) fit(first); } catch (e) { /* optional */ }
   // design-layer.js takes this answer instead of fetching the same file again.

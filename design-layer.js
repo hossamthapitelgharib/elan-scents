@@ -275,7 +275,7 @@
       root.classList.toggle('elan-unavail', gone && !window.ELAN_EDITOR_PREVIEW);
       root.classList.toggle('elan-unavail-edit', gone && !!window.ELAN_EDITOR_PREVIEW);
     }
-    if (b.image) { root.style.backgroundImage = 'url("' + b.image + '")'; root.setAttribute('data-elan-media', 'image'); warm(b.image); }
+    if (b.image) { setBackground(root, b.image, false); root.setAttribute('data-elan-media', 'image'); }
     if (b.video) { var bv = videoNode(b.video); bv.className = 'elan-bgvideo'; root.appendChild(bv); root.setAttribute('data-elan-media', 'video'); }
     /* a card is its picture or video and nothing is written on its face (owner, 2026-12-02: «من غير كتابة على وجهه مثل البانر»). A card with neither a picture nor a video is blank until it is known
        what it holds (a blank box is never drawn for a visitor while that is being read); once it holds something it is shown plain, with its name (owner, 2026-12-04: «ليه السيكشن بدون كارت
@@ -343,7 +343,7 @@
           root.textContent = '';
           if (glass) {
             if (b.video) { var gv = videoNode(b.video); gv.className = 'elan-glass-bg'; root.appendChild(gv); playQuietly(gv); }
-            else if (b.image) { var gi = el('div', 'elan-glass-bg'); gi.style.backgroundImage = 'url("' + b.image + '")'; root.appendChild(gi); }
+            else if (b.image) { var gi = el('div', 'elan-glass-bg'); setBackground(gi, b.image, false); root.appendChild(gi); }
             var tray = el('div', 'elan-glass-tray'); tray.appendChild(g); root.appendChild(tray); wireGlass(tray, g);
           } else root.appendChild(g);
         }
@@ -403,7 +403,7 @@
       inner.appendChild(p);
       if (b.float) root.classList.add('elan-float');
     } else if (b.type === 'banner') {
-      if (b.image) { root.style.backgroundImage = 'url("' + b.image + '")'; warm(b.image); }
+      if (b.image) setBackground(root, b.image, false);
       if (b.video) { var bv = videoNode(b.video); bv.className = 'elan-bgvideo'; root.appendChild(bv); }
       var t = pick(b.title);
       var s = pick(b.subtitle);
@@ -530,6 +530,7 @@
   }
 
   function unpaint(el) {
+    forgetPicture(el);
     if (el.__elanBase !== undefined) {
       if (el.__elanBase) el.setAttribute('style', el.__elanBase); else el.removeAttribute('style');
       delete el.__elanBase; el.removeAttribute('data-elan-edited');
@@ -632,6 +633,7 @@
   function painted(n, cs, top) {
     if (n.classList && n.classList.contains('elan-banner')) return true;
     if (cs.backgroundImage && cs.backgroundImage !== 'none') return true;
+    if (n.hasAttribute && n.hasAttribute('data-elan-lazy-bg')) return true;   // its picture is chosen and only not asked for yet
     var bg = cs.backgroundColor;
     if (bg && bg !== 'transparent' && !/^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)$/.test(bg) && !/^rgb\(\s*255,\s*255,\s*255\s*\)$/.test(bg)) return true;
     if (cs.boxShadow && cs.boxShadow !== 'none') return true;
@@ -958,12 +960,11 @@
       try { var p3 = v.play(); if (p3 && p3.catch) p3.catch(function () {}); } catch (_) { /* optional */ }
       return;
     }
-    el.style.setProperty('background-image', 'url("' + m.src + '")', 'important');
+    setBackground(el, m.src, true);
     /* a card or a banner has a frame of its own and the picture is resized to fill it whole (2026-11-21); a section keeps the cover it always had */
     el.style.setProperty('background-size', el.classList.contains('brandc') ? 'contain' : entry.kind === 'card' || entry.kind === 'block' ? '100% 100%' : 'cover', 'important');
     el.style.setProperty('background-position', 'center', 'important');
     el.style.setProperty('background-repeat', 'no-repeat', 'important');
-    warm(m.src);
   }
 
   /* Extra web fonts load only when a saved design really uses one; device and shipped fonts need nothing. */
@@ -1004,6 +1005,102 @@
      Owner, 2026-11-21: the element (its width and height, the ones the page gives it or the ones he chose) is the fixed thing, and its picture or video adapts to it: the picture is resized,
      larger or smaller, to the element's own width and height and fills it whole (object-fit: fill, background-size: 100% 100%). Nothing is cut and no colour or blurred copy is made up
      behind it; a picture whose shape differs from the element's is stretched to it, which is what he asked for (a 9:16 picture in a 4:3 element fills the 4:3). */
+  /* ---------- a picture is asked for when it is near the screen (visitors only) ----------
+     Owner, 2026-12-20: «تحميل الصور على الكروت تقيل في فتح المتصفح». The saved design has 44 pictures of 2 – 4 MB, and the page asked for ALL of them the moment it opened (the cards' backgrounds
+     and warm(), which loaded each one a second time only to learn its size), also those far down the page and in strips nobody had scrolled to: 77 MB on a phone before the first card was
+     readable, with the little old default pictures of the cards showing for as long as the big ones took. The picture is the same file, byte for byte; only WHEN it is asked for changes: a
+     background picture is written onto its element once the element comes within a screen or so of the window (the way loading="lazy" does it for an <img>), and nothing measures a picture for a
+     visitor any more (the sizes are for the editor). The editor, and a browser without IntersectionObserver, keep asking at once, as before. */
+  var pictureWatch = null, pictureQueue = [], pictureFlush = false;
+  function lazyOn() {
+    return !editing && !window.ELAN_EDITOR_PREVIEW && !document.documentElement.classList.contains('elan-editing') && typeof window.IntersectionObserver === 'function';
+  }
+  function showPicture(el) {
+    var p = el.__elanPic;
+    if (!p) return;
+    unwatchInStrip(el);
+    delete el.__elanPic; delete el.__elanWatch; el.removeAttribute('data-elan-lazy-bg');
+    el.style.setProperty('background-image', 'url("' + p.url + '")', p.important ? 'important' : '');
+  }
+  /* what is watched for one element: itself, or the strip it slides in when it sits in one (a card just past the strip's edge is not "on screen" for the browser, so the strip is what is
+     watched against the window) */
+  function watchTarget(el) {
+    for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      var ox = getComputedStyle(p).overflowX;
+      if (ox === 'auto' || ox === 'scroll') return p;
+    }
+    return el;
+  }
+  /* Once a strip is near the window its cards come one by one, with the strip itself as the frame: the cards on show and the one or two just past each edge (a card that slides in has its
+     picture by then), not every card of the strip at once. The owner's strips hold five cards of 2–4 MB each: asking for all of them as the strip came near was the stutter of scrolling down
+     the page (owner, 21 Dec 2026). The address is the same and nothing is resized; a card further along asks when the visitor swipes towards it. */
+  var STRIP_MARGIN = '0px 420px';
+  function openStrip(strip, group) {
+    var sio = strip.__elanSIO;
+    if (!sio) {
+      sio = strip.__elanSIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) showPicture(e.target); });
+      }, { root: strip, rootMargin: STRIP_MARGIN });
+      strip.__elanSN = 0;
+    }
+    group.forEach(function (el) {
+      if (!el.__elanPic) return;
+      el.__elanStrip = strip; strip.__elanSN++;
+      sio.observe(el);
+    });
+  }
+  function unwatchInStrip(el) {
+    var strip = el.__elanStrip;
+    if (!strip) return;
+    delete el.__elanStrip;
+    try { if (strip.__elanSIO) strip.__elanSIO.unobserve(el); } catch (_) { /* optional */ }
+    if (strip.__elanSN > 0 && --strip.__elanSN === 0 && strip.__elanSIO) { try { strip.__elanSIO.disconnect(); } catch (_) { /* optional */ } strip.__elanSIO = null; }
+  }
+  function watchPictures() {
+    pictureFlush = false;
+    var list = pictureQueue; pictureQueue = [];
+    if (!pictureWatch) {
+      pictureWatch = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          var t = e.target, group = t.__elanPics || [];
+          pictureWatch.unobserve(t); t.__elanPics = null;
+          var inner = group.filter(function (x) { return x !== t; });
+          group.forEach(function (x) { if (x === t) showPicture(x); });   // the element itself
+          if (inner.length) openStrip(t, inner);                         // a strip: its cards come one by one
+        });
+      }, { rootMargin: '900px 700px' });
+    }
+    list.forEach(function (el) {
+      if (!el.__elanPic) return;   // shown or forgotten in the meantime
+      var t = watchTarget(el);
+      el.__elanWatch = t;
+      if (t !== el && t.__elanSIO) { openStrip(t, [el]); return; }   // a card added to a strip that is already open
+      (t.__elanPics = t.__elanPics || []).push(el);
+      pictureWatch.observe(t);
+    });
+  }
+  function setBackground(el, url, important) {
+    if (!lazyOn()) { forgetPicture(el); el.style.setProperty('background-image', 'url("' + url + '")', important ? 'important' : ''); warm(url); return; }
+    forgetPicture(el);
+    el.__elanPic = { url: url, important: !!important };
+    el.setAttribute('data-elan-lazy-bg', url);   // the element has its picture (findMedia, painted()); it is only not asked for yet
+    /* white until it comes: the little default picture a card may carry in the stylesheet is not drawn meanwhile (the owner's «not the old picture again») */
+    el.style.setProperty('background-image', 'none', important ? 'important' : '');
+    pictureQueue.push(el);
+    if (!pictureFlush) { pictureFlush = true; (window.requestAnimationFrame || window.setTimeout)(watchPictures); }
+  }
+  function forgetPicture(el) {
+    if (!el.__elanPic) return;
+    unwatchInStrip(el);
+    var t = el.__elanWatch;
+    if (t && t.__elanPics) {
+      t.__elanPics = t.__elanPics.filter(function (x) { return x !== el; });
+      if (!t.__elanPics.length) { try { if (pictureWatch) pictureWatch.unobserve(t); } catch (_) { /* optional */ } t.__elanPics = null; }
+    }
+    delete el.__elanPic; delete el.__elanWatch; el.removeAttribute('data-elan-lazy-bg');
+  }
+
   var sizeCache = {};
   function loadSize(url, then) {
     try {
@@ -1012,8 +1109,10 @@
       im.src = url;
     } catch (_) { /* optional */ }
   }
-  function warm(url) { if (url && sizeCache[url] === undefined) { sizeCache[url] = null; loadSize(url); } }
+  function warm(url) { if (url && lazyOn() === false && sizeCache[url] === undefined) { sizeCache[url] = null; loadSize(url); } }   // a visitor's picture is not measured: that would ask for every picture at once
   function bgUrl(el) {
+    var lazy = el.getAttribute && el.getAttribute('data-elan-lazy-bg');
+    if (lazy) return lazy;   // chosen, not asked for yet (see setBackground)
     var re = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s"']*))\s*\)/, m = re.exec(el.style.backgroundImage || '');
     /* a card's own picture can also come from the stylesheet (the masterpieces card) */
     if (!m && el.classList && el.classList.contains('card') && !el.classList.contains('pf')) { try { m = re.exec(getComputedStyle(el).backgroundImage || ''); } catch (_) { /* no styles: no picture */ } }
@@ -1050,7 +1149,7 @@
   }
   function whenSized(f, then) {
     var n = f.node, done = function () { var s = f.kind === 'img' ? { w: n.naturalWidth, h: n.naturalHeight } : { w: n.videoWidth, h: n.videoHeight }; if (s.w > 0 && s.h > 0) then(s); };
-    if (f.kind === 'bg') { if (sizeCache[f.url]) then(sizeCache[f.url]); else loadSize(f.url, then); return; }
+    if (f.kind === 'bg') { if (sizeCache[f.url]) then(sizeCache[f.url]); else if (lazyOn()) then({ w: 1, h: 1 }); else loadSize(f.url, then); return; }   // a visitor's page does not measure the picture (its size only decides what the editor offers)
     if (f.kind === 'img') { if (n.complete && n.naturalWidth > 0) done(); else n.addEventListener('load', done, { once: true }); return; }
     if (n.readyState >= 1 && n.videoWidth > 0) done(); else n.addEventListener('loadedmetadata', done, { once: true });
   }
@@ -1358,14 +1457,17 @@
 
   function start(json) {
     var n = ED.normalize(json, { strict: false });
-    if (!n.ok || ED.isEmpty(n.design)) return; // nothing to do: page stays untouched
+    if (!n.ok || ED.isEmpty(n.design)) { artReady(); return; } // nothing to do: page stays untouched
     design = n.design;
     ensureStyle(); watchInner();
     if (typeof D === 'object' && D) ED.applyTexts(D, design);
     wrapRender(); wrapView();
     if (typeof window.render === 'function') window.render();
     if (document.body.classList.contains('inner') && typeof window.view === 'function') window.view();
+    artReady();
   }
+  /* the cards' built-in pictures may be drawn now (hero-early.js holds them back until the saved design is painted) */
+  function artReady() { try { if (typeof window.ElanArtReady === 'function') window.ElanArtReady(); } catch (e) { /* optional */ } }
 
   // Used only by the editor's edit mode: swap in a draft design and redraw. Customers never call this.
   function set(json, opts) {
@@ -1395,9 +1497,9 @@
   /* hero-early.js (in the page head) has usually asked for the design file already: take its answer instead of fetching it again. */
   (window.__elanDesignJson || fetch('/design/home.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }))
     .then(function (json) {
-      if (!json) return;
+      if (!json) { artReady(); return; }
       waitFor(function () { return typeof window.render === 'function' && document.getElementById('main'); },
         function () { start(json); }, 15000);
     })
-    .catch(function () { /* design is optional */ });
+    .catch(function () { artReady(); /* design is optional */ });
 })();

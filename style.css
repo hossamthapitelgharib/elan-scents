@@ -1384,3 +1384,13 @@ html.hero-img:not(.hero-pending) body.hd-over:not(.inner) header .logo small,
 html body.hd-pic:is(:not(.hd-over), .inner) header .logo small {
   text-shadow: none !important;
 }
+
+/* The cards' built-in pictures wait for the saved design (hero-early.js sets elan-art-wait, design-layer.js clears it once the page is painted with the design): the little old default pictures of
+   the categories, the occasions and Masterpieces no longer show first and give way to the real ones (owner, 2026-12-20). A card without a picture of its own shows its default again right after. */
+html.elan-art-wait .card.art .artbg img,
+html.elan-art-wait .card.art .artbg svg {
+  visibility: hidden !important;
+}
+html.elan-art-wait .cb > .card.msel {
+  background-image: none !important;
+}

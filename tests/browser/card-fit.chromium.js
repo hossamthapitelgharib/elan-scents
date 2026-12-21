@@ -288,7 +288,10 @@ test('a card whose picture the owner deleted in the editor is a white base: not 
       const design = (edit) => { const d = JSON.parse(JSON.stringify(original)); d.edits = d.edits || {}; d.edits.all = d.edits.all || {}; if (edit) d.edits.all[id] = edit; else delete d.edits.all[id]; L.set(d); L.applyEdits(); };
       design(null); const own = bg();
       design({ noMedia: true }); const deleted = { bg: bg(), flag: card().getAttribute('data-no-media') };
-      design({ style: { media: '/assets/new-one.webp' } }); const added = { bg: bg(), flag: card().getAttribute('data-no-media') };
+      /* a visitor's picture is drawn once its card is near the window (design-layer.js, 2026-12-20), a moment after it is painted: until then the card is the white base, never the old default picture */
+      design({ style: { media: '/assets/new-one.webp' } }); const firstLook = bg(), flag = card().getAttribute('data-no-media'); card().scrollIntoView({ block: 'center' });   // (a card far from the window is not asked for yet)
+      const seen = [firstLook]; for (let i = 0; i < 60 && !/new-one\.webp/.test(bg()); i++) { await new Promise((r) => setTimeout(r, 50)); seen.push(bg()); }
+      const added = { bg: bg(), flag, firstLook, seen };
       design(null); const back = bg();
       return { own, deleted, added, back };
     });
@@ -296,6 +299,7 @@ test('a card whose picture the owner deleted in the editor is a white base: not 
     assert.equal(got.deleted.flag, '1', 'a card with its picture deleted is marked');
     assert.equal(got.deleted.bg, 'none', 'and draws its white base, not the old default picture');
     assert.match(got.added.bg, /new-one\.webp/, 'a picture added later is the only one drawn');
+    assert.ok(got.added.seen.every((v) => !/masterpieces\.webp/.test(v)), 'and the old default picture is never drawn while it comes: ' + JSON.stringify(got.added.seen.slice(0, 4)));
     assert.equal(got.added.flag, null, 'and the card is no longer marked');
     assert.equal(got.back, got.own, 'removing the edit brings the original back');
   } finally { await context.close(); }
