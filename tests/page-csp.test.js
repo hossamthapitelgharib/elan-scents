@@ -186,24 +186,22 @@ const clickOn = (matches) => {
   return { event: { target, preventDefault: () => prevented.push(true) }, prevented };
 };
 
-test('the WhatsApp link opens wa.me with the digits of the saved number and leaves the page alone otherwise', () => {
+test('the WhatsApp sign lives in the footer\'s contact column: a wa.me link with the digits of the saved number, a plain span while there is none (owner, 20 Dec)', () => {
+  const core = read('app-core.js');
+  // the floating sign and its click handler are gone; nothing opens a window from the page any more
+  assert.ok(!/closest\('#wa'\)/.test(core), 'no click branch for a floating #wa sign');
+  assert.ok(!/id="wa"/.test(read('index.html')), 'index.html carries no floating WhatsApp sign');
+  // the footer builds the entry from the saved number: digits only, so markup in the number cannot change the address
+  assert.match(core, /wd=\(CFG\.waNumber\|\|''\)\.replace\(\/\\D\/g,''\)|var wd=[^;]*waNumber[^;]*replace\(\/\\D\/g,''\)/, 'the number is reduced to digits');
+  assert.match(core, /href="https:\/\/wa\.me\/'\+wd\+'"/, 'the link goes to wa.me with the digits');
+  assert.match(core, /'<span class="fwa">'/, 'without a number it is a span, not a link');
+  // the click listener must not open a window for anything now
   const page = loadStorefrontListeners();
   assert.ok(page.listeners.click && page.listeners.click.length > 0, 'a delegated click listener is registered');
-  const fire = (matches) => { const c = clickOn(matches); page.listeners.click.forEach((fn) => { try { fn(c.event); } catch (_) { /* other listeners need a real DOM */ } }); return c; };
-
-  page.run("CFG.waNumber = ''");
-  let c = fire({ '#wa': true });
-  assert.deepEqual(page.opened, [], 'no number saved: the link goes to the contact section as before');
-  assert.deepEqual(c.prevented, []);
-
   page.run("CFG.waNumber = '+20 100 123-4567'");
-  c = fire({ '#wa': true });
-  assert.deepEqual(page.opened, ['https://wa.me/201001234567'], 'only digits are put in the address');
-  assert.equal(c.prevented.length, 1);
-
-  page.run('CFG.waNumber = \'1"><script>\'');
-  fire({ '#wa': true });
-  assert.equal(page.opened[1], 'https://wa.me/1', 'a number with markup cannot change the address');
+  const c = clickOn({ '#wa': true, '.fwa': true });
+  page.listeners.click.forEach((fn) => { try { fn(c.event); } catch (_) { /* other listeners need a real DOM */ } });
+  assert.deepEqual(page.opened, [], 'a click never opens a window from the page script');
 });
 
 test('a footer link closes the inner page view, and the contact form is sent through sendMsg', () => {

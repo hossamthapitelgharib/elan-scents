@@ -12,7 +12,7 @@ const index = read('index.html');
 const base = read('style-3.css');
 
 /* The blocks the page keeps on every page, home or inner: the drawing sheet, header, menu, panels, the inner page itself, the footer. */
-const SHARED = new Set(['bar', 'quickSearch', 'menu', 'mov', 'sheet', 'view', 'wa', 'toast']);
+const SHARED = new Set(['bar', 'quickSearch', 'menu', 'mov', 'sheet', 'view', 'totop', 'toast']);
 
 function topLevelBlocks(html) {
   const body = html.slice(html.indexOf('<body'));

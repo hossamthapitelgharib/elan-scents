@@ -49,8 +49,6 @@ input,textarea{padding:12px;border:1px solid #e3d6b8;border-radius:12px;font:inh
 .btn{padding:12px;border:0;border-radius:14px;font:inherit;font-weight:700;color:#fff;background:var(--btn-gold);box-shadow:var(--btn-shadow);cursor:pointer}
 footer{margin-top:30px;background:#151310;color:#d9cfb8;text-align:center;padding:30px 16px 90px}
 footer a{color:var(--gold1);margin:0 8px;font-size:13px;text-decoration:none}
-#wa{position:fixed;right:12px;bottom:16px;z-index:30;text-align:center;font-size:10px;color:var(--ink);text-decoration:none}
-#wa span{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#25d366;color:#fff;font-size:22px;box-shadow:0 6px 14px #0003;margin:0 auto 2px}
 #menu{position:fixed;top:0;inset-inline-start:0;height:100%;width:62%;max-width:250px;background:var(--off);z-index:40;padding:60px 22px;transform:translateX(110%);transition:.4s;overflow:auto;box-shadow:0 0 30px #0003}
 [dir=rtl] #menu{transform:translateX(110%)}[dir=ltr] #menu{transform:translateX(-110%)}
 #menu.open{transform:none!important}
@@ -600,3 +598,19 @@ header .ic #quickSearchBtn svg{padding:.5px}
 @media(min-width:680px){.filter-panel .filter-grid.fg-6,.filter-panel .filter-grid.fg-5{width:64%}.filter-panel .filter-grid.fg-6 select,.filter-panel .filter-grid.fg-5 select{font-size:12px}}
 /* The pages of a brand and of a store keep the small pills of the old panel (the two kind buttons and the selects); the brand's page has no brand select and the store's no store select, so seven cells are left of the eight the grid had: the sort takes the last two, and the row ends flush (owner, 2026-12-20). */
 .filter-panel .filter-grid.fg-7>select:last-child{grid-column:span 2}
+
+/* Back to the top (owner, 2026-12-20): a round button, floating where the WhatsApp one was, with a ring that fills as the page is read down to its end; a press takes the page to its beginning. scroll-top.js writes the ring (stroke-dashoffset) and the class `on` once the page has moved. It sits under every sheet and menu (z-index 30) and is gone while one is open and in the editor. */
+#totop{position:fixed;right:14px;bottom:18px;z-index:30;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.96);color:#8a5e0c;box-shadow:0 4px 14px rgba(40,25,0,.22),0 0 0 1px rgba(200,150,42,.18);cursor:pointer;display:grid;place-items:center;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .25s ease,transform .25s ease,visibility 0s linear .25s;-webkit-tap-highlight-color:transparent}
+#totop.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+#totop svg{width:46px;height:46px;display:block;overflow:visible}
+#totop .tt-track,#totop .tt-ring{fill:none;stroke-width:3}
+#totop .tt-track{stroke:rgba(200,150,42,.22)}
+#totop .tt-ring{stroke:#c8962a;stroke-linecap:round}
+#totop .tt-arrow{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#totop:focus-visible{outline:2px solid #c8962a;outline-offset:3px}
+body.sheet-open #totop,html.elan-editing #totop{display:none}
+@media (prefers-reduced-motion:reduce){#totop{transition:none}}
+/* The WhatsApp entry of the footer's contact column: the green sign, then the words. */
+footer .fcols .fwa{display:flex!important;align-items:center;justify-content:center;gap:9px}
+.fcols .fwa i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#25d366;color:#fff}
+.fcols .fwa svg{width:15px;height:15px;display:block}
