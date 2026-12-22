@@ -1,0 +1,62 @@
+name: Copy the database (one-off)
+
+# One-off copy of the live Supabase project into a new one (owner's decision, 22 Dec 2026; docs/handoff.ar.md).
+# By hand only (Actions tab -> Run workflow). It needs two repository secrets that the OWNER adds himself:
+#   OLD_DB_URL  the connection string (Session pooler) of the old project
+#   NEW_DB_URL  the connection string (Session pooler) of the new project
+# The repository is public, so scripts/db-copy/copy.sh prints counts and terse errors only. No artifacts are uploaded.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = read only | copy = copy everything into the empty new database | reset = empty the new database to try again"
+        type: choice
+        options: [check, copy, reset]
+        default: check
+      new_ref:
+        description: "Reference of the NEW project (the part of its address before .supabase.co)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-copy-oneoff
+  cancel-in-progress: false
+
+jobs:
+  db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the PostgreSQL 17 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Run
+        shell: bash
+        env:
+          OLD_DB_URL: ${{ secrets.OLD_DB_URL }}
+          NEW_DB_URL: ${{ secrets.NEW_DB_URL }}
+          NEW_REF: ${{ github.event.inputs.new_ref }}
+          MODE: ${{ github.event.inputs.mode }}
+        run: bash scripts/db-copy/copy.sh "$MODE" 2>&1 | tee "$RUNNER_TEMP/db-copy.log"
+      # The log holds counts and terse error lines only (the script guarantees it). It is repeated as one annotation of
+      # the run so that whoever started it can read the result from the check run without opening the log.
+      - name: Report
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          path = os.path.join(os.environ['RUNNER_TEMP'], 'db-copy.log')
+          text = open(path, errors='replace').read()[-58000:] if os.path.exists(path) else 'no log was written'
+          text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::notice title=db-copy::' + text)
+          PY
