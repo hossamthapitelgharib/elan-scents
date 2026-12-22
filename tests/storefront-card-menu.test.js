@@ -151,12 +151,42 @@ test('product page carries what the card dropped, plus buying controls and the h
   assert.match(html, /data-fav="p1"/);
   assert.match(html, /<input id="qty" type="number" min="1" value="1" max="12">/);
   assert.match(html, /<button class="btn pdadd" data-add="p1" data-q="qty">/);
-  assert.match(html, /<dl class="pdl">/);
+  assert.doesNotMatch(html, /<dl/, 'the old list of rows is gone: the store is a line of the buy box now');
+  assert.match(html, /<small class="pdsold">يُباع لدى <b>Afnan Egypt<\/b><\/small>/);
 });
 
-test('product page without a store row does not draw an empty details box', () => {
-  const h = harness({ perfumes: [sample({ cats: [], occs: [], platformEligibleOffer: null, allEligibleOffers: [], offersByStore: {} })] });
-  assert.doesNotMatch(h.run("prodView({sid:'p1'},LB[lang],T())"), /<dl/);
+const LABELS = "CATALOG_TAXONOMY_LABELS = { cats: { women: 'نسائي', unisex: 'عطر يجمعنا' }, occ: { gift: 'هدية', day: 'نهاري' }, notes: { amber: 'عنبري', oud: 'عود' } }";
+const tabsOf = (html) => [...html.matchAll(/data-pdk="(\w+)"/g)].map((m) => m[1]);
+
+test('product page (owner, 21 Dec): icons in the order notes, occasions, categories, description; each opens its own part, all closed to begin with', () => {
+  const h = harness({ perfumes: [sample({ gender: 'women', cats: [], occs: ['gift', 'day'], notes: ['amber', 'oud'], desc: 'Top notes: Rose\nBase: Oud' })] });
+  h.run(LABELS);
+  const html = h.run("prodView({sid:'p1'},LB[lang],T())");
+  assert.deepEqual(tabsOf(html), ['notes', 'occ', 'cats', 'desc']);
+  assert.deepEqual([...html.matchAll(/class="pdil">([^<]+)</g)].map((m) => m[1]), ['النوتات', 'المناسبات', 'الفئات', 'الوصف']);
+  assert.equal((html.match(/aria-expanded="false"/g) || []).length, 4, 'nothing is open before the visitor presses an icon');
+  assert.equal((html.match(/class="pdpane" id="pdp-\w+" hidden/g) || []).length, 4, 'every part is hidden to begin with');
+  assert.match(html, /id="pdp-notes" hidden><div class="tgs"><span class="tg">عنبري<\/span><span class="tg">عود<\/span><\/div>/);
+  assert.match(html, /id="pdp-occ" hidden><div class="tgs"><span class="tg">هدية<\/span><span class="tg">نهاري<\/span><\/div>/);
+  assert.match(html, /id="pdp-cats" hidden><div class="tgs"><span class="tg">نسائي<\/span><\/div>/, 'the category is the one the cards and the filters use (the perfume\'s gender)');
+  assert.ok(html.includes('<p class="pdt" dir="auto">Top notes: Rose\nBase: Oud</p>'), 'the store\'s own words, with its own lines');
+});
+
+test('product page: a part with nothing to open has no icon, the category stays (a perfume always has one), the words of the page follow the language', () => {
+  const none = harness({ perfumes: [sample({ gender: undefined, cats: [], occs: [], notes: [], sd: '', desc: '', comp: '' })] });
+  none.run(LABELS);
+  assert.deepEqual(tabsOf(none.run("prodView({sid:'p1'},LB[lang],T())")), ['cats']);
+  assert.match(none.run("prodView({sid:'p1'},LB[lang],T())"), /<span class="tg">عطر يجمعنا<\/span>/, 'a store that did not say is shown under the unisex category as everywhere else');
+  const en = harness({ lang: 'en', perfumes: [sample({ gender: 'men', occs: ['gift'], notes: ['amber'], desc: 'Fresh and woody' })] });
+  en.run("CATALOG_TAXONOMY_LABELS = { cats: { men: 'Men' }, occ: { gift: 'Gift' }, notes: { amber: 'Amber' } }");
+  const html = en.run("prodView({sid:'p1'},LB[lang],T())");
+  assert.deepEqual([...html.matchAll(/class="pdil">([^<]+)</g)].map((m) => m[1]), ['Notes', 'Occasions', 'Categories', 'Description']);
+});
+
+test('product page: no store means no store line and no empty box', () => {
+  const h = harness({ perfumes: [sample({ platformEligibleOffer: null, allEligibleOffers: [], offersByStore: {} })] });
+  const html = h.run("prodView({sid:'p1'},LB[lang],T())");
+  assert.doesNotMatch(html, /pdsold|pdbuy/);
 });
 
 test('favourites: toggling saves on the device, updates every heart and the header counter', () => {

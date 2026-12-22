@@ -1238,6 +1238,7 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 /* The store's description on the perfume page is the store's own text, shown as it wrote it (owner, 5 Dec 2026): its lines and paragraphs stay as written
    and a long word or link breaks instead of widening the page. Nothing of ours is added to it or taken out. */
 .pd .pdt { white-space: pre-line; overflow-wrap: anywhere; }
+.pd .pdlead { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ---------- Notes and Occasions: the picture is shown as it was uploaded (owner, 2026-12-06) ----------
    «The pictures on the notes and occasions cards are much darker than the originals, there was a fog on them»: the fade that made the white name readable

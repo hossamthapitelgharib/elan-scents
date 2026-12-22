@@ -16,6 +16,6 @@ test('the description paragraph keeps the store\'s own lines', () => {
 
 test('the page prints the stored description as is: escaped once, not shortened, not wrapped in words of ours', () => {
   assert.match(core, /desc:esc\(p\.official_description\)/, 'the description comes from the product\'s official_description through esc()');
-  assert.match(core, /\(p\.desc\?'<h4 class="pdh">'\+l\.desc\+'<\/h4><p class="pdt">'\+p\.desc\+'<\/p>':''\)/, 'the page puts p.desc in the paragraph untouched');
+  assert.match(core, /\(p\.desc\?'<p class="pdt" dir="auto">'\+p\.desc\+'<\/p>':''\)/, 'the page puts p.desc in the paragraph untouched (the part the description icon opens)');
   assert.doesNotMatch(core, /p\.desc\s*\.\s*(slice|substring|substr|replace|split)/, 'no code cuts or rewrites the description');
 });

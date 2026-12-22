@@ -584,3 +584,15 @@ test('ملاحظات المالك 20 ديسمبر 2026: «الترتيب» بد�
   assert.doesNotMatch(css, /#totop\{[^}]*safe-area-inset/, 'the button asks the browser for no safe-area inset');
   for (const f of ['scroll-top', 'storefront-offers-bundles']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f + '.chromium.js')), f + ' browser test is there');
 });
+
+test('ملاحظات المالك 20 ديسمبر 2026 (صفحة العطر): أيقونات تفتح كل منها ما يخصه بترتيب النوتات فالمناسبات فالفئات فوصف المتجر بكلامه وحده، وأسماؤها تتبع لغة الصفحة', () => {
+  const core = read('app-core.js'), css = read('style-3.css');
+  assert.match(core, /ks=\[nts\?\['notes',l\.nts,[^\]]*\]:null,occs\?\['occ',l\.ocs,[^\]]*\]:null,cats\?\['cats',l\.cats3,[^\]]*\]:null,txt\?\['desc',l\.desc,txt\]:null\]\.filter\(Boolean\)/, 'the icons come in the owner\'s order: notes, occasions, categories, the store\'s description');
+  assert.match(core, /<button type="button" class="pdik" data-pdk="/, 'each icon is a button that opens its own pane');
+  assert.match(core, /aria-expanded="false" aria-controls="pdp-/, 'every pane starts closed');
+  assert.match(core, /<p class="pdt" dir="auto">'\+p\.desc\+'<\/p>/, 'the store\'s description goes in untouched, in its own direction');
+  assert.doesNotMatch(core, /<dl class="pdl">/, 'the old list of rows is gone');
+  assert.match(core, /function nmOf\(k,id\)\{[^}]*CATALOG_KEYED_LABELS\[lang\]/, 'the name of a note, an occasion and a category is read in the language the page has now, not the one it had when the data came');
+  assert.match(css, /\.pdpane\[hidden\]\{display:none\}/, 'a closed pane takes no room');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'product-page-icons.chromium.js')), 'product-page-icons browser test is there');
+});

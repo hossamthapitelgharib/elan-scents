@@ -231,10 +231,20 @@ button[data-n]:not([data-n="0"]){position:relative}button[data-n]:not([data-n="0
 .pdadd{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:46px;padding:0 16px;border-radius:12px;background:#2b2418;color:#f6efe0;font-size:14px;font-weight:600;box-shadow:none;transition:background .2s}
 .pdadd:hover{background:#3d3220}.pdadd svg{width:19px;height:19px;color:#e6c46a}
 .pdlead{margin:0;font-size:14px;line-height:1.9;color:#4a3f2b;text-align:start}
-.pdl{display:grid;margin:0;border:1px solid #eadfc6;border-radius:14px;overflow:hidden;background:#fff}
-.pdl>div{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:10px 14px;border-top:1px solid #f0e7d3;font-size:13px}
-.pdl>div:first-child{border-top:0}
-.pdl dt{flex:none;color:#85775c}.pdl dd{margin:0;color:#2b2418;font-weight:500;text-align:end}.pdl .tgs{justify-content:flex-end}
+.pdsold{display:block;font-size:12px;color:#85775c}.pdsold b{font-weight:600;color:#4a3f2b}
+/* The icons of the perfume page: a row of round gold-ringed signs with their words under them; the one pressed opens its part below the row. */
+.pdic{display:grid;gap:12px}
+.pdtabs{display:flex;justify-content:center;gap:10px}
+.pdik{flex:1 1 0;min-width:0;max-width:118px;display:grid;justify-items:center;align-content:start;gap:7px;padding:12px 4px 10px;border:1px solid #eadfc6;border-radius:16px;background:#fff;color:#4a3f2b;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s,background-color .2s}
+.pdii{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1.5px solid #c8962a;color:#a37e2c;transition:background-color .2s,color .2s}
+.pdii svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.pdil{font-size:12.5px;font-weight:600;line-height:1.3}
+.pdik.on{border-color:#c8962a;background:rgba(200,150,42,.08)}.pdik.on .pdii{background:#c8962a;color:#fff}
+.pdik:focus-visible{outline:2px solid #c8962a;outline-offset:2px}
+@media (hover:hover){.pdik:hover{border-color:#c8962a}}
+.pdpane{display:grid;gap:10px;padding:14px;border:1px solid #eadfc6;border-radius:14px;background:#fff}
+.pdpane[hidden]{display:none}
+.pdpane .tg{font-size:13px;padding:5px 14px}
 .pdh{font-family:inherit;font-size:13px;font-weight:600;color:#a37e2c;margin:6px 0 0}[dir=ltr] .pdh{font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
 .pdt{line-height:1.9;font-size:14px;color:#4a3f2b;text-align:start!important;margin:0!important}
 .pdrel{text-align:center;margin:26px 0 0}
