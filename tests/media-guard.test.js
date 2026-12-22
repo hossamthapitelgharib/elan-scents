@@ -559,7 +559,7 @@ test('ملاحظات المالك 18 ديسمبر 2026: تسلسل الدخول 
 
 test('ملاحظات المالك 20 – 21 ديسمبر 2026: ثقل فتح المنصة والسكرول — صورة التصميم تُطلب عند اقتراب عنصرها وبنفس عنوانها، وكارت الشريط يُراقَب بالنسبة لشريطه، وصور الكروت المدمجة تنتظر التصميم، وفحص الهيدر يُخفَّف', () => {
   const dl = read('design-layer.js'), core = read('app-core.js'), early = read('hero-early.js'), css = read('style.css');
-  assert.match(dl, /function setBackground\(el, url, important\) \{\s*if \(!lazyOn\(\)\) \{/, 'a visitor\'s picture is held back until its element is near; the editor (lazyOn false) draws it at once');
+  assert.match(dl, /function setBackground\(el, url, important\) \{\s*if \(!lazyOn\(\) \|\| shownUrls\[url\]\) \{/, 'a visitor\'s picture is held back until its element is near; the editor (lazyOn false) draws it at once, and so does a picture this page has already shown (22 Dec: a repaint must not flash it white)');
   assert.match(dl, /new IntersectionObserver\(function \(entries\) \{\s*entries\.forEach\(function \(e\) \{ if \(e\.isIntersecting\) showPicture\(e\.target\); \}\);\s*\}, \{ root: strip, rootMargin: STRIP_MARGIN \}\)/, 'the cards of a strip are watched against the strip itself, one by one');
   assert.match(dl, /rootMargin: '900px 700px'/, 'the strip (or the element) is first watched against the window with a margin');
   assert.doesNotMatch(dl, /\.url\s*\+\s*['"]\?|toDataURL|OffscreenCanvas|createImageBitmap/, 'the address of a picture is never changed and the picture never redrawn');
@@ -595,4 +595,24 @@ test('ملاحظات المالك 20 ديسمبر 2026 (صفحة العطر): أ
   assert.match(core, /function nmOf\(k,id\)\{[^}]*CATALOG_KEYED_LABELS\[lang\]/, 'the name of a note, an occasion and a category is read in the language the page has now, not the one it had when the data came');
   assert.match(css, /\.pdpane\[hidden\]\{display:none\}/, 'a closed pane takes no room');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'product-page-icons.chromium.js')), 'product-page-icons browser test is there');
+});
+
+test('ملاحظات المالك 22 ديسمبر 2026: الصور المدمجة القديمة لكروت الفئات والمناسبات والنوتات محذوفة نهائيًا، وزر الرجوع يتبع تسلسل الدخول خطوة خطوة', () => {
+  const core = read('app-core.js'), texts = read('texts.js'), app = read('app.js');
+  for (const f of ['category-men', 'category-women', 'category-unisex', 'occasion-day', 'occasion-night', 'note-citrus']) {
+    assert.ok(!fs.existsSync(path.join(__dirname, '..', 'assets', 'cards', f + '.webp')), f + '.webp is deleted for good');
+    assert.ok(![core, texts, app, read('style.css'), read('style-3.css'), read('design-layer.js')].some((t) => t.includes(f + '.webp')), f + '.webp is not named anywhere');
+  }
+  assert.match(texts, /var ART=\{\};/, 'the built-in picture map is empty: a card shows only what the owner gave it');
+  assert.doesNotMatch(app, /window\.ART\s*=\s*Object\.assign/, 'app.js no longer paints the old pictures over the map');
+  assert.match(core, /data-no-media="1"/, 'a card without a picture of the owner is the plain white base, as before the owner uploads one');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'cards', 'masterpieces.webp')), 'the picture of Masterpieces was not on the owner\'s list and stays');
+  /* Back: each step of the trail is an entry of the browser's history, an open menu or sheet is one more entry on top of its page */
+  assert.match(core, /var TH=\(function\(\)\{/, 'the history follows the trail');
+  assert.match(core, /function mark\(d,o\)\{return\{elan:1,d:d,o:o\?1:0\}\}/, 'an entry says how deep the trail is and whether something is open on it');
+  assert.match(core, /window\.addEventListener\('popstate',function\(e\)\{/, 'Back and Forward are followed by the page');
+  assert.match(core, /window\.ELAN_EDITOR_PREVIEW\|\|!window\.history/, 'the editor\'s preview never touches the history');
+  assert.match(core, /if\(typeof TH!=='undefined'\)TH\.sync\(\)\}/, 'every page opened tells the history');
+  assert.match(core, /a\[href\^="#"\]/, 'a link to a place on the page adds no entry of its own');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'back-trail.chromium.js')), 'its browser test is there');
 });

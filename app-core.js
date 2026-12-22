@@ -239,6 +239,67 @@ function jumpTo(y){var rt=document.documentElement,sb=rt.style.scrollBehavior;rt
 /* A copy of a card of the home page for a page of cards: what the owner chose for its size, picture, video and words comes with it; what places it on the home page's canvas (the offsets, the stacking) and the editor's own marks do not. */
 function homeCardCopy(c){var n=c.cloneNode(true),all=[n].concat(Array.prototype.slice.call(n.querySelectorAll('*')));all.forEach(function(e){Array.prototype.slice.call(e.attributes).forEach(function(a){if(a.name.indexOf('data-elan-')==0&&a.name!=='data-elan-fit')e.removeAttribute(a.name)})});['transform','position','z-index','top','right','bottom','left','margin','margin-top','margin-right','margin-bottom','margin-left','grid-column'].forEach(function(p){n.style.removeProperty(p)});Array.prototype.forEach.call(n.querySelectorAll('video'),function(v){v.muted=true});return n}
 function colKey(id,i){var ks=typeof CATALOG_TAXONOMY_KEYS!=='undefined'&&CATALOG_TAXONOMY_KEYS[id];return ks&&/^\d+$/.test(String(i))&&ks[+i]?ks[+i]:i}
+/* ---------- The browser's Back follows the trail (owner, 2026-12-22: «لما بعمل سحبة من حافة الموبايل المنصة بتقفل»: any other site goes back to the page before, step by step, up to its home page, and only the last try leaves) ----------
+   Back (the phone's edge swipe, the Back button) used to leave the platform from any page. Each step of the trail is now an entry of the browser's history (the same address, a state of ours:
+   {elan:1, d: depth of the trail, o: 1 for a menu or a sheet that is open on that page}), so Back takes the visitor one step back, closes an open menu or sheet first, and only on the
+   home page leaves the platform. The page leads: what it shows decides what the history must hold, and the history is brought in line one move at a time, because a move through the
+   history ends with a popstate and the next one has to wait for it. What the visitor does with Back and Forward is followed by the page (follow). Not in the editor's preview. */
+var TH=(function(){
+  var none={on:false,sync:function(){},depth:function(){return 0}};
+  try{
+    if(window.ELAN_EDITOR_PREVIEW||!window.history||typeof history.pushState!=='function'||typeof history.go!=='function'||typeof window.addEventListener!=='function'||typeof MutationObserver!=='function'||!document.body)return none;
+  }catch(e){return none}
+  var hd=0,ho=false,wait=null,ld=0,lo=false;
+  function mine(s){return !!s&&s.elan===1}
+  function mark(d,o){return{elan:1,d:d,o:o?1:0}}
+  function uiDepth(){return document.body.classList.contains('inner')&&P.length>1?P.length-1:0}
+  function uiOverlay(){var s=document.getElementById('sheet'),m=document.getElementById('menu');return !!((s&&!s.hasAttribute('hidden'))||(m&&m.classList.contains('open')))}
+  /* While the visitor is inside the trail the page puts its own place back (jumpTo); a browser that restored the place of an entry by itself would fight it. At the home page it is the browser's again (a refresh keeps the place). */
+  function manual(on){try{if('scrollRestoration' in history)history.scrollRestoration=on?'manual':'auto'}catch(e){}}
+  /* The menu first, then the sheet: closing the sheet gives the page back its place only when nothing else is open. */
+  function closeOverlays(){closeQuickSearch();var m=document.getElementById('menu');if(m)m.classList.remove('open');closeSheet()}
+  function travel(n,d,o){
+    wait={d:d,o:o,t:setTimeout(function(){wait=null;hd=uiDepth();ho=uiOverlay()},900)};   // a move the browser did not make: take the page's word for it
+    try{history.go(n)}catch(e){clearTimeout(wait.t);wait=null;hd=uiDepth();ho=uiOverlay()}
+  }
+  function pump(){
+    ld=uiDepth();lo=uiOverlay();
+    for(var n=0;!wait&&n<8;n++){
+      var d=uiDepth(),o=uiOverlay();
+      if(ho&&(!o||hd!==d)){var down=hd>d?hd-d:0;travel(-(down+1),hd>d?d:hd,false);break}      // the sheet or the menu is shut, or the page moved under it: its entry comes off
+      if(hd>d){travel(d-hd,d,false);break}                                                      // the page went back (a step of the trail, the home page): the entries above it come off
+      if(hd<d){manual(true);for(var k=hd+1;k<=d;k++)history.pushState(mark(k,false),'');hd=d;continue}   // a new step of the trail
+      if(!ho&&o){manual(true);history.pushState(mark(hd,true),'');ho=true;continue}             // a menu or a sheet opened
+      break;
+    }
+    manual(hd>0||ho||!!wait);
+  }
+  /* The visitor pressed Back or Forward: the page shows what the history now says. */
+  function follow(){
+    closeQuickSearch();
+    if(!ho&&uiOverlay())closeOverlays();
+    if(hd<uiDepth()){
+      if(!hd){document.body.classList.remove('inner');jumpTo(parseInt(document.body.dataset.homeY||'0',10)||0)}
+      else{P=P.slice(0,hd+1);openP(true)}
+    }
+  }
+  try{
+    var s0=history.state;
+    if(mine(s0)&&(s0.d>0||s0.o))history.replaceState(mark(0,false),'');   // a refreshed page shows the home page, whatever step its entry belonged to
+    window.addEventListener('popstate',function(e){
+      var s=e.state,ed=mine(s)?s.d:0,eo=mine(s)&&s.o?true:false;
+      if(wait&&ed===wait.d&&eo===wait.o){clearTimeout(wait.t);wait=null;hd=ed;ho=eo;pump();return}   // the move we asked for has arrived
+      if(wait){clearTimeout(wait.t);wait=null}
+      hd=ed;ho=eo;follow();pump();
+    });
+    var seen=function(){if(uiDepth()!==ld||uiOverlay()!==lo)pump()},mo=new MutationObserver(seen);
+    mo.observe(document.body,{attributes:true,attributeFilter:['class']});
+    var sh=document.getElementById('sheet'),mn=document.getElementById('menu');
+    if(sh)mo.observe(sh,{attributes:true,attributeFilter:['hidden']});
+    if(mn)mo.observe(mn,{attributes:true,attributeFilter:['class']});
+  }catch(e){return none}
+  return{on:true,sync:pump,depth:uiDepth};
+})();
 function openP(back){var x=P[P.length-1];F={q:'',cat:'',br:'',st:'',oc:'',nt:'',sort:0,sec:'',bun:false,off:false};
 if(x.k=='brand')F.br=x.n;if(x.k=='store'){var storeRow=ST.filter(function(s){return s[0]==x.n})[0];F.st=storeRow&&storeRow[2]||''}
 if(x.k=='col'){if(x.id=='cats')F.cat=String(x.i);if(x.id=='occ')F.oc=String(x.i);if(x.id=='notes')F.nt=String(x.i)}
@@ -250,7 +311,7 @@ if(x.k=='col'&&x.id=='offers'){if(x.i=='bundles')F.bun=true;else F.off=true}
 var bd=document.body;if(!bd.classList.contains('inner'))bd.dataset.homeY=String(bd.classList.contains('sheet-open')?(parseInt(bd.dataset.scrollY||'0',10)||0):(window.scrollY||0));
 /* Coming back to a step of the trail gives the page what it was left with: the filters before it is drawn, the place on the page right after (an instant jump: the page scrolls smoothly in its own style). The page of a section's card fills in late, so it takes its place when it has filled (x.ry). */
 if(back&&x.F){for(var fk in x.F)F[fk]=x.F[fk]}
-bd.classList.add('inner');x.ry=back&&x.y!=null?x.y:null;scrollTo(0,0);view();if(back&&x.fo){if(x.k=='sx')x.rfo=true;else{var fp=document.querySelector('#view .filter-panel');if(fp)fp.open=true}}if(x.ry!=null&&x.k!='sx'){jumpTo(x.ry);x.ry=null}}
+bd.classList.add('inner');x.ry=back&&x.y!=null?x.y:null;scrollTo(0,0);view();if(back&&x.fo){if(x.k=='sx')x.rfo=true;else{var fp=document.querySelector('#view .filter-panel');if(fp)fp.open=true}}if(x.ry!=null&&x.k!='sx'){jumpTo(x.ry);x.ry=null}if(typeof TH!=='undefined')TH.sync()}
 /* Perfumes go from the dearest to the cheapest unless the customer picks otherwise (owner, 2026-12-17); the price is the one on the card (the cheapest eligible offer of that size). The same rule orders the strips (flagged) and the bundles (bundleList). */
 function list(src){var byPriceDesc=function(a,b){return((b.b||{}).price||0)-((a.b||{}).price||0)||(b.p.rel||0)-(a.p.rel||0)};/* «قريبًا» is every announcement, with no filter at all (the page has no filter panel): an announcement has no price to filter by and must always be seen */if(F.sec==='soon')return ANNOUNCEMENTS.map(function(p){return{p:p,b:null}}).sort(ranked(function(a,b){return(b.p.ts||0)-(a.p.ts||0)||(b.p.rel||0)-(a.p.rel||0)}));return(src||PERFUMES.map(function(p){return{p:p,b:platformEligibleOffer(p)}})).filter(function(x){var p=x.p;return x.b&&qHit(p.name+' '+p.brand,F.q)&&(F.br===''||p.brand==F.br)&&(F.st===''||String(x.b.storeId)==String(F.st))&&(F.cat===''||String(p.gender||'')===String(F.cat))&&(F.oc===''||(p.occasionKeys||[]).indexOf(String(F.oc))>-1)&&(F.nt===''||(p.noteKeys||[]).indexOf(String(F.nt))>-1)&&(!F.ind||(p.ind||[]).indexOf(F.ind)>-1)&&(!F.sec||(x.b.flags||[]).indexOf(F.sec)>-1)&&(!F.off||(x.b.flags||[]).indexOf('offers')>-1)}).sort(ranked([byPriceDesc,function(a,b){return(b.p.ts||0)-(a.p.ts||0)||byPriceDesc(a,b)},function(a,b){return ((a.b||{}).price||0)-((b.b||{}).price||0)||(b.p.rel||0)-(a.p.rel||0)},function(a,b){return(b.p.rel||0)-(a.p.rel||0)||byPriceDesc(a,b)}][F.sort]))}
 /* The page of a section's card has the filter too (owner, 2026-12-20): the search, the store, the sort, the categories, the notes and the occasions, applied to the perfumes the section holds (x.src, read when the page was drawn). It is the same list() every other page uses, so the order is the dearest first until the visitor picks another. */
@@ -526,6 +587,8 @@ if(window.ELAN_EDITOR_PREVIEW){
 window.addEventListener('elan-auth-refreshed',function(e){if(AUTH&&e.detail)AUTH=e.detail});
 window.addEventListener('elan-auth-expired',function(){if(!AUTH)return;AUTH=null;buildMenu();try{toast('انتهت جلسة الدخول، سجّل الدخول من جديد')}catch(e){}});
 window.addEventListener('storage',crossTabAuth);
+/* A link to a place on this page (href="#...": the menu's logo, a footer link) used to add an entry of its own to the browser's history, which Back then had to pass through before it reached the page before; it now only scrolls there. */
+document.addEventListener('click',function(e){if(!TH.on)return;var a=e.target&&e.target.closest&&e.target.closest('a[href^="#"]');if(!a||e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;var id=(a.getAttribute('href')||'').slice(1),t=id?document.getElementById(id):null;e.preventDefault();if(t&&t.scrollIntoView)t.scrollIntoView();else if(!id)scrollTo(0,0)});
 /* A "#cart" link (the cart button on the orders page) opens the cart once the catalog has loaded, so its lines already have names and prices; the hash is cleared so a refresh does not reopen it. */
 var WANT_CART=!window.ELAN_EDITOR_PREVIEW&&/^#cart$/.test(String(location.hash||''));
 if(WANT_CART)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
