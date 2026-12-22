@@ -145,7 +145,7 @@ test('«الرئيسية» of the trail returns to the place the visitor left th
   assert.match(core, /homeBrands=x\.id=='brands'\?document\.querySelectorAll\('#main #brands \.card\.brandc'\):\[\]/, 'the page of the Brands shows the brand cards of the home page, each with the logo the owner gave it (it showed no logo at all, owner 26 Nov 18:01)');
   assert.match(core, /bg\.appendChild\(homeCardCopy\(b\)\)/);
   assert.match(css, /#view \.taxo-grid \.card \{[^}]*aspect-ratio: 4 \/ 3 !important;/, 'a card of that page without a size of its own is shaped like the cards of the home page (4:3); a size the owner gave it is inline and wins');
-  assert.match(core, /<div class="card wide art" data-go="col\|cats\|'\+i\+'">/, 'and the home Categories cards still link by position, so the ids of the owner\'s saved edits (hashed from that text) do not change');
+  assert.match(core, /<div class="card wide art" data-go="col\|cats\|'\+i\+'"(?: data-no-media="1")?>/, 'and the home Categories cards still link by position, so the ids of the owner\'s saved edits (hashed from that text) do not change');
 });
 
 test('the logo keeps its metallic gold outside the header while the storefront header stays white in every state', () => {

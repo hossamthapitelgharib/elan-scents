@@ -877,6 +877,8 @@
     if (entry.el && entry.el.classList) entry.el.classList.remove('elan-empty', 'elan-empty-edit', 'elan-plain');   // a banner or a card that gets a picture or video is no longer empty or plain
     if (typeof m === 'string') m = { src: m, kind: ED.isVideoUrl && ED.isVideoUrl(m) ? 'video' : 'image' };
     var el = entry.el, undo = el.__elanMedia = el.__elanMedia || [];
+    /* A card of Categories, Occasions or Notes has no built-in picture, so the page draws it as its white base (data-no-media); with a picture or a video it is not that any more. Undo puts the mark back. */
+    if (entry.kind === 'card' && el.hasAttribute && el.hasAttribute('data-no-media')) { el.removeAttribute('data-no-media'); undo.push(function () { el.setAttribute('data-no-media', '1'); }); }
     var video = entry.kind === 'hero' ? el.querySelector('#heroVideo, video') : null;
     if (video) {
       var prev = { src: video.getAttribute('src'), poster: video.getAttribute('poster'), display: video.style.display, srcs: Array.prototype.map.call(video.querySelectorAll('source'), function (n) { return [n, n.getAttribute('src')]; }) };
@@ -1015,9 +1017,13 @@
   function lazyOn() {
     return !editing && !window.ELAN_EDITOR_PREVIEW && !document.documentElement.classList.contains('elan-editing') && typeof window.IntersectionObserver === 'function';
   }
+  /* The pictures this page has already drawn once. A card drawn again (the page is built again when the catalogue arrives, or the design is painted again) asks for the same address, which the browser
+     has by now, so it gets its picture at once instead of a white frame until the observer answers: a picture that was on screen must not blink out and back. */
+  var shownUrls = {};
   function showPicture(el) {
     var p = el.__elanPic;
     if (!p) return;
+    shownUrls[p.url] = 1;
     unwatchInStrip(el);
     delete el.__elanPic; delete el.__elanWatch; el.removeAttribute('data-elan-lazy-bg');
     el.style.setProperty('background-image', 'url("' + p.url + '")', p.important ? 'important' : '');
@@ -1081,7 +1087,7 @@
     });
   }
   function setBackground(el, url, important) {
-    if (!lazyOn()) { forgetPicture(el); el.style.setProperty('background-image', 'url("' + url + '")', important ? 'important' : ''); warm(url); return; }
+    if (!lazyOn() || shownUrls[url]) { forgetPicture(el); el.style.setProperty('background-image', 'url("' + url + '")', important ? 'important' : ''); if (!lazyOn()) warm(url); return; }
     forgetPicture(el);
     el.__elanPic = { url: url, important: !!important };
     el.setAttribute('data-elan-lazy-bg', url);   // the element has its picture (findMedia, painted()); it is only not asked for yet
@@ -1250,8 +1256,9 @@
     if (ed.noMedia && entry.kind === 'card' && !st.media && !(ed.media && ed.media.src)) {
       /* the card's own picture was deleted in the editor: the card is its white base until a picture or a video is added */
       el.__elanMedia = el.__elanMedia || [];
+      var markedBefore = el.hasAttribute('data-no-media');   // the page may have drawn the card as its white base already; undo leaves it as it found it
       hideArt(el, el.__elanMedia); el.setAttribute('data-no-media', '1');
-      el.__elanMedia.push(function () { el.removeAttribute('data-no-media'); });
+      el.__elanMedia.push(function () { if (!markedBefore) el.removeAttribute('data-no-media'); });
     }
     if (ed.text) {
       var node = textTarget(entry), t = ed.text[lang()] || ed.text.ar || ed.text.en;

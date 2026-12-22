@@ -3,8 +3,9 @@
    Two things, measured in real Chromium on a phone:
    1. Opening the home page used to ask for EVERY picture of the design at once (44 files, about 77 MB), two times over. Now a picture the design puts on an element is asked for when that element comes near
       the screen (design-layer.js: setBackground / pictureWatch). It is the same URL, byte for byte: nothing is resized, recompressed or swapped, and the owner's quality rule (17–19 Dec) stands.
-   2. The built-in pictures of the cards (assets/cards/*) used to show for a moment at the first paint, before the saved design (fetched a moment later) put the owner's pictures on the cards.
-      They now wait behind html.elan-art-wait until the design is painted (hero-early.js, released by ElanArtReady).
+   2. The built-in pictures of the cards used to show for a moment at the first paint, before the saved design (fetched a moment later) put the owner's pictures on the cards.
+      They now wait behind html.elan-art-wait until the design is painted (hero-early.js, released by ElanArtReady). On 22 Dec the owner had the old pictures of the Categories, Occasions and Notes
+      cards deleted for good, so what still waits is the drawing of the two Bundles & Offers cards and the picture behind Masterpieces.
    Built on the design file the site serves plus six banners of our own at the very end of the page with made-up picture addresses, so nothing here depends on what the owner has saved. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -173,7 +174,7 @@ test('the cards of a strip ask for their picture one by one (the cards on show a
 });
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-const artOf = () => { const el = document.querySelector('#cats .card.art .artbg img, #cats .card.art .artbg svg'); return el ? getComputedStyle(el).visibility : 'none'; };
+const artOf = () => { const el = document.querySelector('#offers .card.art .artbg svg'); return el ? getComputedStyle(el).visibility : 'none'; };
 
 test('the built-in card pictures wait for the saved design: hidden while it is on its way, released once it is painted', async () => {
   const { context } = await H.openContext(browser, server, PHONE);
@@ -181,10 +182,10 @@ test('the built-in card pictures wait for the saved design: hidden while it is o
   await context.route('**/design/home.json', async (route) => { await new Promise((r) => setTimeout(r, 1800)); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 1, blocks: [] }) }); });
   const page = await context.newPage();
   await page.goto(H.SITE + '/', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.querySelector('#cats .card.art .artbg img, #cats .card.art .artbg svg'), null, { timeout: 8000 });
-  const during = await page.evaluate(() => ({ waiting: document.documentElement.classList.contains('elan-art-wait'), visibility: (() => { const el = document.querySelector('#cats .card.art .artbg img, #cats .card.art .artbg svg'); return getComputedStyle(el).visibility; })(), masterBg: getComputedStyle(document.querySelector('.cb > .card.msel') || document.body).backgroundImage }));
+  await page.waitForFunction(() => document.querySelector('#offers .card.art .artbg svg'), null, { timeout: 8000 });
+  const during = await page.evaluate(() => ({ waiting: document.documentElement.classList.contains('elan-art-wait'), visibility: (() => { const el = document.querySelector('#offers .card.art .artbg svg'); return getComputedStyle(el).visibility; })(), masterBg: getComputedStyle(document.querySelector('.cb > .card.msel') || document.body).backgroundImage }));
   assert.equal(during.waiting, true, 'the page waits for the design');
-  assert.equal(during.visibility, 'hidden', 'the built-in picture of a category card is not shown while it waits');
+  assert.equal(during.visibility, 'hidden', 'the built-in drawing of a Bundles & Offers card is not shown while it waits (the Categories, Occasions and Notes cards have none any more: owner, 22 Dec)');
   assert.equal(during.masterBg, 'none', 'nor the built-in picture behind Masterpieces');
   /* the design arrives and is painted: the wait is over and the cards have their pictures */
   await page.waitForFunction(() => !document.documentElement.classList.contains('elan-art-wait'), null, { timeout: 10000 });
@@ -201,9 +202,9 @@ test('with the real design arriving late the cards show the owner\'s pictures, a
   const shots = [];
   await page.goto(H.SITE + '/', { waitUntil: 'domcontentloaded' });
   const t0 = Date.now();
-  while (Date.now() - t0 < 4500) { shots.push(await page.evaluate(() => { const el = document.querySelector('#cats .card.art .artbg img, #cats .card.art .artbg svg'); return el ? { v: getComputedStyle(el).visibility, src: (el.getAttribute && el.getAttribute('src')) || '' } : null; })); await page.waitForTimeout(100); }
-  const early = shots.filter(Boolean).filter((x) => /assets\/cards\//.test(x.src));
-  assert.ok(early.length > 0, 'the built-in pictures were on the page while the design was on its way');
+  while (Date.now() - t0 < 4500) { shots.push(await page.evaluate(() => { const el = document.querySelector('#offers .card.art .artbg svg'); return el ? { v: getComputedStyle(el).visibility, waiting: document.documentElement.classList.contains('elan-art-wait') } : null; })); await page.waitForTimeout(100); }
+  const early = shots.filter(Boolean).filter((x) => x.waiting);   // the looks taken while the page was still waiting for the design
+  assert.ok(early.length > 0, 'the built-in drawings were on the page while the design was on its way');
   assert.ok(early.every((x) => x.v === 'hidden'), 'and every time they were looked at they were hidden: ' + JSON.stringify(early.filter((x) => x.v !== 'hidden').slice(0, 2)));
   await page.waitForFunction(() => !document.documentElement.classList.contains('elan-art-wait'), null, { timeout: 8000 });
   await context.close();

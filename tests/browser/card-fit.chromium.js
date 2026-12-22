@@ -28,6 +28,27 @@ async function visit(size) {
   return { context, page, errors };
 }
 const settle = (page, ms) => page.waitForTimeout(ms || 300);
+
+/* Since 22 Dec 2026 the cards of Categories, Occasions and Notes have no built-in picture (owner: «احذفها نهائي أنا مش نحتاجها»): a picture is what the owner gives a card, drawn as the card's own
+   background filling the whole frame (100% 100%), and a card without one is its white base. These two put pictures of made-up shapes on cards the way the owner's choices reach the page (the saved design). */
+async function servePictures(context, page, shapes) {
+  for (const [w, h] of shapes) {
+    const url = await page.evaluate(([a, b]) => __pic(a, b), [w, h]);
+    const body = Buffer.from(url.split(',')[1], 'base64');
+    await context.route('**/assets/pic-' + w + 'x' + h + '.png', (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'cache-control': 'public, max-age=3600' }, body }));
+  }
+}
+const giveMedia = (page, sel, media, more) => page.evaluate(([q, list, extra]) => {
+  const L = ElanDesignLayer, d = JSON.parse(JSON.stringify(L.current() || { version: 1 }));
+  d.edits = d.edits || {}; d.edits.all = d.edits.all || {};
+  Array.from(document.querySelectorAll(q)).slice(0, list.length).forEach((c, i) => { const id = L.elements().find((x) => x.el === c).id; d.edits.all[id] = Object.assign({ style: { media: list[i] } }, extra || {}); });
+  L.set(d); L.applyEdits();   // the page is drawn again: the cards are new ones
+}, [sel, media, more || null]);
+/* a visitor's picture is asked for once its card is near the window (2026-12-20): bring the card to the middle and wait until its background is the picture */
+async function drawn(page, sel, i, re) {
+  await page.evaluate(([q, k]) => document.querySelectorAll(q)[k].scrollIntoView({ block: 'center', inline: 'center' }), [sel, i]);
+  await page.waitForFunction(([q, k, src]) => new RegExp(src).test(getComputedStyle(document.querySelectorAll(q)[k]).backgroundImage), [sel, i, re], { timeout: 10000 });
+}
 const box = (r) => ({ w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 });
 
 for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
@@ -75,47 +96,45 @@ test('the «awaiting the stores\' catalogs» sentence is not written once a stor
   } finally { await context.close(); }
 });
 
-test('an art card keeps its frame whatever the picture put in it: a tall and a wide picture both fill the same frame (object-fit fill, the picture box is the card box)', async () => {
+test('an art card keeps its frame whatever the picture put in it: a tall and a wide picture both fill the same frame (the card\'s own background at 100% 100%, nothing cut)', async () => {
   const { context, page } = await visit(H.WIDTHS[0]);
   try {
-    const frames = () => page.evaluate(() => Array.from(document.querySelectorAll('#occ .card.art')).slice(0, 2).map((c) => { const r = c.getBoundingClientRect(); return { w: r.width, h: r.height }; }));
+    await servePictures(context, page, [[400, 800], [900, 300]]);
+    const sel = '#occ .card.art';
+    const frames = () => page.evaluate((q) => Array.from(document.querySelectorAll(q)).slice(0, 2).map((c) => { const r = c.getBoundingClientRect(); return { w: r.width, h: r.height }; }), sel);
     const before = await frames();
-    await page.evaluate(() => {
-      const cards = document.querySelectorAll('#occ .card.art');
-      const a = cards[0].querySelector('.artbg img'), b = cards[1].querySelector('.artbg img');
-      /* the cards are far down the page and their pictures are loading="lazy": a swapped one far from the screen is not fetched until the visitor nears it (it did not load in about one run in four), so it is made eager here: the test is about the frame, not about when a picture loads */
-      a.loading = 'eager'; b.loading = 'eager';
-      a.removeAttribute('srcset'); a.src = __pic(400, 800); b.removeAttribute('srcset'); b.src = __pic(900, 300);   // 1:2 and 3:1
-    });
-    await page.waitForFunction(() => Array.from(document.querySelectorAll('#occ .card.art .artbg img')).slice(0, 2).every((i) => i.complete && i.naturalWidth > 0 && /^data:/.test(i.currentSrc || i.src)), null, { timeout: 10000 });
+    await giveMedia(page, sel, ['/assets/pic-400x800.png', '/assets/pic-900x300.png']);
+    await drawn(page, sel, 0, 'pic-400x800'); await drawn(page, sel, 1, 'pic-900x300');
     await settle(page);
-    const got = await page.evaluate(() => Array.from(document.querySelectorAll('#occ .card.art')).slice(0, 2).map((c) => {
-      const r = c.getBoundingClientRect(), im = c.querySelector('.artbg img'), ir = im.getBoundingClientRect(), cs = getComputedStyle(im);
-      return { w: r.width, h: r.height, imgW: ir.width, imgH: ir.height, fit: cs.objectFit, shape: c.style.getPropertyValue('--cr'), nat: im.naturalWidth + 'x' + im.naturalHeight };
-    }));
+    const got = await page.evaluate((q) => Array.from(document.querySelectorAll(q)).slice(0, 2).map((c) => {
+      const r = c.getBoundingClientRect(), cs = getComputedStyle(c);
+      return { w: r.width, h: r.height, size: cs.backgroundSize, repeat: cs.backgroundRepeat, shape: c.style.getPropertyValue('--cr'), imgs: c.querySelectorAll('img').length, marked: c.hasAttribute('data-no-media') };
+    }), sel);
     got.forEach((g, i) => {
-      assert.equal(g.fit, 'fill', 'the picture is resized to the frame');
+      assert.equal(g.size, '100% 100%', 'the picture is resized to the frame');
+      assert.equal(g.repeat, 'no-repeat');
       assert.equal(g.shape, '', 'the frame does not take the picture\'s shape');
+      assert.equal(g.imgs, 0, 'and there is no built-in <img> under it any more');
+      assert.equal(g.marked, false, 'a card with a picture is not the white base');
       assert.ok(Math.abs(g.w - before[i].w) < 1 && Math.abs(g.h - before[i].h) < 1, 'the frame is the one the page gave it: ' + JSON.stringify([before[i], box(g)]));
-      assert.ok(Math.abs(g.imgW - g.w) <= 2 && Math.abs(g.imgH - g.h) <= 2, 'the picture fills the whole frame: ' + JSON.stringify(g));
     });
-    assert.deepEqual([got[0].nat, got[1].nat], ['400x800', '900x300']);
   } finally { await context.close(); }
 });
 
 test('the categories cards keep the frame the page (or the owner\'s saved sizes) gives them whatever the picture, and the masterpieces picture is resized to fill its frame', async () => {
   const { context, page } = await visit(H.WIDTHS[0]);
   try {
+    await servePictures(context, page, [[300, 900]]);
     const frame = (sel) => page.evaluate((q) => { const c = document.querySelector(q); if (!c) return null; const r = c.getBoundingClientRect(); return { w: r.width, h: r.height }; }, sel);
     const catSel = '#cats .card.art';
     const before = await frame(catSel);
     if (before) {
-      await page.evaluate((q) => { const im = document.querySelector(q + ' .artbg img'); im.loading = 'eager'; im.removeAttribute('srcset'); im.src = __pic(300, 900); }, catSel);   // a 1:3 picture
-      await page.waitForFunction((q) => { const i = document.querySelector(q + ' .artbg img'); return i && i.complete && /^data:/.test(i.currentSrc || i.src); }, catSel, { timeout: 10000 });
+      await giveMedia(page, catSel, ['/assets/pic-300x900.png']);   // a 1:3 picture
+      await drawn(page, catSel, 0, 'pic-300x900');
       await settle(page);
-      const after = await page.evaluate((q) => { const c = document.querySelector(q), r = c.getBoundingClientRect(), im = c.querySelector('.artbg img'), ir = im.getBoundingClientRect(); return { w: r.width, h: r.height, imgW: ir.width, imgH: ir.height, fit: getComputedStyle(im).objectFit }; }, catSel);
+      const after = await page.evaluate((q) => { const c = document.querySelector(q), r = c.getBoundingClientRect(), cs = getComputedStyle(c); return { w: r.width, h: r.height, size: cs.backgroundSize }; }, catSel);
       assert.ok(Math.abs(after.w - before.w) < 1 && Math.abs(after.h - before.h) < 1, 'the frame does not follow the picture: ' + JSON.stringify([before, box(after)]));
-      assert.equal(after.fit, 'fill'); assert.ok(Math.abs(after.imgW - after.w) <= 2 && Math.abs(after.imgH - after.h) <= 2, 'the tall picture fills the whole frame: ' + JSON.stringify(after));
+      assert.equal(after.size, '100% 100%', 'the tall picture is resized to fill the whole frame');
     }
     const master = await page.evaluate(() => { const ms = document.querySelector('.cb > .card.msel'); if (!ms) return null; const cs = getComputedStyle(ms); return { size: cs.backgroundSize, repeat: cs.backgroundRepeat }; });
     if (master) { assert.equal(master.size, '100% 100%'); assert.equal(master.repeat, 'no-repeat'); }
@@ -184,25 +203,22 @@ test('a perfume card shows its WHOLE picture whatever its shape (owner, 9 Dec 20
 test('a card the owner gave a size in the editor keeps the width AND the height he chose, and the picture is resized to fill it (never cut, no bars)', async () => {
   const { context, page } = await visit(H.WIDTHS[0]);
   try {
-    await page.evaluate(() => {
-      const card = document.querySelector('#occ .card.art');
-      const entry = ElanDesignLayer.elements().find((e) => e.el === card);
-      const edits = { all: {} }; edits.all[entry.id] = { w: 280, h: 280 };
-      ElanDesignLayer.set({ version: 1, edits });   // redraws the page: the card is a new one
-      const now = document.querySelector('#occ .card.art'), im = now.querySelector('.artbg img');
-      im.loading = 'eager'; im.removeAttribute('srcset'); im.src = __pic(400, 600);
-      ElanDesignLayer.applyEdits();                 // paints the size again, now on the new picture
-    });
-    await page.waitForFunction(() => { const i = document.querySelector('#occ .card.art .artbg img'); return i && i.complete && /^data:/.test(i.currentSrc || i.src); }, null, { timeout: 10000 });
+    await servePictures(context, page, [[400, 600]]);
+    const sel = '#occ .card.art';
+    await page.evaluate(([q, media]) => {   // a design of its own, as before: the owner's saved sizes for this screen would otherwise decide the card's size
+      const card = document.querySelector(q), entry = ElanDesignLayer.elements().find((e) => e.el === card);
+      const edits = { all: {} }; edits.all[entry.id] = { w: 280, h: 280, style: { media } };
+      ElanDesignLayer.set({ version: 1, edits }); ElanDesignLayer.applyEdits();
+    }, [sel, '/assets/pic-400x600.png']);
+    await drawn(page, sel, 0, 'pic-400x600');
     await settle(page, 500);
-    const got = await page.evaluate(() => {
-      const card = document.querySelector('#occ .card.art'), r = card.getBoundingClientRect(), im = card.querySelector('.artbg img'), ir = im.getBoundingClientRect();
-      return { w: r.width, h: r.height, fit: card.hasAttribute('data-elan-fit'), obj: getComputedStyle(im).objectFit, imgW: ir.width, imgH: ir.height, ratio: card.style.getPropertyValue('aspect-ratio') };
-    });
+    const got = await page.evaluate((q) => {
+      const card = document.querySelector(q), r = card.getBoundingClientRect(), cs = getComputedStyle(card);
+      return { w: r.width, h: r.height, fit: card.hasAttribute('data-elan-fit'), size: cs.backgroundSize, ratio: card.style.getPropertyValue('aspect-ratio') };
+    }, sel);
     assert.equal(got.fit, true);
     assert.ok(Math.abs(got.w - 280) < 1 && Math.abs(got.h - 280) < 1, 'the size he chose: ' + got.w + 'x' + got.h);
-    assert.equal(got.obj, 'fill'); assert.equal(got.ratio, '', 'the frame does not take the picture\'s shape');
-    assert.ok(Math.abs(got.imgW - got.w) <= 2 && Math.abs(got.imgH - got.h) <= 2, 'the 2:3 picture fills the square frame: ' + JSON.stringify(got));
+    assert.equal(got.size, '100% 100%'); assert.equal(got.ratio, '', 'the frame does not take the picture\'s shape');
   } finally { await context.close(); }
 });
 
@@ -305,46 +321,46 @@ test('a card whose picture the owner deleted in the editor is a white base: not 
   } finally { await context.close(); }
 });
 
-test('a category card whose picture is deleted and replaced never shows an old picture: white while the new one loads, then the new one alone (an <img> that changes its src keeps the old picture on screen until the new one is ready in some browsers)', async () => {
+test('a category card whose picture is deleted and replaced never shows an old picture: white while the new one loads, then the new one alone (the picture is the card\'s background, which a browser draws only once it has loaded)', async () => {
   /* Owner, 2026-11-23: deleting the picture of a category card (white base, correct) and uploading another one showed the very first picture of the card again, then the new one came over it.
-     The page repaints the card when the design changes: it first puts the card's own picture back (category-men.webp) and then points the same <img> at the new address, and an <img> whose src
-     changes keeps drawing the picture it had until the new one has arrived (Safari, Firefox; Chromium draws nothing). So the picture that is still loading is hidden, whatever the browser does. */
+     Since 2026-12-22 the card has no built-in picture, so the «old picture» is the owner's own earlier one: after deleting it the card is white, and while the replacement is on its way no other
+     picture may be drawn, nor an <img> with the old one. */
   const { context, page } = await visit(H.WIDTHS[0]);
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  await context.route('**/assets/slow-new.png', async (route) => { await new Promise((r) => setTimeout(r, 1800)); await route.fulfill({ status: 200, contentType: 'image/png', headers: { 'cache-control': 'public, max-age=3600' }, body: PNG }); });   // cacheable, like the pictures the editor uploads
+  await context.route('**/assets/first-one.png', (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'cache-control': 'public, max-age=3600' }, body: PNG }));
+  await context.route('**/assets/slow-new.png', async (route) => { await new Promise((r) => setTimeout(r, 1800)); await route.fulfill({ status: 200, contentType: 'image/png', headers: { 'cache-control': 'public, max-age=3600' }, body: PNG }); });   // cacheable, so the repaint below finds it already here
   try {
     await page.evaluate(() => document.querySelector('#cats').scrollIntoView());
     await page.waitForTimeout(500);
     const ids = await page.evaluate(() => ElanDesignLayer.elements().filter((e) => e.el.matches('#cats .card.art')).map((e) => e.id));
     assert.equal(ids.length, 3, 'the three category cards');
     for (const id of ids) {
-      /* what is on screen in the card: every <img> that is drawn (not display:none, not hidden, not transparent), with whether it is the finished new picture */
-      const drawn = () => page.evaluate((id) => {
-        const e = ElanDesignLayer.elements().find((x) => x.id === id), art = e.el.querySelector('.artbg');
-        const shown = art && getComputedStyle(art).display !== 'none';
-        return Array.from(e.el.querySelectorAll('img')).filter((n) => shown && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden' && +getComputedStyle(n).opacity > 0)
-          .map((n) => ({ src: n.getAttribute('src'), done: n.complete && n.naturalWidth > 0 && /slow-new\.png$/.test(n.currentSrc) }));
+      /* what is on screen in the card: its background picture and every <img> that is drawn */
+      const look = () => page.evaluate((id) => {
+        const e = ElanDesignLayer.elements().find((x) => x.id === id), cs = getComputedStyle(e.el);
+        return { bg: cs.backgroundImage, marked: e.el.getAttribute('data-no-media'), imgs: Array.from(e.el.querySelectorAll('img')).filter((n) => getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden').length };
       }, id);
       const design = (edit) => page.evaluate(([id, edit]) => { const L = ElanDesignLayer, d = JSON.parse(JSON.stringify(L.current() || { version: 1 })); d.edits = d.edits || {}; d.edits.all = d.edits.all || {}; if (edit) d.edits.all[id] = edit; else delete d.edits.all[id]; L.set(d); L.applyEdits(); }, [id, edit]);
-      /* the card's own first picture has been on screen and loaded when the page opened (that is the picture an <img> would keep drawing): bring the card back to it and wait for it */
+      const near = () => page.evaluate((id) => ElanDesignLayer.elements().find((x) => x.id === id).el.scrollIntoView({ block: 'center', inline: 'center' }), id);
+      const until = (re) => page.waitForFunction(([id, src]) => new RegExp(src).test(getComputedStyle(ElanDesignLayer.elements().find((x) => x.id === id).el).backgroundImage), [id, re], { timeout: 8000 });
       await design(null);
-      await page.evaluate((id) => ElanDesignLayer.elements().find((x) => x.id === id).el.scrollIntoView({ block: 'center', inline: 'center' }), id);
-      await page.waitForFunction((id) => { const n = ElanDesignLayer.elements().find((x) => x.id === id).el.querySelector('.artbg img'); return n && n.complete && n.naturalWidth > 0; }, id, { timeout: 8000 });
+      let now = await look();
+      assert.equal(now.bg, 'none', id + ': a card nobody gave a picture is its white base (there is no built-in picture)'); assert.equal(now.marked, '1'); assert.equal(now.imgs, 0);
+      await design({ style: { media: '/assets/first-one.png' } }); await near(); await until('first-one');
+      now = await look(); assert.equal(now.marked, null, id + ': with a picture the card is no longer marked as the white base');
       await design({ noMedia: true });
-      assert.deepEqual(await drawn(), [], id + ': deleted = a white card, no picture drawn');
-      await design({ style: { media: '/assets/slow-new.png' } });
+      now = await look(); assert.equal(now.bg, 'none', id + ': deleted = a white card, no picture drawn'); assert.equal(now.marked, '1'); assert.equal(now.imgs, 0);
+      await design({ style: { media: '/assets/slow-new.png' } }); await near();
       for (const wait of [30, 300, 600]) {
         await page.waitForTimeout(wait);
-        const now = await drawn();
-        assert.ok(now.every((p) => p.done), id + ': ' + wait + 'ms after the new picture was chosen (it is still loading) no other picture is drawn: ' + JSON.stringify(now));
+        now = await look();
+        assert.ok(!/first-one/.test(now.bg) && now.imgs === 0, id + ': ' + wait + 'ms after the new picture was chosen (it is still loading) the old one is not drawn: ' + JSON.stringify(now));
       }
-      await page.waitForFunction((id) => { const e = ElanDesignLayer.elements().find((x) => x.id === id), n = e.el.querySelector('.artbg img'); return n && n.complete && /slow-new\.png$/.test(n.currentSrc); }, id, { timeout: 8000 });
-      const loaded = await drawn();
-      assert.equal(loaded.length, 1, id + ': once it has loaded the new picture is drawn, alone');
-      assert.ok(loaded[0].done, id + ': and it is the new one');
+      await until('slow-new');
+      now = await look(); assert.ok(/slow-new/.test(now.bg) && !/first-one/.test(now.bg), id + ': once it has loaded the new picture is drawn, alone');
       /* the page repaints for any edit (a size, a text, a window resize): a picture that is already loaded must not blink out and back */
-      const blink = await page.evaluate((id) => { const L = ElanDesignLayer; L.applyEdits(); const e = L.elements().find((x) => x.id === id), n = e.el.querySelector('.artbg img'); return { visibility: getComputedStyle(n).visibility, complete: n.complete }; }, id);
-      assert.equal(blink.visibility, 'visible', id + ': a repaint keeps an already loaded picture on screen (no blank frame)');
+      await page.evaluate(() => ElanDesignLayer.applyEdits());
+      now = await look(); assert.ok(/slow-new/.test(now.bg), id + ': a repaint keeps the picture on screen (no blank frame)');
       await design(null);
     }
   } finally { await context.close(); }
