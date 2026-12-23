@@ -617,21 +617,31 @@ test('ملاحظات المالك 22 ديسمبر 2026: الصور المدمج�
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'back-trail.chromium.js')), 'its browser test is there');
 });
 
-test('ملاحظات المالك 23 ديسمبر 2026: الكاروسيلات الثلاثة (التركيز والبطل والمركزية) لا تتشابه، لكلٍّ منها جيرانه وحوافه', () => {
+test('ملاحظات المالك 23 ديسمبر 2026: الكاروسيلات الثلاثة على مقاسات لقطاته (التركيز والبطل والمركزية) وبلا أسهم على الجنبين', () => {
   const layer = read('design-layer.js');
   const vars = (mode) => (layer.match(new RegExp("\\.elan-group-" + mode + "\\{([^}]*)\\}")) || [])[1] || '';
-  const num = (v, name) => parseFloat((v.match(new RegExp('--' + name + ':([\\d.]+)')) || [])[1]);
+  const num = (v, name) => parseFloat((v.match(new RegExp('--' + name + ':(-?[\\d.]+)')) || [])[1]);
+  const fw = (v) => +v.match(/--fw:min\((\d+)px,(\d+)vw\)/)[2];
   const focus = vars('focus'), hero = vars('hero'), center = vars('center');
-  assert.match(focus, /--car-small:\.[0-9]+ \.[0-9]+/, 'focus: the neighbours are smaller');
-  assert.ok(num(focus, 'car-blur') >= 3, 'focus: and really blurred, not a hint of it (' + focus + ')');
-  assert.match(hero, /--car-small:1 1/, 'hero: the neighbours are NOT smaller, only a sliver of them shows');
-  assert.match(center, /--car-small:1 1/, 'center: nobody is bigger, a row of equal pictures');
-  assert.ok(num(center, 'car-fade') < num(hero, 'car-fade') && num(center, 'car-fade') <= 0.4, 'center: its neighbours are dimmed right down, more than the hero\'s next card');
-  assert.match(hero, /--fw:min\((\d+)px,86vw\)/, 'hero: one card nearly the width of the screen');
-  assert.ok(+hero.match(/--fw:min\((\d+)px/)[1] >= +focus.match(/--fw:min\((\d+)px/)[1] * 1.4 && +hero.match(/--fw:min\((\d+)px/)[1] >= +center.match(/--fw:min\((\d+)px/)[1] * 1.4, 'and by far the widest of the three');
-  assert.match(layer, /\.elan-group-focus \.elan-car-track\{-webkit-mask-image:linear-gradient\(90deg,transparent 0,#000 \d+%,#000 \d+%,transparent 100%\)/, 'focus: the track melts into the page at both edges');
-  assert.match(layer, /html\.elan-editing \.elan-group-focus \.elan-car-track\{-webkit-mask-image:none/, 'and the editor shows the edges whole');
-  assert.doesNotMatch(layer, /\.elan-group-(hero|center) \.elan-car-track\{[^}]*mask-image/, 'only focus melts at the edges');
+  // measured on the owner's screenshots (phone 1189px wide): the middle card is 58% / 74% / 53% of the screen
+  assert.ok(fw(focus) === 58 && fw(hero) === 74 && fw(center) === 53, 'the middle card is 58% (focus), 74% (hero) and 53% (center) of the screen');
+  assert.match(focus, /--car-small:\.86 \.86/, 'focus: the neighbours are .86');
+  assert.match(hero, /--car-small:\.78 \.78/, 'hero: the neighbours are .78');
+  assert.match(center, /--car-small:\.55 \.55/, 'center: the neighbours are .55');
+  assert.ok(num(focus, 'car-blur') >= 3 && num(center, 'car-blur') > num(focus, 'car-blur'), 'focus and center are blurred, center more');
+  assert.equal(num(hero, 'car-blur'), 0, 'hero: the neighbours are sharp');
+  assert.ok(num(focus, 'car-gap') < -0.4 && num(hero, 'car-gap') > -0.2 && num(center, 'car-gap') > -0.2, 'only focus tucks its neighbours behind the middle card; the others sit a short step apart');
+  assert.match(layer, /\.elan-car-track>\*\+\*\{margin-inline-start:calc\(var\(--fw\) \* var\(--car-gap/, 'the step is a margin (a gap cannot be negative), so the first and last card still reach the middle');
+  assert.match(layer, /CAROUSEL_SHAPE = \{ focus: '3 \/ 2', hero: '4 \/ 5', center: '16 \/ 9' \}/, 'the shapes: 3:2, 4:5 and 16:9');
+  assert.doesNotMatch(layer, /mask-image/, 'no edge mask any more: the neighbours are the picture, not a fade');
   assert.match(layer, /opacity:var\(--car-fade,\.82\)/, 'the neighbours\' paleness is each mode\'s own variable');
-  assert.ok(fs.readFileSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js'), 'utf8').includes('the three do not look alike'), 'and a browser test compares the three side by side');
+  assert.match(layer, /var z = String\(20 - Math\.min\(19, Math\.abs\(i - now\)\)\)/, 'the nearer to the middle, the nearer to the eye');
+  // owner 2026-12-23 09:36: «ألغى الأسهم اللي في الأجناب» — the three carousels have no round arrows (the glass layout keeps its own)
+  const fn = layer.slice(layer.indexOf('function wireCarousel'), layer.indexOf('var CAROUSELS = '));
+  assert.ok(fn.length > 500, 'found wireCarousel');
+  assert.doesNotMatch(fn, /elan-car-arrow|elan-car-prev|elan-car-next|chevron\(/, 'wireCarousel makes no arrows');
+  assert.match(fn, /touchstart/, 'and one swipe is one card (the held scroll) because the small step of focus lets a flick run past');
+  const browserTest = fs.readFileSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js'), 'utf8');
+  assert.ok(browserTest.includes('the three are the three of the owner'), 'a browser test compares the three side by side');
+  assert.ok(browserTest.includes("assert.equal(m.arrows, 0"), 'and checks no arrow is left');
 });

@@ -61,39 +61,42 @@
        Common to the three: one card is in the middle and is `.is-active` (wireCarousel); a swipe is one card (snap, stop always), a tap on a side card brings it to the middle, a dot for each card, and round
        arrows at the edges; the states are switched, not tweened with the scroll, so a swipe costs a class change and not a blur recomputed on every frame. The box runs edge to edge so the side cards come
        out of the screen's edge. The width is the card's (--fw) and the track's side padding is what leaves the first and the last card in the middle.
-       **They must NOT look alike** (owner, 2026-12-23: «التلاتة الأخيرين بيعملوا نفس الشيء، كارت كبير في النص والطرفين صغيرين»): each is its own picture, told apart by what the neighbours are, not by a number.
-         focus  — the neighbours are SMALLER (.8), SOFT (a real blur) and fade into the page at the screen's edges (a mask): a card in a mist.
-         hero   — ONE card that fills the width (86vw, the tallest); the neighbours are NOT smaller: they are the same card, sharp, dimmed, and only a sliver of each shows past the edge: a deck being turned.
-         center — NO card is bigger: a row of equal, small pictures, the neighbours dimmed right down and whole, the one in the middle lit with its name under it: a shelf with one thing picked up.
-       The variables: --fw the card's width, --car-small the neighbours' scale, --car-blur their blur, --car-fade their opacity. */
+       **Measured on the owner's screenshots (2026-12-23, a phone 1189px wide; the owner asked «هل اللي انت نفذتهم همه دول»: the first build was from the names alone and the morning one moved away from them).**
+       In those pictures the three DO share the idea (a big card in the middle, smaller ones at its sides): what tells them apart is HOW BIG the middle is, HOW SMALL the sides are, whether they are blurred and
+       how far they go behind it. Each mode is four numbers, as a fraction of the middle card's width fw (the rest of the page does not know them):
+         focus  — fw 58% of the screen, 3:2; the sides .86, BLURRED (7px), stacked BEHIND the middle one (box step -.61 fw: only .32 fw of each shows, as in the picture); the name centred on the picture, on every card.
+         hero   — fw 74%, 4:5; the sides .78, SHARP, a short step apart (-.06 fw leaves 44px between the pictures, 110px of each side card shows at the screen's edge); the name and the button at the bottom right.
+         center — fw 53%, 16:9; the sides .55 and BLURRED (9px), at the very edges of the screen (-.12 fw, cut by the edge); the name UNDER the picture.
+       The variables: --fw the card's width, --car-small the sides' scale, --car-blur their blur, --car-fade their opacity, --car-gap the step between two boxes as a fraction of fw (negative = tucked behind:
+       `gap` cannot be negative, so it is the margin of every card but the first, and the first and last card still reach the middle of the track). wireCarousel sets the z-index by the distance from the middle one. */
     '.elan-car{position:relative;max-width:none;padding-inline:0}',
-    '.elan-group-focus{--fw:min(290px,62vw);--car-blur:5px;--car-small:.8 .8;--car-fade:.62}',
-    '.elan-group-hero{--fw:min(480px,86vw);--car-blur:0px;--car-small:1 1;--car-fade:.5}',
-    '.elan-group-center{--fw:min(250px,60vw);--car-blur:0px;--car-small:1 1;--car-fade:.34}',
-    '.elan-car-track{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--cg,16px);overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:14px;padding-inline:calc((100% - var(--fw)) / 2)}',
+    '.elan-group-focus{--fw:min(520px,58vw);--car-small:.86 .86;--car-blur:7px;--car-fade:.92;--car-gap:-.61}',
+    '.elan-group-hero{--fw:min(480px,74vw);--car-small:.78 .78;--car-blur:0px;--car-fade:1;--car-gap:-.06}',
+    '.elan-group-center{--fw:min(420px,53vw);--car-small:.55 .55;--car-blur:9px;--car-fade:.9;--car-gap:-.12}',
+    '.elan-car-track{display:flex;flex-wrap:nowrap;align-items:center;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:14px;padding-inline:calc((100% - var(--fw)) / 2)}',
     '.elan-car-track::-webkit-scrollbar{display:none}',
     '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:var(--car-fade,.82);filter:blur(var(--car-blur));transition:scale .3s ease,opacity .3s ease,filter .3s ease}',
+    '.elan-car-track>*+*{margin-inline-start:calc(var(--fw) * var(--car-gap,.05))!important}',
     '.elan-car-track>.is-active{scale:1;opacity:1;filter:none}',
     'html.elan-editing .elan-car-track>*{filter:none}',
-    /* focus: the track melts into the page at both edges (the middle 86% is solid, so the card in front is never touched); hero: the next card is only a sliver, so the gap is short */
-    '.elan-group-focus .elan-car-track{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)}',
-    'html.elan-editing .elan-group-focus .elan-car-track{-webkit-mask-image:none;mask-image:none}',
-    '.elan-group-hero .elan-car-track{gap:10px}',
     '.elan-car .elan-pager-dots{padding-top:2px}',
-    '.elan-car-arrow{position:absolute;z-index:3;width:38px;height:38px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.95);color:#8a5e0c;box-shadow:0 0 0 1px rgba(200,150,42,.5),0 2px 8px rgba(60,40,10,.18);cursor:pointer;transform:translateY(-50%);transition:opacity .2s}',
+    '.elan-car-arrow{position:absolute;z-index:30;width:38px;height:38px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.95);color:#8a5e0c;box-shadow:0 0 0 1px rgba(200,150,42,.5),0 2px 8px rgba(60,40,10,.18);cursor:pointer;transform:translateY(-50%);transition:opacity .2s}',
     '.elan-car-arrow[disabled]{opacity:.35;cursor:default}',
     '.elan-car-arrow svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}',
     '.elan-car-prev{inset-inline-start:8px}.elan-car-next{inset-inline-end:8px}',
     '.elan-car-arrow[hidden]{display:none}',
-    /* the name: on the card in the middle only, in a white pill (no dark veil over a picture, owner 2026-12-02) */
-    '.elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:static;width:auto;height:auto;max-width:100%;margin:0;padding:8px 16px;overflow:visible;clip:auto;white-space:normal;border-radius:999px;background:rgba(255,255,255,.92);color:#3a2a10;font:700 16px/1.4 "IBM Plex Sans Arabic",sans-serif;text-align:center}',
-    '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain){padding-bottom:16px;gap:8px}',
+    /* the name, as in the screenshots: plain white words on the picture with a soft shadow (no pill, and no dark veil over the picture, owner 2026-12-02). focus: centred, on EVERY card (the blurred ones carry theirs,
+       blurred); hero: at the bottom right (the start of a right-to-left page) of the card in front, with its button; center: under the picture, in the page's brown */
+    '.elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4,.elan-group-focus .elan-car-track>.elan-smartcard:not(.elan-plain)>h4{position:static;width:auto;height:auto;max-width:100%;margin:0;padding:0 16px;overflow:visible;clip:auto;white-space:normal;background:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55),0 2px 14px rgba(0,0,0,.45);font:700 20px/1.4 "IBM Plex Sans Arabic",sans-serif;text-align:center}',
+    '.elan-group-focus .elan-car-track>.elan-smartcard:not(.elan-plain){justify-content:center}',
+    '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain){align-items:flex-start;padding:0 20px 22px;gap:10px}',
+    '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{padding:0;text-align:start;font-size:22px}',
     '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>.st{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:nowrap;padding:9px 24px;border-radius:999px;background:#3a2410;color:#fff;font:700 14px/1 "IBM Plex Sans Arabic",sans-serif}',
     /* center: the name is under the picture, not on it, so the card lets it out (the picture itself still has its rounded corners) */
     '.elan-group-center .elan-car-track{padding-bottom:62px}',
     '.elan-group-center .elan-car-track>.elan-block.elan-smartcard{overflow:visible;border-radius:18px}',
     '.elan-group-center .elan-car-track>.elan-smartcard>.elan-bgvideo{border-radius:inherit}',
-    '.elan-group-center .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:absolute;top:calc(100% + 16px);inset-inline:0;width:auto;margin-inline:auto;max-width:90%;background:none;padding:0;border-radius:0;font-size:20px}',
+    '.elan-group-center .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:absolute;top:calc(100% + 16px);inset-inline:0;width:auto;margin-inline:auto;max-width:90%;padding:0;color:#3a2a10;text-shadow:none;font-size:22px}',
     '@media (prefers-reduced-motion:reduce){.elan-car-track>*,.elan-car-arrow{transition:none}}',
     '.elan-float{position:relative;height:0;max-width:none;margin:0;padding:0;overflow:visible;z-index:100}',
     '.elan-float p{position:absolute;top:0;inset-inline-start:16px;width:320px;min-height:90px;max-width:calc(100% - 32px);margin:0;padding:8px;box-sizing:border-box}'
@@ -731,11 +734,7 @@
     return svg;
   }
   function wireCarousel(track, dots, box) {
-    var raf = 0, rtl = getComputedStyle(track).direction === 'rtl', prev = document.createElement('button'), next = document.createElement('button');
-    prev.type = next.type = 'button'; prev.className = 'elan-car-arrow elan-car-prev'; next.className = 'elan-car-arrow elan-car-next';
-    prev.setAttribute('aria-label', lang() === 'en' ? 'Previous' : 'السابق'); next.setAttribute('aria-label', lang() === 'en' ? 'Next' : 'التالي');
-    prev.appendChild(chevron(false, rtl)); next.appendChild(chevron(true, rtl));
-    box.appendChild(prev); box.appendChild(next);
+    var raf = 0, rtl = getComputedStyle(track).direction === 'rtl', gest = null, gestTimer = 0;
     function cards() { return Array.prototype.filter.call(track.children, shown); }
     function middle(r) { return r.left + r.width / 2; }
     function nearest(list) {
@@ -760,19 +759,29 @@
           dots.appendChild(d);
         })(i);
       }
-      dots.hidden = n < 2; prev.hidden = next.hidden = n < 2;
+      dots.hidden = n < 2;
       Array.prototype.forEach.call(dots.children, function (d, i) { d.setAttribute('aria-current', i === now ? 'true' : 'false'); });
-      list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); });
+      list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); var z = String(20 - Math.min(19, Math.abs(i - now))); if (c.style.zIndex !== z) c.style.zIndex = z; });   // the nearer to the middle, the nearer to the eye: the sides are tucked BEHIND the one in front
       Array.prototype.forEach.call(track.children, function (c) { if (list.indexOf(c) === -1) c.classList.remove('is-active'); });
       box.setAttribute('data-elan-active', String(now));
-      prev.disabled = now <= 0; next.disabled = now >= n - 1;
-      var front = list[now];
-      if (front) { var br = box.getBoundingClientRect(), fr = front.getBoundingClientRect(); var top = fr.top + fr.height / 2 - br.top; if (top > 0) { prev.style.top = next.style.top = Math.round(top) + 'px'; } }   // the arrows sit at the middle of the picture in front
     }
     dots.__elanPaint = paint;
-    prev.addEventListener('click', function () { goTo(nearest(cards()) - 1); });
-    next.addEventListener('click', function () { goTo(nearest(cards()) + 1); });
-    track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
+    /* One swipe is one card, however short the step between two cards is (owner, 2026-12-23: no arrows at the sides, so the swipe, the dots and a tap on a side card are the only ways). In focus the step is a
+       third of a card (the sides are tucked behind the middle one) and the browser's own snap lets a quick flick run past the next stop, so a finger that goes down remembers where the track was, and the track
+       is held at one step from there until it settles (the snap then finishes the move). A wheel, a key or a dot has no finger down and is not held. */
+    track.addEventListener('touchstart', function () {
+      var list = cards(); if (list.length < 2) { gest = null; return; }
+      var at = nearest(list), other = list[at + 1] || list[at - 1];
+      gest = { base: track.scrollLeft, step: Math.abs(middle(other.getBoundingClientRect()) - middle(list[at].getBoundingClientRect())) };
+      clearTimeout(gestTimer);
+    }, { passive: true });
+    track.addEventListener('scroll', function () {
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); });
+      if (!gest) return;
+      var d = track.scrollLeft - gest.base;
+      if (Math.abs(d) > gest.step + 1) track.scrollLeft = gest.base + (d > 0 ? gest.step : -gest.step);
+      clearTimeout(gestTimer); gestTimer = setTimeout(function () { gest = null; }, 350);
+    }, { passive: true });
     track.addEventListener('click', function (e) {
       if (window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing')) return;
       var c = e.target && e.target.closest ? e.target.closest('.elan-smartcard') : null;
@@ -786,7 +795,7 @@
   /* A group of cards made together: the cards that name a group in `group` are gathered, in the order they have on the page, into one box at the place of the first of them. A grid is `rows` rows
      (so ceil(cards / rows) columns), a strip one row that scrolls. Each card keeps its own picture and its own place in the page's order; the width is the box's and the shape is the card's own
      saved size if it has one, else the one the group was made with, else the card's usual 4:3. Everything done here is undone with the rows (unrows), and a card that leaves the page takes an empty box with it. */
-  var CAROUSELS = ['focus', 'hero', 'center'], CAROUSEL_SHAPE = { focus: '4 / 3', hero: '4 / 5', center: '3 / 2' };   // the shape each carousel is drawn in until the owner picks another size
+  var CAROUSELS = ['focus', 'hero', 'center'], CAROUSEL_SHAPE = { focus: '3 / 2', hero: '4 / 5', center: '16 / 9' };   // the shape each carousel is drawn in until the owner picks another size
   function buildGroups(rebuild) {
     var main = document.getElementById('main'), defs = (design && design.groups) || {};
     if (!main || (document.body.classList.contains('inner') && !rebuild) || !Object.keys(defs).length) return;

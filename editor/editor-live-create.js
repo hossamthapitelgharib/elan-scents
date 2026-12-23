@@ -102,7 +102,7 @@
   var CAROUSEL_HELP = {
     focus: 'الكارت اللي في النص كبير وواضح واسمه عليه، وجنبيه كروت أصغر ومموّهة، وتحتها نقطة لكل كارت.',
     hero: 'الكارت اللي في النص كبير باسمه وزر «تسوّق الآن»، وجنبيه كروت أقصر ظاهر جزء منها، وتحتها نقطة لكل كارت.',
-    center: 'صورة في النص بجوانب مموّهة وأسهم على الحافتين، واسم الكارت تحتها، وتحتها نقطة لكل كارت.'
+    center: 'صورة صغيرة في النص بجوانب مموّهة على الحافتين، واسم الكارت تحتها، وتحتها نقطة لكل كارت.'
   };
   function clampPer(v) { var n = Math.round(+v); return n >= 1 ? Math.min(PER_MAX, n) : 1; }
   /* The way the perfumes are laid out, as the design stores it: { layout, per }. A single row has no per (it holds every card). */
