@@ -15,6 +15,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const workflow = read('.github/workflows/db-copy-oneoff.yml');
 const script = read('scripts/db-copy/copy.sh');
 const verify = read('scripts/db-copy/verify.sql');
+const mirror = read('scripts/db-copy/mirror-privileges.sql');
 const scriptLines = script.split('\n');
 
 test('the workflow runs by hand only and uploads nothing', () => {
@@ -61,7 +62,7 @@ test('it may only write to the new database the owner named, never to the old on
   assert.match(script, /\[ "\$\(ref_of "\$NEW_DB_URL"\)" = "\$NEW_REF" \] \|\| fail/);
   // the old database is read with select and the compare file only
   for (const line of scriptLines.filter((l) => /\bold_sql\b/.test(l) && !/^\s*old_sql\(\)/.test(l))) {
-    assert.match(line, /\bselect\b|verify\.sql/, `old_sql must only read: ${line.trim()}`);
+    assert.match(line, /\bselect\b|verify\.sql|mirror-privileges\.sql/, `old_sql must only read: ${line.trim()}`);
   }
   for (const line of scriptLines.filter((l) => /\$OLD_DB_URL/.test(l))) {
     assert.match(line, /psql|pg_dump|ref_of/, `the old connection string only goes to psql, pg_dump or ref_of: ${line.trim()}`);
@@ -85,4 +86,31 @@ test('the compare file only reads catalogs, counts and hashes', () => {
   assert.ok(!/\b(insert|update|delete|drop|alter|truncate|grant|revoke|create)\b/i.test(sql), 'read only');
   assert.match(sql, /query_to_xml\(format\('select count\(\*\) as c from/);
   assert.ok(!/\bselect\s+\*/i.test(sql), 'no select *');
+});
+
+test('verify names every difference and compares privileges as effective, sorted lists', () => {
+  const sql = verify.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  for (const category of ['function', 'function_acl', 'relation_acl', 'default_acl', 'row_security', 'event_trigger', 'sequence', 'columns']) {
+    assert.ok(sql.includes(`select '${category}'`), `one line per object for ${category}`);
+  }
+  assert.match(sql, /acldefault\(/, 'a null ACL is expanded to its default before comparing');
+  assert.match(sql, /order by x/, 'entries are sorted so that the order of the grants never shows as a difference');
+  // a "char" column must be cast before || (the first run failed on both databases with: operator is not unique: text || "char")
+  assert.ok(!/\|\|\s*[a-z]+\.(relkind|defaclobjtype)\b(?!::)/i.test(sql), 'cast relkind and defaclobjtype to text before ||');
+});
+
+test('repair only writes privilege statements, only to the new database, and only after the old one was read', () => {
+  const body = mirror.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n');
+  assert.ok(!/\b(insert|update|delete|drop|truncate|create)\b/i.test(body), 'the generator holds no data statement');
+  const bare = body.replace(/'[^']*'/g, "''"); // the ; inside the generated text is not a statement end
+  for (const stmt of bare.split(';').map((x) => x.trim()).filter(Boolean)) {
+    assert.match(stmt, /^(set search_path|select)\b/i, `the generator only selects: ${stmt.slice(0, 60)}`);
+  }
+  assert.match(script, /fail "the generated file holds something other than privilege statements/);
+  assert.match(script, /new_sql -f "\$WORK\/mirror\.sql"/);
+  assert.ok(!/old_sql -f "\$WORK\/mirror\.sql"/.test(script), 'the generated statements never go to the old database');
+  for (const mode of ['verify', 'repair']) {
+    assert.match(script, new RegExp(`\\b${mode}\\) do_${mode} ;;`));
+    assert.match(workflow, new RegExp(`options: \\[[^\\]]*\\b${mode}\\b`));
+  }
 });

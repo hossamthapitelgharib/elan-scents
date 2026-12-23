@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check = read only | copy = copy everything into the empty new database | reset = empty the new database to try again"
+        description: "check = read only | copy = copy everything into the empty new database | verify = read only compare, names every difference | repair = make the privileges of the new database equal to the old one | reset = empty the new database to try again"
         type: choice
-        options: [check, copy, reset]
+        options: [check, copy, verify, repair, reset]
         default: check
       new_ref:
         description: "Reference of the NEW project (the part of its address before .supabase.co)"

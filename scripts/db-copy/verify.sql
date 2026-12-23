@@ -1,23 +1,37 @@
 -- Compares two databases for scripts/db-copy/copy.sh without reading any customer data: counts, names and hashes of
 -- definitions only. Every row is category|key|value. Run it on both databases and diff the output.
-select 'relations', n.nspname || '.' || c.relkind, count(*)::text
+-- One line per object (a table, a function, a policy group...) so that a difference NAMES what differs.
+-- Privileges are compared as the EFFECTIVE list (a null ACL is expanded to its default and the entries are sorted),
+-- so the order in which grants were made never shows up as a difference.
+
+set search_path = pg_catalog;
+
+select 'relations', n.nspname || '.' || c.relkind::text, count(*)::text
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where n.nspname in ('public', 'private', 'supabase_migrations') and c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
 group by n.nspname, c.relkind order by 2;
 
-select 'columns', table_schema,
-  md5(string_agg(table_name || '.' || column_name || ':' || data_type || ':' || is_nullable || ':' || coalesce(column_default, ''), ',' order by table_name, ordinal_position))
-from information_schema.columns where table_schema in ('public', 'private', 'supabase_migrations') group by table_schema order by 2;
+select 'columns', c.table_schema || '.' || c.table_name,
+  md5(string_agg(c.column_name || ':' || c.data_type || ':' || c.is_nullable || ':' || coalesce(c.column_default, ''), ',' order by c.ordinal_position))
+from information_schema.columns c where c.table_schema in ('public', 'private', 'supabase_migrations') group by c.table_schema, c.table_name order by 2;
 
-select 'functions', n.nspname || ':' || count(*)::text,
-  md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text))
+select 'function', p.oid::regprocedure::text, md5(pg_get_functiondef(p.oid))
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-where n.nspname in ('public', 'private') and p.prokind in ('f', 'p') group by n.nspname order by 2;
+where n.nspname in ('public', 'private') and p.prokind in ('f', 'p') order by 2;
 
-select 'function_privileges', n.nspname,
-  md5(string_agg(p.oid::regprocedure::text || ':' || coalesce(p.proacl::text, 'default'), ',' order by p.oid::regprocedure::text))
+select 'function_acl', p.oid::regprocedure::text,
+  (select string_agg(x, ',' order by x) from (
+     select (case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end) || ':' || a.privilege_type || (case when a.is_grantable then '*' else '' end) as x
+     from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a) s)
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-where n.nspname in ('public', 'private') and p.prokind in ('f', 'p') group by n.nspname order by 2;
+where n.nspname in ('public', 'private') and p.prokind in ('f', 'p') order by 2;
+
+select 'relation_acl', c.oid::regclass::text || ':' || c.relkind::text,
+  (select string_agg(x, ',' order by x) from (
+     select (case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end) || ':' || a.privilege_type || (case when a.is_grantable then '*' else '' end) as x
+     from aclexplode(coalesce(c.relacl, acldefault((case when c.relkind = 'S' then 's' else 'r' end)::"char", c.relowner))) a) s)
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname in ('public', 'private', 'supabase_migrations') and c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') order by 2;
 
 select 'policies', schemaname || ':' || count(*)::text,
   md5(string_agg(tablename || '.' || policyname || ':' || permissive || ':' || array_to_string(roles, ',') || ':' || cmd || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), '|' order by tablename, policyname))
@@ -34,24 +48,26 @@ from pg_indexes where schemaname in ('public', 'private', 'supabase_migrations')
 select 'views', schemaname || ':' || count(*)::text, md5(string_agg(viewname || ':' || definition, '|' order by viewname))
 from pg_views where schemaname in ('public', 'private') group by schemaname order by 2;
 
-select 'table_grants', table_schema,
-  md5(string_agg(table_name || ':' || grantee || ':' || privilege_type, ',' order by table_name, grantee, privilege_type))
-from information_schema.role_table_grants
-where table_schema in ('public', 'private') and grantee in ('anon', 'authenticated', 'service_role') group by table_schema order by 2;
-
 select 'column_grants', n.nspname, md5(string_agg(c.relname || '.' || a.attname || ':' || a.attacl::text, ',' order by c.relname, a.attname))
 from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
 where a.attacl is not null and n.nspname in ('public', 'private') group by n.nspname order by 2;
 
 select 'schema_acl', nspname, coalesce(nspacl::text, '') from pg_namespace where nspname in ('public', 'private', 'supabase_migrations') order by 2;
 
-select 'default_acl', coalesce(n.nspname, '*') || ':' || pg_get_userbyid(d.defaclrole) || ':' || d.defaclobjtype, d.defaclacl::text
+select 'default_acl', coalesce(n.nspname, '*') || ':' || pg_get_userbyid(d.defaclrole) || ':' || d.defaclobjtype::text,
+  (select string_agg(x, ',' order by x) from (
+     select (case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end) || ':' || a.privilege_type || (case when a.is_grantable then '*' else '' end) as x
+     from aclexplode(d.defaclacl) a) s)
 from pg_default_acl d left join pg_namespace n on n.oid = d.defaclnamespace order by 2;
 
-select 'row_security', n.nspname,
-  (count(*) filter (where c.relrowsecurity))::text || '/' || (count(*) filter (where c.relforcerowsecurity))::text || '/' || count(*)::text
+select 'event_trigger', evtname, evtevent || ':' || evtfoid::regprocedure::text || ':' || evtenabled::text from pg_event_trigger order by 2;
+
+select 'row_security', n.nspname || '.' || c.relname, c.relrowsecurity::text || '/' || c.relforcerowsecurity::text
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-where c.relkind in ('r', 'p') and n.nspname in ('public', 'private') group by n.nspname order by 2;
+where c.relkind in ('r', 'p') and n.nspname in ('public', 'private') order by 2;
+
+select 'sequence', schemaname || '.' || sequencename, coalesce(last_value::text, '')
+from pg_sequences where schemaname in ('public', 'private', 'supabase_migrations') order by 2;
 
 select 'rows', table_schema || '.' || table_name,
   (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text

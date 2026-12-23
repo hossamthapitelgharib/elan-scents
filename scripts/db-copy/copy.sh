@@ -8,10 +8,13 @@
 # lines only: never a row, never a connection string. Do not turn on shell tracing, do not print a dump file and do not
 # upload artifacts; tests/db-copy-oneoff.test.js fails if any of these appear.
 #
-# usage: copy.sh check|copy|reset      env: OLD_DB_URL NEW_DB_URL NEW_REF
-#   check  read only: connects to both databases and prints counts
-#   copy   copies structure, accounts, data, cron jobs, buckets and policies into the (empty) new database, then compares
-#   reset  empties the new database so that copy can be tried again
+# usage: copy.sh check|copy|verify|repair|reset      env: OLD_DB_URL NEW_DB_URL NEW_REF
+#   check   read only: connects to both databases and prints counts
+#   copy    copies structure, accounts, data, cron jobs, buckets and policies into the (empty) new database, then compares
+#   verify  read only: compares the two databases object by object and names every difference
+#   repair  makes the privileges of the new database equal to the old one (pg_dump never revokes what a new project hands
+#           out by default), then compares again; it writes to the NEW database only
+#   reset   empties the new database so that copy can be tried again
 set -uo pipefail
 
 OLD_REF="sbgdtuqfrnfeggkwqtrw"
@@ -91,6 +94,46 @@ SQL
   show_errors reset "$WORK/reset.err"
 }
 
+# Runs verify.sql on both databases and prints either "match" or the differing lines (< old, > new).
+# Returns 1 when they differ.
+do_compare() {
+  echo "== compare =="
+  old_sql -f "$HERE/verify.sql" > "$WORK/old.txt" 2> "$WORK/old-verify.err"
+  new_sql -f "$HERE/verify.sql" > "$WORK/new.txt" 2> "$WORK/new-verify.err"
+  show_errors "verify old" "$WORK/old-verify.err"
+  show_errors "verify new" "$WORK/new-verify.err"
+  if diff -q "$WORK/old.txt" "$WORK/new.txt" > /dev/null; then
+    echo "RESULT: the two databases match ($(wc -l < "$WORK/old.txt" | tr -d ' ') checks)"
+    return 0
+  fi
+  echo "RESULT: differences ($(diff "$WORK/old.txt" "$WORK/new.txt" | grep -c '^[<>]') line(s); < is the old database, > the new one):"
+  diff "$WORK/old.txt" "$WORK/new.txt" | grep '^[<>]' | cut -c1-400 | head -300
+  return 1
+}
+
+do_verify() {
+  do_check
+  do_compare
+}
+
+do_repair() {
+  echo "== before the repair =="
+  do_compare
+  echo "== repair: privileges of the NEW database set to what the old one has =="
+  old_sql -f "$HERE/mirror-privileges.sql" > "$WORK/mirror.sql" 2> "$WORK/mirror-gen.err"
+  show_errors "generate (old, read only)" "$WORK/mirror-gen.err"
+  echo "statements generated: $(wc -l < "$WORK/mirror.sql" | tr -d ' ')"
+  [ -s "$WORK/mirror.sql" ] || fail "nothing was generated: refusing to touch the new database"
+  # nothing but privilege statements may ever reach the new database from this step
+  if grep -qvE '^(revoke all on (table|sequence|function|procedure) |grant [A-Z]+ on (table|sequence|function|procedure) |alter default privileges for role postgres in schema public (revoke all|grant [A-Z]+) on (tables|sequences|functions) )' "$WORK/mirror.sql"; then
+    fail "the generated file holds something other than privilege statements: refusing to apply it"
+  fi
+  new_sql -f "$WORK/mirror.sql" > /dev/null 2> "$WORK/mirror.err"
+  show_errors "apply (new)" "$WORK/mirror.err"
+  echo "== after the repair =="
+  do_compare
+}
+
 do_copy() {
   do_check
 
@@ -157,22 +200,14 @@ do_copy() {
   new_sql -f "$WORK/realtime.sql" > /dev/null 2> "$WORK/realtime.err"
   show_errors realtime "$WORK/realtime.err"
 
-  echo "== compare =="
-  old_sql -f "$HERE/verify.sql" > "$WORK/old.txt" 2> "$WORK/old-verify.err"
-  new_sql -f "$HERE/verify.sql" > "$WORK/new.txt" 2> "$WORK/new-verify.err"
-  show_errors "verify old" "$WORK/old-verify.err"
-  show_errors "verify new" "$WORK/new-verify.err"
-  if diff -q "$WORK/old.txt" "$WORK/new.txt" > /dev/null; then
-    echo "RESULT: the two databases match ($(wc -l < "$WORK/old.txt" | tr -d ' ') checks)"
-  else
-    echo "RESULT: differences (lines starting with < are the old database, > the new one):"
-    diff "$WORK/old.txt" "$WORK/new.txt" | head -80
-  fi
+  do_compare
 }
 
 case "$MODE" in
   check) do_check ;;
   copy) do_copy ;;
+  verify) do_verify ;;
+  repair) do_repair ;;
   reset) do_reset ;;
-  *) fail "mode must be check, copy or reset" ;;
+  *) fail "mode must be check, copy, verify, repair or reset" ;;
 esac
