@@ -58,19 +58,27 @@
     '.elan-pager-dot{width:8px;height:8px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(138,94,12,.28);cursor:pointer;transition:background-color .2s,width .2s,border-radius .2s}',
     '.elan-pager-dot[aria-current="true"]{width:22px;border-radius:4px;background:#c8962a}',
     /* The three carousels (owner, 2026-12-15, from the screenshots of a reference site: «كاروسيل التركيز بجوانب مضبّبة» = focus, «كاروسيل الكارت البطل» = hero, «صورة مركزية باسمها أسفلها» = center).
-       One card is in the middle at its full size; the cards at its sides are smaller (and blurred in focus and center, shorter in hero) and peek in from the edges; a swipe is one card (snap, stop always),
-       a tap on a side card brings it to the middle, a dot for each card, and round arrows at the edges. The card in the middle is `.is-active` (wireCarousel); the states are switched, not tweened with
-       the scroll, so a swipe costs a class change and not a blur recomputed on every frame. The box runs edge to edge so the side cards come out of the screen's edge. The width is the card's (--fw) and
-       the track's side padding is what leaves the first and the last card in the middle. */
+       Common to the three: one card is in the middle and is `.is-active` (wireCarousel); a swipe is one card (snap, stop always), a tap on a side card brings it to the middle, a dot for each card, and round
+       arrows at the edges; the states are switched, not tweened with the scroll, so a swipe costs a class change and not a blur recomputed on every frame. The box runs edge to edge so the side cards come
+       out of the screen's edge. The width is the card's (--fw) and the track's side padding is what leaves the first and the last card in the middle.
+       **They must NOT look alike** (owner, 2026-12-23: «التلاتة الأخيرين بيعملوا نفس الشيء، كارت كبير في النص والطرفين صغيرين»): each is its own picture, told apart by what the neighbours are, not by a number.
+         focus  — the neighbours are SMALLER (.8), SOFT (a real blur) and fade into the page at the screen's edges (a mask): a card in a mist.
+         hero   — ONE card that fills the width (86vw, the tallest); the neighbours are NOT smaller: they are the same card, sharp, dimmed, and only a sliver of each shows past the edge: a deck being turned.
+         center — NO card is bigger: a row of equal, small pictures, the neighbours dimmed right down and whole, the one in the middle lit with its name under it: a shelf with one thing picked up.
+       The variables: --fw the card's width, --car-small the neighbours' scale, --car-blur their blur, --car-fade their opacity. */
     '.elan-car{position:relative;max-width:none;padding-inline:0}',
-    '.elan-group-focus{--fw:min(300px,66vw);--car-blur:2.5px;--car-small:.84 .84}',
-    '.elan-group-hero{--fw:min(340px,76vw);--car-blur:0px;--car-small:.94 .8}',
-    '.elan-group-center{--fw:min(460px,74vw);--car-blur:3px;--car-small:.86 .86}',
+    '.elan-group-focus{--fw:min(290px,62vw);--car-blur:5px;--car-small:.8 .8;--car-fade:.62}',
+    '.elan-group-hero{--fw:min(480px,86vw);--car-blur:0px;--car-small:1 1;--car-fade:.5}',
+    '.elan-group-center{--fw:min(250px,60vw);--car-blur:0px;--car-small:1 1;--car-fade:.34}',
     '.elan-car-track{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--cg,16px);overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:14px;padding-inline:calc((100% - var(--fw)) / 2)}',
     '.elan-car-track::-webkit-scrollbar{display:none}',
-    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:.82;filter:blur(var(--car-blur));transition:scale .3s ease,opacity .3s ease,filter .3s ease}',
+    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:var(--car-fade,.82);filter:blur(var(--car-blur));transition:scale .3s ease,opacity .3s ease,filter .3s ease}',
     '.elan-car-track>.is-active{scale:1;opacity:1;filter:none}',
     'html.elan-editing .elan-car-track>*{filter:none}',
+    /* focus: the track melts into the page at both edges (the middle 86% is solid, so the card in front is never touched); hero: the next card is only a sliver, so the gap is short */
+    '.elan-group-focus .elan-car-track{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)}',
+    'html.elan-editing .elan-group-focus .elan-car-track{-webkit-mask-image:none;mask-image:none}',
+    '.elan-group-hero .elan-car-track{gap:10px}',
     '.elan-car .elan-pager-dots{padding-top:2px}',
     '.elan-car-arrow{position:absolute;z-index:3;width:38px;height:38px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.95);color:#8a5e0c;box-shadow:0 0 0 1px rgba(200,150,42,.5),0 2px 8px rgba(60,40,10,.18);cursor:pointer;transform:translateY(-50%);transition:opacity .2s}',
     '.elan-car-arrow[disabled]{opacity:.35;cursor:default}',

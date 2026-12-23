@@ -616,3 +616,22 @@ test('ملاحظات المالك 22 ديسمبر 2026: الصور المدمج�
   assert.match(core, /a\[href\^="#"\]/, 'a link to a place on the page adds no entry of its own');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'back-trail.chromium.js')), 'its browser test is there');
 });
+
+test('ملاحظات المالك 23 ديسمبر 2026: الكاروسيلات الثلاثة (التركيز والبطل والمركزية) لا تتشابه، لكلٍّ منها جيرانه وحوافه', () => {
+  const layer = read('design-layer.js');
+  const vars = (mode) => (layer.match(new RegExp("\\.elan-group-" + mode + "\\{([^}]*)\\}")) || [])[1] || '';
+  const num = (v, name) => parseFloat((v.match(new RegExp('--' + name + ':([\\d.]+)')) || [])[1]);
+  const focus = vars('focus'), hero = vars('hero'), center = vars('center');
+  assert.match(focus, /--car-small:\.[0-9]+ \.[0-9]+/, 'focus: the neighbours are smaller');
+  assert.ok(num(focus, 'car-blur') >= 3, 'focus: and really blurred, not a hint of it (' + focus + ')');
+  assert.match(hero, /--car-small:1 1/, 'hero: the neighbours are NOT smaller, only a sliver of them shows');
+  assert.match(center, /--car-small:1 1/, 'center: nobody is bigger, a row of equal pictures');
+  assert.ok(num(center, 'car-fade') < num(hero, 'car-fade') && num(center, 'car-fade') <= 0.4, 'center: its neighbours are dimmed right down, more than the hero\'s next card');
+  assert.match(hero, /--fw:min\((\d+)px,86vw\)/, 'hero: one card nearly the width of the screen');
+  assert.ok(+hero.match(/--fw:min\((\d+)px/)[1] >= +focus.match(/--fw:min\((\d+)px/)[1] * 1.4 && +hero.match(/--fw:min\((\d+)px/)[1] >= +center.match(/--fw:min\((\d+)px/)[1] * 1.4, 'and by far the widest of the three');
+  assert.match(layer, /\.elan-group-focus \.elan-car-track\{-webkit-mask-image:linear-gradient\(90deg,transparent 0,#000 \d+%,#000 \d+%,transparent 100%\)/, 'focus: the track melts into the page at both edges');
+  assert.match(layer, /html\.elan-editing \.elan-group-focus \.elan-car-track\{-webkit-mask-image:none/, 'and the editor shows the edges whole');
+  assert.doesNotMatch(layer, /\.elan-group-(hero|center) \.elan-car-track\{[^}]*mask-image/, 'only focus melts at the edges');
+  assert.match(layer, /opacity:var\(--car-fade,\.82\)/, 'the neighbours\' paleness is each mode\'s own variable');
+  assert.ok(fs.readFileSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js'), 'utf8').includes('the three do not look alike'), 'and a browser test compares the three side by side');
+});

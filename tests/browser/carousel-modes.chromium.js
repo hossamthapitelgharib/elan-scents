@@ -1,8 +1,9 @@
 'use strict';
 /* Owner, 2026-12-15 (screenshots of another store's pages): three more ways to show a group of cards, named in Arabic in «طريقة العرض» of «إنشاء سيكشن» / «إنشاء إعلان عطر» / «تعديل المحتوى»:
-   - `focus`  «كاروسيل التركيز بجوانب مضبّبة»: the card in the middle is big and sharp with its name on it, the neighbours smaller and blurred;
-   - `hero`   «كاروسيل الكارت البطل»: the card in the middle is big with its name and a «تسوّق الآن» button, the neighbours shorter and part of them seen;
-   - `center` «صورة مركزية باسمها أسفلها»: a picture in the middle with blurred sides and arrows on the edges, its name under it.
+   - `focus`  «كاروسيل التركيز بجوانب مضبّبة»: the card in the middle is sharp with its name on it, the neighbours SMALLER and BLURRED and melting into the page at the screen's edges;
+   - `hero`   «كاروسيل الكارت البطل»: ONE card nearly the width of the screen with its name and a «تسوّق الآن» button; the neighbours are the same size, sharp and paler, and only a sliver of each shows;
+   - `center` «صورة مركزية باسمها أسفلها»: a row of equal small pictures, the neighbours whole but dimmed right down, the one in the middle lit with its name under it.
+   They must not look alike (owner, 2026-12-23: «التلاتة الأخيرين بيعملوا نفس الشيء، كارت كبير في النص والطرفين صغيرين»): see the test «the three do not look alike».
    All three are one card to a stop (a swipe never skips), a dot for every card, arrows, and a tap on a side card brings it to the middle (a tap on the middle one opens it as before).
    The cards stay the group's members (own block, own size, own place in `order`); the box holds the track, the dots and the two arrows; 80px above the box and under its dots like every other row. */
 const test = require('node:test');
@@ -98,7 +99,7 @@ const read = (page) => page.evaluate(() => {
   const seen = (n) => { const r = n.getBoundingClientRect(); return { top: r.top + scrollY + L.airOf(n, true), bottom: r.bottom + scrollY - L.airOf(n, false) }; };
   const arrow = (c) => { const a = box.querySelector(':scope > .' + c); return a ? { disabled: a.disabled, hidden: a.hidden, label: a.getAttribute('aria-label'), x: a.getBoundingClientRect().left + a.getBoundingClientRect().width / 2 } : null; };
   return {
-    boxClass: box.className, boxKids: Array.from(box.children).map((c) => c.className), dir: getComputedStyle(track).direction, trackW: t.width, scrollLeft: track.scrollLeft, cards,
+    boxClass: box.className, masked: (() => { const cs = getComputedStyle(track); return [cs.maskImage, cs.webkitMaskImage].some((v) => v && v !== 'none'); })(), boxKids: Array.from(box.children).map((c) => c.className), dir: getComputedStyle(track).direction, trackW: t.width, scrollLeft: track.scrollLeft, cards,
     dots: Array.from(dots.children).map((d) => d.getAttribute('aria-current')), dotsHidden: dots.hidden, labels: Array.from(dots.children).map((d) => d.getAttribute('aria-label')), activeAttr: box.getAttribute('data-elan-active'),
     prev: arrow('elan-car-prev'), next: arrow('elan-car-next'),
     mine: seen(box), before: i > 0 ? seen(units[i - 1]) : null, after: units[i + 1] ? seen(units[i + 1]) : null, gapY: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--elan-gap-y')),
@@ -108,10 +109,11 @@ const read = (page) => page.evaluate(() => {
 const front = (m) => m.cards.findIndex((c) => c.active);
 const settle = (page, ms) => H.settled(page, () => { const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'); return Math.round(t.scrollLeft); }, null, { quietMs: ms || 350, timeout: 6000 });
 
+const blurred = (f) => /blur\((?!0(px)?\))/.test(f);   // `blur(0px)` is how a sharp neighbour is written, it blurs nothing
 const near = (a, b, why, tol) => assert.ok(Math.abs(a - b) <= (tol || 2), why + ': ' + a + ' vs ' + b);
 
 for (const mode of MODES) for (const size of H.WIDTHS) {
-  test(mode + ' at ' + size.width + 'px: ' + NAMES[mode] + ' — a track, a dot for each card, two arrows, the first card in the middle and in front, the others smaller; 80px above and below like every row', async () => {
+  test(mode + ' at ' + size.width + 'px: ' + NAMES[mode] + ' — a track, a dot for each card, two arrows, the first card in the middle and in front, each mode with its own neighbours; 80px above and below like every row', async () => {
     const { context, page, errors } = await openCar(size, mode);
     try {
       const m = await read(page);
@@ -126,16 +128,45 @@ for (const mode of MODES) for (const size of H.WIDTHS) {
       assert.deepEqual(m.labels, ['الكارت 1 من 3', 'الكارت 2 من 3', 'الكارت 3 من 3'], 'each dot says which card it is');
       assert.equal(front(m), 0, 'the first card is the one in front');
       near(m.cards[0].mid, 0, 'and it is in the middle of the track');
-      assert.ok(m.cards[1].w < m.cards[0].w - 8 && m.cards[2].w < m.cards[0].w - 8, 'the others are smaller: ' + JSON.stringify(m.cards.map((c) => Math.round(c.w))));
       assert.equal(m.cards[0].blur, 'none', 'the one in front is sharp');
       assert.ok(m.cards[0].opacity === 1 && m.cards[1].opacity < 1, 'and the others a little paler');
-      if (mode !== 'hero') assert.match(m.cards[1].blur, /blur/, 'the neighbours are blurred');
+      const widths = m.cards.map((c) => Math.round(c.w));
+      if (mode === 'focus') {
+        assert.ok(m.cards[1].w < m.cards[0].w - 8 && m.cards[2].w < m.cards[0].w - 8, 'focus: the neighbours are smaller: ' + JSON.stringify(widths));
+        assert.ok(blurred(m.cards[1].blur), 'focus: and blurred (' + m.cards[1].blur + ')'); assert.equal(m.masked, true, 'focus: and the track melts into the page at both edges');
+      } else {
+        assert.ok(Math.abs(m.cards[1].w - m.cards[0].w) <= 1 && Math.abs(m.cards[2].w - m.cards[0].w) <= 1, mode + ': the neighbours are NOT smaller, a card is a card: ' + JSON.stringify(widths));
+        assert.ok(!blurred(m.cards[1].blur), mode + ': and they are sharp (only focus blurs): ' + m.cards[1].blur); assert.equal(m.masked, false, mode + ': nothing melts at the edges (only focus does)');
+      }
+      if (mode === 'center') assert.ok(m.cards[1].opacity <= 0.4, 'center: the neighbours are dimmed right down (' + m.cards[1].opacity + ')');
+      if (mode === 'hero') assert.ok(m.cards[1].opacity >= 0.4 && m.cards[1].opacity <= 0.7, 'hero: the next card is a paler card, not a ghost (' + m.cards[1].opacity + ')');
       assert.equal(m.prev.disabled, true, 'nothing before the first card'); assert.equal(m.next.disabled, false, 'something after it');
       near(m.mine.top - m.before.bottom, m.gapY, 'the room above the carousel'); near(m.after.top - m.mine.bottom, m.gapY, 'the room under it', 2.5);
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   });
 }
+
+test('the three do not look alike: the front card, the neighbours and the edges are different in each (owner, 23 Dec: «بيعملوا نفس الشيء، كارت كبير في النص والطرفين صغيرين»)', async () => {
+  for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
+    const seen = {};
+    for (const mode of MODES) {
+      const { context, page, errors } = await openCar(size, mode);
+      try {
+        const m = await read(page), f = m.cards[0], n = m.cards[1];
+        seen[mode] = { front: f.w, side: Math.round(n.w / f.w * 100), blur: blurred(n.blur), fade: Math.round(n.opacity * 100), masked: m.masked, button: f.stShown, nameUnder: f.nameBox.top > f.h - 2 };
+        assert.deepEqual(errors, []);
+      } finally { await context.close(); }
+    }
+    const look = (k) => [seen[k].side, seen[k].blur, seen[k].fade, seen[k].masked].join('/');
+    assert.equal(new Set(MODES.map(look)).size, 3, size.name + ': three different neighbour looks: ' + JSON.stringify(seen));
+    assert.ok(seen.hero.front >= seen.center.front * 1.3 && seen.hero.front >= seen.focus.front * 1.25, size.name + ': the hero card is by far the widest: ' + JSON.stringify(MODES.map((k) => Math.round(seen[k].front))));
+    assert.ok(seen.focus.side < 90 && seen.hero.side === 100 && seen.center.side === 100, size.name + ': only focus makes the neighbours smaller');
+    assert.ok(seen.center.fade < seen.hero.fade, size.name + ': the shelf of center is paler than the next card of hero');
+    assert.deepEqual(MODES.filter((k) => seen[k].masked), ['focus'], 'only focus melts at the edges');
+    assert.deepEqual(MODES.filter((k) => seen[k].button), ['hero'], 'only hero has the button'); assert.deepEqual(MODES.filter((k) => seen[k].nameUnder), ['center'], 'only center has its name under the picture');
+  }
+});
 
 test('the name: on the front card in focus and hero (with «تسوّق الآن» in hero), under the picture in center — and only the front card has it', async () => {
   for (const mode of MODES) {
