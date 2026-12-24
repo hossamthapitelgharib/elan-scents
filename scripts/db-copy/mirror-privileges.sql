@@ -28,6 +28,18 @@ where n.nspname in ('public', 'private', 'supabase_migrations') and c.relkind in
   and a.grantee <> c.relowner
   and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated', 'service_role'));
 
+-- column privileges (the storefront reads brands, stores and store_products by column): REVOKE ALL ON TABLE above removes
+-- the column privileges that pg_dump had restored, so they are set again from the old database after it
+select format('grant %s (%s) on table %s to %s%s;', a.privilege_type, quote_ident(t.attname), t.oid::regclass,
+  case when a.grantee = 0 then 'public' else quote_ident(pg_get_userbyid(a.grantee)) end,
+  case when a.is_grantable then ' with grant option' else '' end)
+from (select c.oid, c.relkind, n.nspname, at.attname, at.attacl
+      from pg_attribute at join pg_class c on c.oid = at.attrelid join pg_namespace n on n.oid = c.relnamespace
+      where at.attacl is not null and not at.attisdropped and at.attnum > 0) t,
+  lateral aclexplode(t.attacl) a
+where t.nspname in ('public', 'private', 'supabase_migrations') and t.relkind in ('r', 'p', 'v', 'm', 'f')
+  and (a.grantee = 0 or pg_get_userbyid(a.grantee) in ('anon', 'authenticated', 'service_role'));
+
 -- functions and procedures
 select format('revoke all on %s %s from public, anon, authenticated, service_role;',
   case when p.prokind = 'p' then 'procedure' else 'function' end, p.oid::regprocedure)

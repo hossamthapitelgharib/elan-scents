@@ -139,7 +139,7 @@ apply_mirror() {
   echo "statements generated: $(wc -l < "$WORK/mirror.sql" | tr -d ' ')"
   [ -s "$WORK/mirror.sql" ] || fail "nothing was generated: refusing to touch the new database"
   # nothing but privilege statements may ever reach the new database from this step
-  if grep -qvE '^(revoke all on (table|sequence|function|procedure) |grant [A-Z]+ on (table|sequence|function|procedure) |alter default privileges for role postgres in schema public (revoke all|grant [A-Z]+) on (tables|sequences|functions) )' "$WORK/mirror.sql"; then
+  if grep -qvE '^(revoke all on (table|sequence|function|procedure) |grant [A-Z]+ on (table|sequence|function|procedure) |grant [A-Z]+ \("?[a-z0-9_]+"?\) on table |alter default privileges for role postgres in schema public (revoke all|grant [A-Z]+) on (tables|sequences|functions) )' "$WORK/mirror.sql"; then
     fail "the generated file holds something other than privilege statements: refusing to apply it"
   fi
   new_sql -f "$WORK/mirror.sql" > /dev/null 2> "$WORK/mirror.err"

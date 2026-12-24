@@ -125,12 +125,23 @@ test('copy sets the privileges before it compares, and only the new project\'s o
     'function_acl|public.rls_auto_enable()',
     'event_trigger|ensure_rls|',
     'row_security|public.customer_cart_revisions|',
+    'schema_acl|public|',
+    'default_acl|public:supabase_admin:',
   ], 'a new accepted difference is a decision: change this list on purpose');
-  assert.ok(!patterns.some((p) => /^(relation_acl|default_acl|policies|rows|columns)\|/.test(p)), 'privileges, policies and data are never accepted');
+  assert.ok(!patterns.some((p) => /^(relation_acl|column_grants|function_acl\|public\.(?!rls_auto_enable)|policies|rows|columns)/.test(p)), 'table, column and function privileges, policies and data are never accepted');
+  assert.ok(patterns.filter((p) => p.startsWith('default_acl|')).every((p) => p === 'default_acl|public:supabase_admin:'), 'default privileges are accepted only for supabase_admin, whom postgres cannot change');
 });
 
 test('the report is cut into annotations that fit GitHub\'s 4096-character limit', () => {
   assert.match(workflow, /pieces = pieces\[-10:\]/);
   assert.match(workflow, /> 3000/);
   assert.match(workflow, /title=db-copy %d\/%d::/);
+});
+
+test('the mirror sets the column privileges again after REVOKE ALL ON TABLE wiped them (the storefront reads by column)', () => {
+  assert.match(mirror, /grant %s \(%s\) on table %s to %s%s;/, 'column grants are generated');
+  assert.match(mirror, /aclexplode\(t\.attacl\)/, 'from the column ACL of the old database');
+  assert.ok(mirror.indexOf('grant %s (%s) on table') > mirror.indexOf("revoke all on %s %s from public, anon"), 'after the table-wide revoke');
+  assert.match(script, /grant \[A-Z\]\+ \\\(/, 'the guard in copy.sh lets column grants through');
+  assert.ok(script.indexOf("grant [A-Z]+ \\(") > -1);
 });

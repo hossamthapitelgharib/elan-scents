@@ -8,3 +8,9 @@ function_acl|public.rls_auto_enable()
 event_trigger|ensure_rls|
 # RLS is ON here and OFF in the old project; no client role has any privilege on this table in either project
 row_security|public.customer_cart_revisions|
+# the public schema comes from the template: owned by postgres, USAGE for anon / authenticated / service_role only. The old
+# project has it owned by pg_database_owner with USAGE for PUBLIC as well, so the new one is the stricter of the two
+schema_acl|public|
+# default privileges FOR ROLE supabase_admin: the role postgres is not allowed to set them (12 "permission denied" in the copy).
+# They only apply to objects supabase_admin itself creates in public; everything the platform and our migrations create is postgres's
+default_acl|public:supabase_admin:
