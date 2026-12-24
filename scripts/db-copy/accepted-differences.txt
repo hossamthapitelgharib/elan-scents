@@ -1,0 +1,10 @@
+# Differences between the old project and the new one that come from the NEW project's template, not from the copy.
+# Each line is the start of a verify.sql line (the "< " or "> " of diff is ignored). Anything not listed here is a real
+# difference. Nothing is accepted that could make the new database less protected than the old one.
+#
+# the helper that switches RLS on for every table created later, and the event trigger that calls it
+function|public.rls_auto_enable()
+function_acl|public.rls_auto_enable()
+event_trigger|ensure_rls|
+# RLS is ON here and OFF in the old project; no client role has any privilege on this table in either project
+row_security|public.customer_cart_revisions|

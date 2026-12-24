@@ -47,8 +47,10 @@ jobs:
           NEW_REF: ${{ github.event.inputs.new_ref }}
           MODE: ${{ github.event.inputs.mode }}
         run: bash scripts/db-copy/copy.sh "$MODE" 2>&1 | tee "$RUNNER_TEMP/db-copy.log"
-      # The log holds counts and terse error lines only (the script guarantees it). It is repeated as one annotation of
-      # the run so that whoever started it can read the result from the check run without opening the log.
+      # The log holds counts and terse error lines only (the script guarantees it). It is repeated as annotations of the
+      # run so that whoever started it can read the result from the check run without opening the log. GitHub cuts an
+      # annotation at 4096 characters and allows ten notices per step, so the TAIL of the log (the result) is cut into at
+      # most ten pieces on line boundaries.
       - name: Report
         if: always()
         shell: bash
@@ -56,7 +58,17 @@ jobs:
           python3 - <<'PY'
           import os
           path = os.path.join(os.environ['RUNNER_TEMP'], 'db-copy.log')
-          text = open(path, errors='replace').read()[-58000:] if os.path.exists(path) else 'no log was written'
-          text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-          print('::notice title=db-copy::' + text)
+          lines = open(path, errors='replace').read().split('\n') if os.path.exists(path) else ['no log was written']
+          pieces, cur = [], ''
+          for line in lines:
+              line = line[:600]
+              if len(cur) + len(line) + 1 > 3000 and cur:
+                  pieces.append(cur)
+                  cur = ''
+              cur += line + '\n'
+          pieces.append(cur)
+          pieces = pieces[-10:]
+          for i, piece in enumerate(pieces, 1):
+              text = piece.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+              print('::notice title=db-copy %d/%d::%s' % (i, len(pieces), text))
           PY

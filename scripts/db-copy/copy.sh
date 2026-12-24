@@ -94,32 +94,46 @@ SQL
   show_errors reset "$WORK/reset.err"
 }
 
+# The new project comes from a template that holds two things the old project never had: the function rls_auto_enable
+# and the event trigger ensure_rls (they switch RLS on for every table created later), and RLS is therefore ON for one
+# table that is OFF in the old project (it has no privileges for any client role there, so ON is stricter, not weaker).
+# These are listed in accepted-differences.txt, counted and printed apart, and never hide anything else.
+accepted_split() { # stdin: diff lines; $1 = file that receives the accepted ones; stdout: the rest
+  awk -v file="$HERE/accepted-differences.txt" -v acc="$1" '
+    BEGIN { while ((getline l < file) > 0) if (l != "" && l !~ /^#/) p[++n] = l }
+    { s = substr($0, 3); for (i = 1; i <= n; i++) if (index(s, p[i]) == 1) { print > acc; next } print }'
+}
+
 # Runs verify.sql on both databases and prints either "match" or the differing lines (< old, > new).
-# Returns 1 when they differ.
+# Returns 1 when they differ. $1 = "summary" prints the differences as counts per category only.
 do_compare() {
   echo "== compare =="
   old_sql -f "$HERE/verify.sql" > "$WORK/old.txt" 2> "$WORK/old-verify.err"
   new_sql -f "$HERE/verify.sql" > "$WORK/new.txt" 2> "$WORK/new-verify.err"
   show_errors "verify old" "$WORK/old-verify.err"
   show_errors "verify new" "$WORK/new-verify.err"
-  if diff -q "$WORK/old.txt" "$WORK/new.txt" > /dev/null; then
+  : > "$WORK/accepted.txt"
+  diff "$WORK/old.txt" "$WORK/new.txt" | grep '^[<>]' | accepted_split "$WORK/accepted.txt" > "$WORK/diff.txt"
+  local accepted rest
+  accepted="$(wc -l < "$WORK/accepted.txt" | tr -d ' ')"
+  rest="$(wc -l < "$WORK/diff.txt" | tr -d ' ')"
+  [ "$accepted" = "0" ] || echo "accepted differences from the new project's template: $accepted line(s) (see accepted-differences.txt)"
+  if [ "$rest" = "0" ]; then
     echo "RESULT: the two databases match ($(wc -l < "$WORK/old.txt" | tr -d ' ') checks)"
     return 0
   fi
-  echo "RESULT: differences ($(diff "$WORK/old.txt" "$WORK/new.txt" | grep -c '^[<>]') line(s); < is the old database, > the new one):"
-  diff "$WORK/old.txt" "$WORK/new.txt" | grep '^[<>]' | cut -c1-400 | head -300
+  echo "RESULT: differences ($rest line(s); < is the old database, > the new one):"
+  if [ "${1:-}" = "summary" ]; then
+    cut -c3- "$WORK/diff.txt" | cut -d'|' -f1 | sort | uniq -c | sort -rn
+  else
+    cut -c1-400 "$WORK/diff.txt" | head -300
+  fi
   return 1
 }
 
-do_verify() {
-  do_check
-  do_compare
-}
-
-do_repair() {
-  echo "== before the repair =="
-  do_compare
-  echo "== repair: privileges of the NEW database set to what the old one has =="
+# Sets the privileges of the NEW database (tables, sequences, functions, default privileges) to what the old one has.
+apply_mirror() {
+  echo "== privileges of the NEW database set to what the old one has =="
   old_sql -f "$HERE/mirror-privileges.sql" > "$WORK/mirror.sql" 2> "$WORK/mirror-gen.err"
   show_errors "generate (old, read only)" "$WORK/mirror-gen.err"
   echo "statements generated: $(wc -l < "$WORK/mirror.sql" | tr -d ' ')"
@@ -130,6 +144,17 @@ do_repair() {
   fi
   new_sql -f "$WORK/mirror.sql" > /dev/null 2> "$WORK/mirror.err"
   show_errors "apply (new)" "$WORK/mirror.err"
+}
+
+do_verify() {
+  do_check
+  do_compare
+}
+
+do_repair() {
+  echo "== before the repair =="
+  do_compare summary
+  apply_mirror
   echo "== after the repair =="
   do_compare
 }
@@ -200,6 +225,7 @@ do_copy() {
   new_sql -f "$WORK/realtime.sql" > /dev/null 2> "$WORK/realtime.err"
   show_errors realtime "$WORK/realtime.err"
 
+  apply_mirror
   do_compare
 }
 

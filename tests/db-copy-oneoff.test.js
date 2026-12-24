@@ -16,6 +16,7 @@ const workflow = read('.github/workflows/db-copy-oneoff.yml');
 const script = read('scripts/db-copy/copy.sh');
 const verify = read('scripts/db-copy/verify.sql');
 const mirror = read('scripts/db-copy/mirror-privileges.sql');
+const accepted = read('scripts/db-copy/accepted-differences.txt');
 const scriptLines = script.split('\n');
 
 test('the workflow runs by hand only and uploads nothing', () => {
@@ -113,4 +114,23 @@ test('repair only writes privilege statements, only to the new database, and onl
     assert.match(script, new RegExp(`\\b${mode}\\) do_${mode} ;;`));
     assert.match(workflow, new RegExp(`options: \\[[^\\]]*\\b${mode}\\b`));
   }
+});
+
+test('copy sets the privileges before it compares, and only the new project\'s own template differences are accepted', () => {
+  const copyBody = script.slice(script.indexOf('do_copy() {'), script.indexOf('case "$MODE" in'));
+  assert.ok(copyBody.lastIndexOf('apply_mirror') < copyBody.lastIndexOf('do_compare'), 'the privileges are mirrored before the final compare');
+  const patterns = accepted.split('\n').filter((l) => l && !l.startsWith('#'));
+  assert.deepEqual(patterns, [
+    'function|public.rls_auto_enable()',
+    'function_acl|public.rls_auto_enable()',
+    'event_trigger|ensure_rls|',
+    'row_security|public.customer_cart_revisions|',
+  ], 'a new accepted difference is a decision: change this list on purpose');
+  assert.ok(!patterns.some((p) => /^(relation_acl|default_acl|policies|rows|columns)\|/.test(p)), 'privileges, policies and data are never accepted');
+});
+
+test('the report is cut into annotations that fit GitHub\'s 4096-character limit', () => {
+  assert.match(workflow, /pieces = pieces\[-10:\]/);
+  assert.match(workflow, /> 3000/);
+  assert.match(workflow, /title=db-copy %d\/%d::/);
 });
