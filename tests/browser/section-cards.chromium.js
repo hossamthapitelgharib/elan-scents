@@ -39,7 +39,7 @@ const withCatalog = async (context) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
   await context.route('**/rest/v1/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.hostname !== 'sbgdtuqfrnfeggkwqtrw.supabase.co') return route.fallback();
+    if (url.hostname !== 'uvzpgctcyjjajmxgfdtf.supabase.co') return route.fallback();
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const table = url.pathname.replace('/rest/v1/', '');
     let rows = TABLES[table] || [];
@@ -49,8 +49,8 @@ const withCatalog = async (context) => {
   });
 };
 
-const PIC = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png';
-const MOV = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/bbbbbbbbbbbbbbbbbbbb.mp4';
+const PIC = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png';
+const MOV = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/bbbbbbbbbbbbbbbbbbbb.mp4';
 const blocks = (extra) => Object.assign({
   version: 1,
   blocks: [
@@ -193,7 +193,7 @@ for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
       const b = await seen(owner.page, 'x-card1');
       assert.notEqual(b.display, 'none'); assert.equal(b.outline, 'none', 'no dashed line inside the frame the editor draws'); assert.equal(b.bg, 'rgb(255, 255, 255)', 'white in the editor too: no beige'); assert.ok(b.w > 100, 'with a size of its own: ' + JSON.stringify(b));
       assert.ok(b.hw > 40, 'with its name on it: ' + JSON.stringify(b));
-      await owner.page.evaluate(() => { const L = ElanDesignLayer, d = JSON.parse(JSON.stringify(L.current())); d.blocks[0].image = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/cccccccccccccccccccc.png'; L.set(d); });
+      await owner.page.evaluate(() => { const L = ElanDesignLayer, d = JSON.parse(JSON.stringify(L.current())); d.blocks[0].image = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/cccccccccccccccccccc.png'; L.set(d); });
       await owner.page.waitForFunction(() => { const c = document.querySelector('[data-elan-id="x-card1"]'); return c && !/elan-empty|elan-plain/.test(c.className) && c.dataset.elanMedia === 'image'; }, null, { timeout: 8000 });
       const c = await seen(owner.page, 'x-card1');
       assert.ok(c.hw <= 1 && c.hh <= 1, 'with the picture on it nothing is written: not the name and not «استكشف المجموعة»: ' + JSON.stringify(c));
@@ -243,7 +243,7 @@ test('in the editor a picture goes on the card of a perfume by one click and com
     const saved = await fr.evaluate((i) => { const d = window.ElanDesign.normalize(JSON.parse(JSON.stringify(window.ElanEditMode._debug())), { strict: true }); const b = (d.design || d).blocks.filter((x) => x.id === i)[0]; return b && { kind: b.kind, image: b.image }; }, made);
     assert.deepEqual(saved, { kind: 'perfume', image: PIC });
     /* a card with a picture is not given another before it is taken off */
-    const refused = await fr.evaluate(async () => { try { await window.ElanEditMode.execute('media.place', { src: 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/cccccccccccccccccccc.png' }); return 'placing'; } catch (e) { return e.message; } });
+    const refused = await fr.evaluate(async () => { try { await window.ElanEditMode.execute('media.place', { src: 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/cccccccccccccccccccc.png' }); return 'placing'; } catch (e) { return e.message; } });
     assert.ok(refused === 'placing' || /فيه صورة|فيه فيديو/.test(refused), 'placing starts or says the card already has one: ' + refused);
     await fr.evaluate(() => { window.ElanEditMode.execute('placement.cancel', {}); });
     const removed = await fr.evaluate(async (i) => { const t = window.ElanEditTools.list().filter((x) => x.id === 'media_delete')[0]; return t.run({ id: i }); }, made);
@@ -261,7 +261,7 @@ test('in the editor a picture goes on the card of a perfume by one click and com
 test('in the editor a picture uploaded from the device lands on a card of a group, the frames carry the section and perfume names, and a refusal is said out loud', async () => {
   const { context, page, frame: fr, errors } = await openEditor({ width: 1366, height: 860 });
   try {
-    const UP = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/dddddddddddddddddddd.png';
+    const UP = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/dddddddddddddddddddd.png';
     const posted = [];
     await page.route('**/api/editor-upload', async (route) => {
       posted.push({ type: route.request().headers()['content-type'], bytes: (route.request().postDataBuffer() || Buffer.alloc(0)).length });
@@ -414,7 +414,7 @@ for (const size of H.WIDTHS) {
 test('nothing uploaded onto an element is recorded in the library (hero, section, card, banner, picture, video all say «skip»), and the picker tells the time left', async () => {
   const { context, page, errors } = await openEditor({ width: 1366, height: 860 });
   try {
-    const UP = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/eeeeeeeeeeeeeeeeeeee.png';
+    const UP = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/eeeeeeeeeeeeeeeeeeee.png';
     const sent = [];
     await page.route('**/api/editor-upload', async (route) => { sent.push(route.request().headers()['x-media-library'] || ''); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, url: UP }) }); });
     const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

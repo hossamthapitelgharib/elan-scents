@@ -2,7 +2,7 @@
 /* A made-up server for the admin panel: every /api call the panel makes is answered here with invented data, and the Supabase sign-in too.
    Used by tests/browser/admin-shell.chromium.js (against the local site) and by scripts/admin-live-check.js (against the published site from a
    GitHub runner), so both check the same screens with the same data. Nothing here reaches Supabase, a store or a real customer. */
-const SUPABASE = 'https://' + 'sbgdtuqfrnfeggkwqtrw.supabase.co';
+const SUPABASE = 'https://' + 'uvzpgctcyjjajmxgfdtf.supabase.co';
 const PAGES = ['overview', 'first-notices', 'payments', 'messages', 'customers', 'stores', 'settlements', 'claims', 'rankings', 'audit'];
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ago = mins => new Date(Date.now() - mins * 60000).toISOString();

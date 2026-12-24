@@ -131,7 +131,7 @@ function resolveRules(files, vercelConfig) {
    start downloading it before the page's own scripts run. Only links design-schema.js would accept, and none with a character that
    could break the header, are used; a design without a hero picture (or a video hero) gives no link. The editor publishes a new
    design with a commit, which runs this build again, so the link follows the design. */
-const HERO_PREFIXES = ['/assets/', 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/', '/media/'];
+const HERO_PREFIXES = ['/assets/', 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/', '/media/'];
 const HERO_IMAGE_EXT = /\.(?:jpe?g|png|webp|gif|avif)(?:[?#]|$)/i;
 const HERO_SCREENS = { mobile: '(max-width: 639px)', tablet: '(min-width: 640px) and (max-width: 1023px)', desktop: '(min-width: 1024px)' };
 function safeHeroUrl(url) {

@@ -12,7 +12,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..', '..');
 const SITE = 'https://elan.test';
 const ACCESS_KEY = 'browser-test-key-0123456789';          // a throw-away value that only this local server knows
-const SUPABASE_HOST = 'sbgdtuqfrnfeggkwqtrw.supabase.co';
+const SUPABASE_HOST = 'uvzpgctcyjjajmxgfdtf.supabase.co';
 const WIDTHS = [{ name: 'phone', width: 390, height: 844 }, { name: 'tablet', width: 820, height: 1180 }, { name: 'laptop', width: 1366, height: 768 }];
 
  function loadPlaywright() { return require('playwright'); }

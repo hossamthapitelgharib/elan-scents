@@ -35,7 +35,7 @@ async function context({ session = null } = {}) {
 
 async function mockPage(page) {
   await page.route('**/api/customer-orders*', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, sessions: [{ id: 'session-1', store_order_requests: [ORDER] }], pagination: { total: 1, hasMore: false } }) }));
-  await page.route('**/api/config', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'https://sbgdtuqfrnfeggkwqtrw.supabase.co', key: 'public-test-key', turnstile_site_key: 'test-site-key' }) }));
+  await page.route('**/api/config', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'https://uvzpgctcyjjajmxgfdtf.supabase.co', key: 'public-test-key', turnstile_site_key: 'test-site-key' }) }));
   await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js*', route => H.safeFulfill(route, {
     status: 200,
     contentType: 'application/javascript',
@@ -55,7 +55,7 @@ async function mockPage(page) {
   // The order page (phase 1 stage 1): the tracking number reserved for the draft, and which stores can take an order.
   await page.route('**/api/order-draft', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, draftId: '5b1c2d3e-4f50-4a61-8b72-9c83d4e5f607', customerNumber: 7, expiresAt: '2099-01-01T00:00:00Z' }) }));
   await page.route('**/api/store-order-readiness', route => H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, stores: {} }) }));
-  await page.route('**/sbgdtuqfrnfeggkwqtrw.supabase.co/**', async route => {
+  await page.route('**/uvzpgctcyjjajmxgfdtf.supabase.co/**', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.pathname === '/auth/v1/token') return H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify(tokenUser ? { ...CUSTOMER_SESSION, user: tokenUser } : CUSTOMER_SESSION) });
     if (url.pathname === '/auth/v1/signup') return H.safeFulfill(route, { status: 200, contentType: 'application/json', body: JSON.stringify({ id: NEW_ID, email: 'new@example.test', identities: [{ id: 'identity-1' }], confirmation_sent_at: '2026-11-10T10:00:00Z' }) });

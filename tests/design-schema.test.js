@@ -5,7 +5,7 @@ const path = require('node:path');
 const ED = require('../design-schema.js');
 
 const root = path.join(__dirname, '..');
-const MEDIA = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/a1b2.webp';
+const MEDIA = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/a1b2.webp';
 const base = () => ({ version: 1, sections: {}, order: [], blocks: [], texts: {} });
 
 test('the committed owner design is valid and retains its saved customizations', () => {
@@ -140,7 +140,7 @@ test('design files are served without caching by Railway', async () => {
 });
 
 test('inner pages accept blocks only for known page keys and keep ids unique across the site', () => {
-  const ok = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/u/a.png';
+  const ok = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/u/a.png';
   const good = ED.normalize({ version: 1, pages: { 'sec:brands': { blocks: [{ id: 'x-a', type: 'text', text: { ar: 'م' }, slot: 'bottom' }, { id: 'x-b', type: 'banner', title: { ar: 't' }, image: ok }] }, 'brand:Dior': { blocks: [{ id: 'x-c', type: 'text', text: { en: 'hi' } }] } } }, { strict: true });
   assert.ok(good.ok, JSON.stringify(good.errors));
   assert.deepEqual(good.design.pages['sec:brands'].blocks.map((b) => b.slot), ['bottom', 'top']);

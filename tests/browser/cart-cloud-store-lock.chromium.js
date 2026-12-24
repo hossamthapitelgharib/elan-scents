@@ -38,7 +38,7 @@ const CLOUD_CART = [{ storeProductId: SP.A, quantity: 1 }, { storeProductId: SP.
 async function openStore() {
   const { context } = await H.openContext(browser, server, H.WIDTHS[0]);
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
-  await context.route('**/sbgdtuqfrnfeggkwqtrw.supabase.co/**', async (route) => {
+  await context.route('**/uvzpgctcyjjajmxgfdtf.supabase.co/**', async (route) => {
     const url = new URL(route.request().url());
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (url.pathname === '/auth/v1/token') return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(SESSION) });
@@ -49,7 +49,7 @@ async function openStore() {
   const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await context.route('**/api/customer-cart', (route) => H.safeFulfill(route, route.request().method() === 'GET' ? json({ ok: true, items: CLOUD_CART, revision: 1 }) : json({ ok: true, revision: 2 })));
   await context.route('**/api/store-order-readiness', (route) => H.safeFulfill(route, json({ ok: true, stores: { [S1]: false, [S2]: true } })));
-  await context.route('**/api/config', (route) => H.safeFulfill(route, json({ url: 'https://sbgdtuqfrnfeggkwqtrw.supabase.co', key: 'public-test-key', turnstile_site_key: 'test-site-key' })));
+  await context.route('**/api/config', (route) => H.safeFulfill(route, json({ url: 'https://uvzpgctcyjjajmxgfdtf.supabase.co', key: 'public-test-key', turnstile_site_key: 'test-site-key' })));
   await context.route('https://challenges.cloudflare.com/turnstile/v0/api.js*', (route) => H.safeFulfill(route, { status: 200, contentType: 'application/javascript',
     body: "window.turnstile={render:function(holder,opts){setTimeout(function(){opts.callback('test-turnstile-token');},0);return 'test-widget';},remove:function(){}};" }));
   const page = await context.newPage();

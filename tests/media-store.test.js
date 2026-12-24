@@ -233,7 +233,7 @@ test('every list of file addresses the site accepts for a picture accepts /media
   const lists = [list(read('design-schema.js'), 'MEDIA_PREFIXES'), list(read('hero-early.js'), 'PREFIXES'), list(read('scripts/build-cloudflare.js'), 'HERO_PREFIXES')];
   for (const l of lists) assert.ok(l.includes('/media/'), l.join(' '));
   assert.deepEqual(lists[1], lists[0]); assert.deepEqual(lists[2], lists[0]);
-  assert.equal(lists[2][1], 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/', 'fetchHeroPictures reads the Supabase entry by this position');
+  assert.equal(lists[2][1], 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/', 'fetchHeroPictures reads the Supabase entry by this position');
   const schema = require('../design-schema.js');
   const picture = (image) => (schema.normalize({ version: 1, pages: { 'sec:brands': { blocks: [{ id: 'x-b', type: 'banner', title: { ar: 't' }, image }] } } }, { strict: false }).design.pages || {})['sec:brands'];
   const kept = (image) => { const page = picture(image); return !!(page && page.blocks.length && page.blocks[0].image === image); };

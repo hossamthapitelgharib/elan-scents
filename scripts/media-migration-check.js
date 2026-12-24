@@ -15,7 +15,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SUPABASE_PUBLIC = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/';
+const SUPABASE_PUBLIC = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/';
 const KEY_RE = /uploads\/\d{4}\/[0-9a-f]{20}\.(?:mp4|webm|jpg|png|webp|gif|avif)/g;
 const TIMEOUT_MS = 90000;
 

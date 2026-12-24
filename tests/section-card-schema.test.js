@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ED = require('../design-schema.js');
 
-const PIC = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png';
-const MOV = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/bbbbbbbbbbbbbbbbbbbb.mp4';
+const PIC = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png';
+const MOV = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/bbbbbbbbbbbbbbbbbbbb.mp4';
 const one = (block, strict) => ED.normalize({ version: 1, blocks: [Object.assign({ id: 'x-card1', type: 'smart', ref: 'x-ref01', style: { align: 'center', size: 'md' } }, block)], order: ['x-card1'] }, strict ? { strict: true } : undefined);
 const blockOf = (r) => ((r.design || r).blocks || [])[0];
 

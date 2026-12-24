@@ -11,7 +11,7 @@ test('media edits use style.media with an allowed picture or video URL only', ()
   assert.equal(ok.design.edits.all.hero.style.media, '/assets/hero-poster.jpg');
   assert.equal(ok.design.edits.all.card1.style.media, '/assets/hero.mp4');
   assert.equal(ED.serialize(JSON.parse(ED.serialize(ok.design))), ED.serialize(ok.design));
-  const bucket = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/a1b2.mp4';
+  const bucket = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/a1b2.mp4';
   assert.equal(ED.normalize({ version: 1, edits: { all: { hero: { style: { media: bucket } } } } }, { strict: true }).ok, true, 'a video in our storage bucket');
   for (const src of ['https://evil.example/x.png', 'https://evil.example/x.mp4', '/assets/clip.mov', '/assets/clip.avi', '/assets/clip.mp4.html', '/assets/a.html', '/assets/../secret.png', '/assets/../secret.mp4', '/assets/%2e%2e/secret.png', '/assets/a%00.png', 'javascript:alert(1)', '/assets/a.png" onerror="x', '/assets/a.mp4" autoplay onerror="x']) {
     assert.equal(ED.normalize({ version: 1, edits: { all: { hero: { style: { media: src } } } } }, { strict: true }).ok, false, src);

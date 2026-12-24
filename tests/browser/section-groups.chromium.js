@@ -33,7 +33,7 @@ const withCatalog = async (context) => {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
   await context.route('**/rest/v1/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.hostname !== 'sbgdtuqfrnfeggkwqtrw.supabase.co') return route.fallback();
+    if (url.hostname !== 'uvzpgctcyjjajmxgfdtf.supabase.co') return route.fallback();
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const table = url.pathname.replace('/rest/v1/', '');
     let rows = TABLES[table] || [];
@@ -43,7 +43,7 @@ const withCatalog = async (context) => {
   });
 };
 
-const PIC = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png';   // a card with no picture or video is empty and a visitor does not see it, so each of these carries one
+const PIC = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png';   // a card with no picture or video is empty and a visitor does not see it, so each of these carries one
 const card = (bid, ref, kind, group) => Object.assign({ id: bid, type: 'smart', ref, kind: kind || 'section', image: PIC, style: { align: 'center', size: 'md' } }, group ? { group } : {});
 /* four section cards as two rows of 1:1, then three perfume cards as a strip, between the built-in sections */
 const DESIGN = (extra) => Object.assign({

@@ -13,7 +13,7 @@ const G = require('../../editor/editor-geometry.js');
 const pw = H.loadPlaywright();
 const PHONE = H.WIDTHS.find((w) => w.name === 'phone') || H.WIDTHS[0];
 const LAPTOP = H.WIDTHS.find((w) => w.name === 'laptop') || H.WIDTHS[H.WIDTHS.length - 1];
-const PICTURE = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/fit-2to1.png';
+const PICTURE = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/fit-2to1.png';
 
 let browser, server;
 test.before(async () => { server = await H.startServer(); browser = await pw.chromium.launch({ args: ['--no-sandbox'] }); });

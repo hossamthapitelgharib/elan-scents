@@ -9,7 +9,7 @@ let browser, server;
 test.before(async () => { server = await H.startServer(); browser = await pw.chromium.launch({ args: ['--no-sandbox'] }); });
 test.after(async () => { if (browser) await browser.close(); if (server) await server.stop(); });
 
-const MEDIA = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/test/water.png';
+const MEDIA = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/test/water.png';
 const WATER = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="#1d4357"/></svg>';
 const WHITE = 'rgb(255, 255, 255)';
 const GOLD_TOP = '233, 196, 106', GOLD_FOOT = '184, 134, 27';

@@ -279,7 +279,7 @@
   function safeMediaUrl(value) {
     try {
       const url = new URL(String(value || ''), location.href);
-      return url.protocol === 'https:' && (url.origin === location.origin || url.hostname === 'sbgdtuqfrnfeggkwqtrw.supabase.co' || url.hostname === 'ik.imagekit.io');
+      return url.protocol === 'https:' && (url.origin === location.origin || url.hostname === 'uvzpgctcyjjajmxgfdtf.supabase.co' || url.hostname === 'ik.imagekit.io');
     } catch (_) { return false; }
   }
 

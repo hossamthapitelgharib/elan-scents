@@ -299,7 +299,7 @@ test('the files that belong to the table are all there, under the version the da
 test('the page policy lets the map frame and the address lookup through, and geolocation only for the site itself', () => {
   const vercel = JSON.parse(read('vercel.json'));
   const csp = JSON.stringify(vercel);
-  assert.match(csp, /connect-src 'self' https:\/\/sbgdtuqfrnfeggkwqtrw\.supabase\.co https:\/\/nominatim\.openstreetmap\.org;/);
+  assert.match(csp, /connect-src 'self' https:\/\/uvzpgctcyjjajmxgfdtf\.supabase\.co https:\/\/nominatim\.openstreetmap\.org;/);
   assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com https:\/\/www\.google\.com;/);
   for (const file of ['railway/server.js', 'scripts/build-cloudflare.js', 'cloudflare/worker-core.js']) {
     assert.match(read(file), /geolocation=\(self\)/, file); assert.doesNotMatch(read(file), /geolocation=\(\)/, file);

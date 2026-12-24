@@ -52,7 +52,7 @@ async function openEditor(size, cloud) {
   await context.route('**/api/editor-upload', async (route) => {
     const request = route.request();
     uploads.push({ folder: request.headers()['x-media-category'] || null, type: request.headers()['content-type'] });
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, url: 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png' }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, url: 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/aaaaaaaaaaaaaaaaaaaa.png' }) });
   });
   await context.route('**/api/editor-media*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: F.MEDIA.map((m) => ({ kind: m.kind, url: m.url, title: m.title })) }) }));
   await H.loginAsOwner(context, server);
@@ -294,7 +294,7 @@ test('library window: the same layout as the original, with the cloud library be
 
 /* The original window gives every row a red «حذف نهائي» beside its action. The cloud library deletes the row in Supabase after a confirm. */
 test('library window rows: each has a red «حذف نهائي» like the original, and it deletes just that cloud row after a confirm', async () => {
-  const IMG = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/x.png';
+  const IMG = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/x.png';
   const ids = { a1: '00000000-0000-4000-8000-000000000001', a2: '00000000-0000-4000-8000-000000000002', s1: '00000000-0000-4000-8000-000000000003', m1: '00000000-0000-4000-8000-000000000004' };
   const cloud = {
     archive: [{ id: ids.a1, element_id: 'el1', kind: 'banner', name: 'بانر العروض', payload: { type: 'banner', text: 'عروض' } }, { id: ids.a2, element_id: 'el2', kind: 'banner', name: 'بانر ثان', payload: { type: 'banner', text: 'ثان' } }],
@@ -399,7 +399,7 @@ test('library window: nothing that is only filler; a retry button only when the 
 /* A file name like «10964.webp» was drawn «webp.10964» in the right-to-left window (the owner's phone screenshot): the full stop between digits and
    Latin letters took the page's direction. Each name now takes the direction of its own first strong letter (CSS unicode-bidi: plaintext, the text itself is untouched), so a file name reads as written and an Arabic name still reads as Arabic. */
 test('library: a file name reads as it is written (10964.webp, not webp.10964)', async () => {
-  const IMG = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/x.png';
+  const IMG = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/x.png';
   const cloud = { archive: [], savedElements: [], media: [
     { id: '00000000-0000-4000-8000-000000000021', name: '10964.webp', src: IMG, type: 'image', category: 'image' },
     { id: '00000000-0000-4000-8000-000000000022', name: 'عطر 9424.png', src: IMG, type: 'image', category: 'image' }] };
@@ -435,7 +435,7 @@ test('library: a file name reads as it is written (10964.webp, not webp.10964)',
    The window closes, the page waits for ONE left click (hint on the page), nothing changes before it, Esc cancels, and the click point
    decides where it goes. */
 test('library: using an item waits for a left click that says where it goes; Esc cancels; nothing changes before the click', async () => {
-  const IMG = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/x.png';
+  const IMG = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/x.png';
   const cloud = {
     archive: [],
     savedElements: [{ id: '00000000-0000-4000-8000-000000000011', name: 'نص محفوظ', kind: 'text', category: 'text', payload: { format: 'elan-element-v1', element: { id: 'x-saved1', type: 'text', text: { ar: 'نص من المكتبة' }, style: { align: 'center', size: 'md' } } } }],
@@ -643,7 +643,7 @@ test('the picture panel has «أبعاد الصورة» (and «أبعاد الب
     const field = page.locator('#elanMediaDlg .ratioField');
     assert.equal((await field.locator('.ratioHead').textContent()).trim(), 'أبعاد الصورة');
     // a picture the page accepts (a file of the site's own media storage), as the library would list it
-    await page.context().route('**/api/editor-media*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: [{ kind: 'image', url: 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/a1b2.webp', title: 'صورة أولى' }] }) }));
+    await page.context().route('**/api/editor-media*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: [{ kind: 'image', url: 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/a1b2.webp', title: 'صورة أولى' }] }) }));
     const before = await frame.evaluate(() => window.ElanEditMode.state().design.blocks.length);
     await chip(field, '4:3').click();
     await page.locator('#elanMediaDlg button', { hasText: 'من مكتبة سابابيس' }).click(); await page.waitForTimeout(700);

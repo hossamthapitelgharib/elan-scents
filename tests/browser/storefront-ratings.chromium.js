@@ -37,7 +37,7 @@ async function openStore(size) {
   // registered after the harness route, so it is asked first
   await context.route('**/rest/v1/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.hostname !== 'sbgdtuqfrnfeggkwqtrw.supabase.co') return route.fallback();
+    if (url.hostname !== 'uvzpgctcyjjajmxgfdtf.supabase.co') return route.fallback();
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const table = url.pathname.replace('/rest/v1/', '');
     return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(TABLES[table] || []) });

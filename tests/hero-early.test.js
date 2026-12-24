@@ -20,7 +20,7 @@ const vercel = JSON.parse(read('vercel.json'));
 const build = require('../scripts/build-cloudflare.js');
 const { designBrowser } = require('./browser-fixture');
 
-const SUPA = 'https://sbgdtuqfrnfeggkwqtrw.supabase.co/storage/v1/object/public/site-media/uploads/2026/hero.jpg';
+const SUPA = 'https://uvzpgctcyjjajmxgfdtf.supabase.co/storage/v1/object/public/site-media/uploads/2026/hero.jpg';
 
 function run(json, { width = 393, named = '', map = '', classes: served = [], cached = false, search = '' } = {}) {
   /* `art` is the class that holds the cards' built-in pictures back (elan-art-wait) and `artTimers` its 6 s fallback: kept apart so the hero's own class list and timers read as they always did */
@@ -341,7 +341,7 @@ test('the Cloudflare build writes the hero picture into the storefront page, so 
     assert.match(real, /^<!DOCTYPE html>\n<html lang="ar" dir="rtl" class="hero-img">\n/);
     const style = real.match(/<!--hero-first--><style>([^<]*)<\/style><!--\/hero-first-->\n/);
     assert.ok(style, 'one marked style block');
-    assert.match(style[1], /^:root\{--hero-img:url\("(?:\/assets\/|\/media\/|https:\/\/sbgdtuqfrnfeggkwqtrw\.supabase\.co\/storage\/v1\/object\/public\/site-media\/)[^"]+\.(?:jpe?g|png|webp|gif|avif)"\)\}$/);
+    assert.match(style[1], /^:root\{--hero-img:url\("(?:\/assets\/|\/media\/|https:\/\/uvzpgctcyjjajmxgfdtf\.supabase\.co\/storage\/v1\/object\/public\/site-media\/)[^"]+\.(?:jpe?g|png|webp|gif|avif)"\)\}$/);
     assert.ok(real.indexOf('<!--hero-first-->') < real.indexOf('<link rel="stylesheet"'), 'before the first stylesheet, so it is parsed with the first style');
     assert.ok(real.indexOf('<!--/hero-first-->') < real.indexOf('<script src="/hero-early.js'), 'and before hero-early.js reads it');
     assert.equal(build.withoutHeroFirstPaint(real), index, 'taking the block out gives back the source page, byte for byte');
