@@ -187,11 +187,146 @@ function requestLine(request) {
     // Over (delivered, cancelled ...): one compact row, "order again" within reach, everything else behind "details".
     const names = items.slice(0, 2).map(item => `${escA(item.product_name)}${Number(item.quantity) > 1 ? ` × ${item.quantity}` : ''}`).join('، ');
     const more = items.length > 2 ? ` <span class="muted">+${items.length - 2} أخرى</span>` : '';
-    return `<article class="acct-order is-past" data-id="${escA(request.id)}" data-state="${escA(state)}"><div class="acct-order-top"><div class="acct-order-title"><h3>${names || 'تفاصيل المنتجات داخل الطلب'}${more}</h3><p class="acct-sub">من ${store} · ${number} · ${dateA(request.created_at)}</p></div><div class="acct-side">${badgeOfA(request, state)}${totalBoxA(request)}</div></div>${rejectionLine(request)}${cancelNoteA(request)}<div class="acct-past-actions">${reorder}${detailsA(request, items, shipmentLine(request))}</div></article>`;
+    return `<article class="acct-order is-past" data-id="${escA(request.id)}" data-state="${escA(state)}"><div class="acct-order-top"><div class="acct-order-title"><h3>${names || 'تفاصيل المنتجات داخل الطلب'}${more}</h3><p class="acct-sub">من ${store} · ${number} · ${dateA(request.created_at)}</p></div><div class="acct-side">${badgeOfA(request, state)}${totalBoxA(request)}</div></div>${rejectionLine(request)}${cancelNoteA(request)}${returnsLineA(request)}${returnPanelA(request)}<div class="acct-past-actions">${reorder}${returnButtonA(request)}${detailsA(request, items, shipmentLine(request))}</div></article>`;
   }
   // Still being followed: what is happening now (the sentence, the four steps, the shipment), then what was ordered.
   return `<article class="acct-order is-active" data-id="${escA(request.id)}" data-state="${escA(state)}"><div class="acct-order-top"><div class="acct-order-title"><h3>${headlineA[state] || 'طلبك قيد المتابعة'}</h3><p class="acct-sub">من ${store} · ${number}</p></div>${totalBoxA(request)}</div>${trackerA(request)}${paymentLine(request)}${shipmentLine(request)}${itemsPreviewA(items)}<div class="acct-order-foot"><span>تاريخ الطلب: ${dateA(request.created_at)}</span>${detailsA(request, items, '', reorder)}</div></article>`;
 }
+// ---- return requests ------------------------------------------------------------------------------------------------------
+// A delivered order, or some of its products, can be asked back while the store's return window (counted from the carrier's confirmed delivery) is open and no
+// commission claim has been issued for it. The database decides whether a request can be made (api/customer-order-return.js, action «options»); this page only
+// reads the store's window to show the button while it can still be asked. The request goes to the store by itself and the store accepts or refuses by its own
+// policy; a refusal comes back here with the store's reason, and the customer is mailed it too.
+const returnStatusA = { requested: ['بانتظار رد المتجر', 'gold'], accepted: ['قبل المتجر الطلب', 'blue'], rejected: ['رفض المتجر الطلب', 'red'], completed: ['تم الارتجاع', 'green'] };
+const returnTextA = {
+  requested: 'أُرسل طلبك إلى المتجر وننتظر قراره.',
+  accepted: 'قبل المتجر طلب الارتجاع، وسنُعلمك هنا عند اكتمال الارتجاع.',
+  completed: 'اكتمل الارتجاع.'
+};
+const returnBlockedA = {
+  not_delivered: 'لم تؤكد شركة الشحن تسليم هذا الطلب بعد.',
+  window_ended: 'انتهت مهلة الارتجاع لهذا الطلب.',
+  too_many: 'لديك طلبات ارتجاع مفتوحة كثيرة على هذا الطلب، انتظر قرار المتجر فيها.',
+  nothing_left: 'لا توجد منتجات متبقية في هذا الطلب يمكن ارتجاعها.'
+};
+const returnErrorsA = {
+  order_not_delivered: returnBlockedA.not_delivered,
+  return_window_ended: returnBlockedA.window_ended,
+  too_many_returns: returnBlockedA.too_many,
+  nothing_to_return: returnBlockedA.nothing_left,
+  return_quantity_exceeds: 'الكمية المطلوبة أكبر من المتاح للارتجاع.',
+  invalid_return_lines: 'اختر منتجًا واحدًا على الأقل بكمية صحيحة.',
+  reason_too_long: 'سبب الارتجاع أطول من 500 حرف.',
+  rate_limited: 'محاولات كثيرة، حاول بعد قليل.',
+  order_not_found: 'تعذر العثور على هذا الطلب.',
+  default: 'تعذر إرسال طلب الارتجاع الآن، حاول بعد قليل.'
+};
+let returnDraft = null;   // { orderId, phase: loading | blocked | ready | sending | done, options, scope, picks: { productNumber: quantity }, reason, key, message, error, result }
+const returnKeyA = () => `ret-${window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`}`;
+const returnWindowOpenA = request => {
+  const shipment = shipmentA(request), days = Number(request.stores && request.stores.return_window_days);
+  if (!shipment || !shipment.delivery_verified_at || !shipment.delivered_at || !Number.isFinite(days) || days < 1) return false;
+  const from = new Date(shipment.delivered_at).getTime();
+  return Number.isFinite(from) && Date.now() < from + days * 86400000;
+};
+const returnButtonA = request => returnWindowOpenA(request)
+  ? `<button class="ghost order-return" type="button" data-return-open="${escA(request.id)}"${returnDraft && String(returnDraft.orderId) === String(request.id) ? ' aria-expanded="true"' : ' aria-expanded="false"'}>طلب ارتجاع</button>` : '';
+function returnsLineA(request) {
+  const list = Array.isArray(request.order_return_requests) ? request.order_return_requests : [];
+  if (!list.length) return '';
+  return list.map(ret => {
+    const status = returnStatusA[ret.status] || ['قيد المتابعة', 'muted'];
+    const text = ret.status === 'rejected' ? `رفض المتجر طلب الارتجاع.${ret.decision_reason ? ` السبب: ${escA(ret.decision_reason)}` : ''}` : escA(returnTextA[ret.status] || '');
+    const lines = Array.isArray(ret.lines) ? ret.lines : [];
+    const what = lines.length ? `<ul class="ret-lines">${lines.map(line => `<li><span dir="ltr">${escA(line.platform_order_number)}</span> ${escA(line.product_name)}${line.size_label ? ` (${escA(line.size_label)})` : ''} × ${Number(line.quantity) || 0}</li>`).join('')}</ul>` : '';
+    return `<div class="ret-box" role="status"><div class="ret-head"><b>طلب ارتجاع <span dir="ltr">${escA(ret.return_number)}</span></b><span class="badge ${status[1]}">${status[0]}</span></div><p>${ret.scope === 'whole_order' ? 'الطلب كله' : 'منتجات محددة'} · ${dateTimeA(ret.created_at)}</p>${what}<p>${text}</p></div>`;
+  }).join('');
+}
+function returnPanelA(request) {
+  const draft = returnDraft;
+  if (!draft || String(draft.orderId) !== String(request.id)) return '';
+  let body;
+  if (draft.phase === 'loading') body = '<p>جارٍ التحقق من إمكانية الارتجاع…</p>';
+  else if (draft.phase === 'blocked') body = `<p>${escA(draft.message)}</p>`;
+  else if (draft.phase === 'done') body = `<p><b>تم استلام طلب الارتجاع رقم <span dir="ltr">${escA(draft.result && draft.result.returnNumber)}</span>.</b> أُرسل إلى المتجر ليقرر فيه حسب سياسته، وستجد قراره هنا.</p>`;
+  else {
+    const options = draft.options || {}, lines = Array.isArray(options.lines) ? options.lines : [], sending = draft.phase === 'sending';
+    const items = draft.scope === 'items' ? `<div class="ret-items">${lines.map(line => {
+      const no = String(line.platformOrderNumber), picked = Object.prototype.hasOwnProperty.call(draft.picks, no), max = Math.max(1, Number(line.availableQuantity) || 1);
+      return `<div class="ret-item"><label><input type="checkbox" data-ret-pick="${escA(no)}"${picked ? ' checked' : ''}${sending ? ' disabled' : ''}> <span dir="ltr">${escA(no)}</span> ${escA(line.productName)}${line.sizeLabel ? ` (${escA(line.sizeLabel)})` : ''}</label><select data-ret-qty="${escA(no)}" aria-label="الكمية"${picked && !sending ? '' : ' disabled'}>${Array.from({ length: Math.min(max, 99) }, (_, index) => index + 1).map(n => `<option value="${n}"${n === (draft.picks[no] || 1) ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
+    }).join('')}</div>` : '';
+    body = `${options.deadline ? `<p class="ret-note">يمكنك طلب الارتجاع حتى ${dateA(options.deadline)}.</p>` : ''}<div class="ret-scope"><label><input type="radio" name="retScope" value="whole_order"${draft.scope === 'whole_order' ? ' checked' : ''}${sending ? ' disabled' : ''}> الطلب كله</label><label><input type="radio" name="retScope" value="items"${draft.scope === 'items' ? ' checked' : ''}${sending ? ' disabled' : ''}> منتجات محددة</label></div>${items}<label class="ret-reason" for="retReason">سبب الارتجاع (اختياري)</label><input id="retReason" type="text" maxlength="500" autocomplete="off" value="${escA(draft.reason)}"${sending ? ' disabled' : ''}>${draft.error ? `<p class="ret-error" role="alert">${escA(draft.error)}</p>` : ''}<div class="ret-actions"><button class="primary" type="button" data-ret-send${sending ? ' disabled' : ''}>${sending ? 'جارٍ الإرسال…' : 'إرسال طلب الارتجاع'}</button></div>`;
+  }
+  return `<div class="ret-panel" data-ret-panel="${escA(request.id)}"><div class="ret-head"><b>طلب ارتجاع</b><button class="ghost" type="button" data-ret-close>إغلاق</button></div>${body}</div>`;
+}
+function repaintOrders() {
+  renderAccount(accountSessions);
+  const box = document.querySelector('#archiveOrders');
+  if (box && !box.hidden) renderList(box, flatten(archiveSessions).filter(request => terminalA.has(stateA(request))), 'لا توجد طلبات مطابقة. جرّب رقم الطلب كما وصلك.');
+}
+async function callReturn(body) {
+  let response;
+  // A dropped connection is the browser's English «Failed to fetch»; the customer reads the plain sentence instead.
+  try { response = await fetch('/api/customer-order-return', { method: 'POST', headers: { ...Portal.auth(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch (_) { throw new Error(returnErrorsA.default); }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok) {
+    const known = Object.prototype.hasOwnProperty.call(returnErrorsA, data.error) ? returnErrorsA[data.error] : returnErrorsA.default;
+    throw new Error(known);
+  }
+  return data;
+}
+async function toggleReturn(orderId) {
+  if (returnDraft && String(returnDraft.orderId) === String(orderId)) { returnDraft = null; repaintOrders(); return; }
+  const draft = returnDraft = { orderId, phase: 'loading', scope: 'whole_order', picks: {}, reason: '', key: returnKeyA(), message: '', error: '', options: null, result: null };
+  repaintOrders();
+  try {
+    const data = await callReturn({ orderId, action: 'options' });
+    if (returnDraft !== draft) return;
+    if (data.eligible) { draft.phase = 'ready'; draft.options = data; }
+    else { draft.phase = 'blocked'; draft.message = returnBlockedA[data.reason] || returnErrorsA.default; }
+  } catch (error) {
+    if (returnDraft !== draft) return;
+    draft.phase = 'blocked'; draft.message = error.message;
+  }
+  repaintOrders();
+}
+async function sendReturn() {
+  const draft = returnDraft;
+  if (!draft || draft.phase !== 'ready') return;
+  const body = { orderId: draft.orderId, action: 'request', scope: draft.scope, idempotencyKey: draft.key };
+  if (draft.reason.trim()) body.reason = draft.reason.trim();
+  if (draft.scope === 'items') {
+    body.lines = Object.entries(draft.picks).filter(([, quantity]) => quantity > 0).map(([platformOrderNumber, quantity]) => ({ platformOrderNumber, quantity }));
+    if (!body.lines.length) { draft.error = returnErrorsA.invalid_return_lines; repaintOrders(); return; }
+  }
+  draft.phase = 'sending'; draft.error = '';
+  repaintOrders();
+  try {
+    draft.result = await callReturn(body);
+    draft.phase = 'done';
+    loadAccount(false, true).catch(() => {});
+  } catch (error) { draft.phase = 'ready'; draft.error = error.message; }
+  if (returnDraft === draft) repaintOrders();
+}
+document.addEventListener('click', event => {
+  const open = event.target.closest('[data-return-open]');
+  if (open) { toggleReturn(open.dataset.returnOpen); return; }
+  if (event.target.closest('[data-ret-close]')) { returnDraft = null; repaintOrders(); return; }
+  if (event.target.closest('[data-ret-send]')) sendReturn();
+});
+document.addEventListener('change', event => {
+  const draft = returnDraft, target = event.target;
+  if (!draft || !target || !target.closest || !target.closest('[data-ret-panel]')) return;
+  if (target.name === 'retScope') { draft.scope = target.value === 'items' ? 'items' : 'whole_order'; draft.error = ''; repaintOrders(); return; }
+  if (target.dataset.retPick !== undefined) {
+    const no = target.dataset.retPick, select = target.closest('.ret-item') && target.closest('.ret-item').querySelector('select');
+    if (target.checked) draft.picks[no] = Number(select && select.value) || 1; else delete draft.picks[no];
+    draft.error = ''; repaintOrders(); return;
+  }
+  if (target.dataset.retQty !== undefined && Object.prototype.hasOwnProperty.call(draft.picks, target.dataset.retQty)) draft.picks[target.dataset.retQty] = Number(target.value) || 1;
+});
+document.addEventListener('input', event => { if (returnDraft && event.target && event.target.id === 'retReason') returnDraft.reason = event.target.value; });
 function flatten(sessions) { return sessions.flatMap(session => (session.store_order_requests || []).map(request => ({ ...request, session }))); }
 function mergeSessions(newer, older) {
   const seen = new Set();
@@ -200,7 +335,9 @@ function mergeSessions(newer, older) {
 function renderList(element, requests, empty) {
   // The page refreshes itself every minute: a card whose details the customer opened must not snap shut under their finger.
   const open = typeof element.querySelectorAll === 'function' ? [...element.querySelectorAll('.acct-order[data-id] details[open]')].map(node => node.closest('.acct-order').dataset.id) : [];
+  const typing = typeof element.contains === 'function' && document.activeElement && element.contains(document.activeElement) && document.activeElement.id === 'retReason' ? { start: document.activeElement.selectionStart, end: document.activeElement.selectionEnd } : null;
   element.innerHTML = requests.length ? requests.map(requestLine).join('') : `<div class="empty">${empty}</div>`;
+  if (typing && typeof element.querySelector === 'function') { const box = element.querySelector('#retReason'); if (box) { box.focus(); try { box.setSelectionRange(typing.start, typing.end); } catch (_) {} } }
   if (open.length && typeof element.querySelectorAll === 'function') element.querySelectorAll('.acct-order[data-id]').forEach(node => { if (open.includes(node.dataset.id)) { const details = node.querySelector('details'); if (details) details.open = true; } });
 }
 function fillYears() {
