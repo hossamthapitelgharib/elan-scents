@@ -137,5 +137,5 @@ test('the rollback drops every object the migration creates and warns what it ca
 
 test('the attack test lists both tables as server-only, so a grant added later fails there', () => {
   const attack = read('tests', 'rls-attack-surface.test.sql');
-  assert.match(attack, /'catalog_waiting_items', 'catalog_brand_aliases'\]/);
+  assert.match(attack, /'catalog_waiting_items', 'catalog_brand_aliases'[,\]]/);
 });

@@ -53,6 +53,14 @@ const AdminAlerts = (() => {
     claim_amount_differs: { label: 'مبلغ مطالبة يختلف عن التسوية', sound: true, href: '#claims', tone: 'warn' },
     claim_return_late: { label: 'إرجاع شحنة بعد صدور المطالبة أو انتهاء المهلة', sound: true, href: '#claims', tone: 'warn' },
     commission_return_deducted: { label: 'خُصمت عمولة شحنة مرتجعة', sound: false, href: '#claims', tone: 'info' },
+    /* Return requests: the customer asks inside the return window and the store decides by its own policy. A new request, a refusal, an undelivered request and a request nobody answered are heard;
+       an acceptance and a finished return are only reported (the store's decision and its completion deduct the commission by themselves). */
+    return_requested: { label: 'طلب ارتجاع جديد من عميل', sound: true, href: '#messages', tone: 'warn' },
+    return_accepted: { label: 'المتجر قبل طلب ارتجاع', sound: false, href: '#messages', tone: 'info' },
+    return_rejected: { label: 'المتجر رفض طلب ارتجاع', sound: true, href: '#messages', tone: 'warn' },
+    return_completed: { label: 'أتمّ المتجر ارتجاعًا', sound: false, href: '#claims', tone: 'info' },
+    return_delivery_failed: { label: 'تعذّر إيصال طلب ارتجاع إلى المتجر', sound: true, href: '#messages', tone: 'warn' },
+    return_undecided: { label: 'طلب ارتجاع بلا رد من المتجر', sound: true, href: '#messages', tone: 'warn' },
     notice_missing_no_claim: { label: 'طلب بلا إشعار ثانٍ ولا عمولة عليه', sound: true, href: '#payments', tone: 'warn' },
     customer_registered: { label: 'عميل جديد', sound: false, href: '#customers', tone: 'info' }
   };
