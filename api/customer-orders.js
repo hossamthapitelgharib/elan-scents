@@ -1,5 +1,5 @@
 const { getContext, requireRoles } = require('./_auth');
-const ORDER_SELECT = 'id,created_at,store_order_requests(id,tracking_number,status,created_at,subtotal,shipping_amount,total_amount,currency,merchant_order_number,merchant_invoice_number,approved_at,payable_amount,payment_status,payment_method,payment_provider,paid_at,payment_failure_reason,payment_failed_at,failure_reason,cancel_reason,sale_proven_at,payment_windows(state),stores(name),store_order_request_items(product_name,brand_name,size_label,product_size_id,quantity,unit_price,line_total,currency,platform_order_number),store_order_cart_restorations(status),store_order_cancellation_requests(created_at),store_shipments(carrier_name,tracking_code,shipping_status,estimated_delivery_at,delivered_at,delivery_verified_at,status_note,updated_at),store_shipment_events(shipping_status,carrier_name,tracking_code,occurred_at,source,note))';
+const ORDER_SELECT = 'id,created_at,store_order_requests(id,tracking_number,status,created_at,subtotal,shipping_amount,total_amount,currency,merchant_order_number,merchant_invoice_number,approved_at,payable_amount,payment_status,payment_method,payment_provider,paid_at,payment_failure_reason,payment_failed_at,failure_reason,cancel_reason,sale_proven_at,payment_windows(state),stores(name),store_order_request_items(product_name,brand_name,size_label,product_size_id,quantity,unit_price,line_total,currency,platform_order_number),store_order_cart_restorations(status),store_order_cancellation_requests(created_at),store_shipments(carrier_name,tracking_code,shipping_status,estimated_delivery_at,delivered_at,delivery_verified_at,status_note,updated_at),store_shipment_events(shipping_status,carrier_name,tracking_code,occurred_at,source,note),order_return_requests(return_number,status,scope,created_at,decided_at,completed_at,decision_reason,order_return_request_lines(platform_order_number,product_name,size_label,quantity)))';
 function reply(res, status, body) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(status).setHeader('Content-Type', 'application/json').json(body);
@@ -47,6 +47,15 @@ function sanitizeSessions(rows) {
       safeRequest.store_order_cancellation_requests = (Array.isArray(cancellation) ? cancellation : cancellation && typeof cancellation === 'object' ? [cancellation] : []).map(row => pick(row, ['created_at']));
       safeRequest.store_order_cart_restorations = (Array.isArray(request.store_order_cart_restorations) ? request.store_order_cart_restorations : []).map(restoration => pick(restoration, ['status']));
       safeRequest.store_shipments = (Array.isArray(request.store_shipments) ? request.store_shipments : []).map(shipment => pick(shipment, ['carrier_name', 'tracking_code', 'shipping_status', 'estimated_delivery_at', 'delivered_at', 'delivery_verified_at', 'status_note', 'updated_at']));
+      // The customer's return requests on this order: their own number, where each stands and, for the products asked for, their numbers and quantities. The store's reason is the customer's to read
+      // only when the store refused; nothing about how the request travelled to the store goes out.
+      safeRequest.order_return_requests = (Array.isArray(request.order_return_requests) ? request.order_return_requests : []).map(ret => {
+        const safeReturn = pick(ret, ['return_number', 'status', 'scope', 'created_at', 'decided_at', 'completed_at']);
+        if (ret.status === 'rejected' && ret.decision_reason) safeReturn.decision_reason = String(ret.decision_reason).slice(0, 500);
+        safeReturn.lines = (Array.isArray(ret.order_return_request_lines) ? ret.order_return_request_lines : []).map(line => pick(line, ['platform_order_number', 'product_name', 'size_label', 'quantity']))
+          .sort((a, b) => String(a.platform_order_number).localeCompare(String(b.platform_order_number), 'en', { numeric: true }));
+        return safeReturn;
+      }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
       return safeRequest;
     });
     return safeSession;

@@ -123,3 +123,24 @@ test('the provider\'s refusal text and time reach the customer while the order i
     }
   }
 });
+
+test('return requests on an order go out with their own number, status and products; the store\'s reason only when it refused; nothing of how they travelled to the store', async () => {
+  const request = (returns) => ({ id: 'request-1', tracking_number: 'TRACK-1', status: 'completed', currency: 'EGP', order_return_requests: returns });
+  const { res, requests } = await run('customer', {}, async () => response([{ id: 'session-1', created_at: '2026-12-01T00:00:00Z', store_order_requests: [request([
+    { return_number: 'RET-OLD', status: 'accepted', scope: 'whole_order', created_at: '2026-12-02T10:00:00Z', decided_at: '2026-12-03T10:00:00Z', completed_at: null, decision_reason: 'internal note', customer_reason: 'private', send_count: 4, last_send_outcome: 'responded', user_id: 'x',
+      order_return_request_lines: [{ platform_order_number: 'TRACK-1-10', product_name: 'B', size_label: '50ml', quantity: 1, request_item_id: 'x' }, { platform_order_number: 'TRACK-1-2', product_name: 'A', size_label: null, quantity: 2 }] },
+    { return_number: 'RET-NEW', status: 'rejected', scope: 'items', created_at: '2026-12-05T10:00:00Z', decided_at: '2026-12-06T10:00:00Z', completed_at: null, decision_reason: 'خارج سياسة الاسترجاع', order_return_request_lines: [] }
+  ]), request(null), { id: 'request-2', tracking_number: 'TRACK-2', status: 'completed' }] }]));
+  assert.equal(res.status, 200);
+  const select = requests.find(item => item.url.pathname.endsWith('/checkout_sessions')).url.searchParams.get('select');
+  assert.match(select, /order_return_requests\(return_number,status,scope,created_at,decided_at,completed_at,decision_reason,order_return_request_lines\(platform_order_number,product_name,size_label,quantity\)\)/);
+  assert.doesNotMatch(select, /customer_reason|send_count|last_send_outcome|idempotency|user_id,/, 'the private columns of a return request are not selected');
+  const [first, second, third] = res.body.sessions[0].store_order_requests;
+  assert.deepEqual(first.order_return_requests.map(r => r.return_number), ['RET-NEW', 'RET-OLD'], 'the newest request first');
+  assert.equal(first.order_return_requests[0].decision_reason, 'خارج سياسة الاسترجاع');
+  assert.equal(Object.prototype.hasOwnProperty.call(first.order_return_requests[1], 'decision_reason'), false, 'an accepted request shows no reason');
+  assert.deepEqual(first.order_return_requests[1].lines.map(l => l.platform_order_number), ['TRACK-1-2', 'TRACK-1-10'], 'products in their number order, -2 before -10');
+  assert.equal(JSON.stringify(res.body).match(/customer_reason|send_count|last_send_outcome|request_item_id|internal note/), null);
+  assert.deepEqual(second.order_return_requests, [], 'null means none');
+  assert.deepEqual(third.order_return_requests, [], 'an order without any request gets a list, not a missing field');
+});
