@@ -58,46 +58,40 @@
     '.elan-pager-dot{width:8px;height:8px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(138,94,12,.28);cursor:pointer;transition:background-color .2s,width .2s,border-radius .2s}',
     '.elan-pager-dot[aria-current="true"]{width:22px;border-radius:4px;background:#c8962a}',
     /* The three carousels (owner, 2026-12-15, from the screenshots of a reference site: «كاروسيل التركيز بجوانب مضبّبة» = focus, «كاروسيل الكارت البطل» = hero, «صورة مركزية باسمها أسفلها» = center).
-       Common to the three: one card is in the middle and is `.is-active` (wireCarousel); a swipe is one card (snap, stop always), a tap on a side card brings it to the middle, a dot for each card, and round
-       arrows at the edges; the states are switched, not tweened with the scroll, so a swipe costs a class change and not a blur recomputed on every frame. The box runs edge to edge so the side cards come
+       Common to the three: one card is in the middle and is `.is-active` (wireCarousel); a swipe is one card (snap, stop always), a tap on a side card brings it to the middle, a dot for each card (and NO arrows, owner 2026-12-23); the states are switched, not tweened with the scroll, so a swipe costs a class change and not a blur recomputed on every frame. The box runs edge to edge so the side cards come
        out of the screen's edge. The width is the card's (--fw) and the track's side padding is what leaves the first and the last card in the middle.
        **Measured on the owner's screenshots (2026-12-23, a phone 1189px wide; the owner asked «هل اللي انت نفذتهم همه دول»: the first build was from the names alone and the morning one moved away from them).**
        In those pictures the three DO share the idea (a big card in the middle, smaller ones at its sides): what tells them apart is HOW BIG the middle is, HOW SMALL the sides are, whether they are blurred and
        how far they go behind it. Each mode is four numbers, as a fraction of the middle card's width fw (the rest of the page does not know them):
-         focus  — fw 58% of the screen, 3:2; the sides .86, BLURRED (7px), stacked BEHIND the middle one (box step -.61 fw: only .32 fw of each shows, as in the picture); the name centred on the picture, on every card.
-         hero   — fw 74%, 4:5; the sides .78, SHARP, a short step apart (-.06 fw leaves 44px between the pictures, 110px of each side card shows at the screen's edge); the name and the button at the bottom right.
+         focus  — fw 58% of the screen, 3:2; the sides .86, BLURRED (7px), stacked BEHIND the middle one (box step -.61 fw: only .32 fw of each shows, as in the picture); the name at the bottom, centred, on every card.
+         hero   — fw 74%, 4:5; the sides .78, SHARP, a short step apart (-.06 fw leaves 44px between the pictures, 110px of each side card shows at the screen's edge); the name at the bottom right of every card (no button).
          center — fw 53%, 16:9; the sides .55 and BLURRED (9px), at the very edges of the screen (-.12 fw, cut by the edge); the name UNDER the picture.
        The variables: --fw the card's width, --car-small the sides' scale, --car-blur their blur, --car-fade their opacity, --car-gap the step between two boxes as a fraction of fw (negative = tucked behind:
        `gap` cannot be negative, so it is the margin of every card but the first, and the first and last card still reach the middle of the track). wireCarousel sets the z-index by the distance from the middle one. */
     '.elan-car{position:relative;max-width:none;padding-inline:0}',
-    '.elan-group-focus{--fw:min(520px,58vw);--car-small:.86 .86;--car-blur:7px;--car-fade:.92;--car-gap:-.61}',
+    '.elan-group-focus{--fw:min(520px,58vw);--car-small:.86 .86;--car-blur:7px;--car-dim:.5;--car-fade:1;--car-gap:-.61}',
     '.elan-group-hero{--fw:min(480px,74vw);--car-small:.78 .78;--car-blur:0px;--car-fade:1;--car-gap:-.06}',
-    '.elan-group-center{--fw:min(420px,53vw);--car-small:.55 .55;--car-blur:9px;--car-fade:.9;--car-gap:-.12}',
+    '.elan-group-center{--fw:min(420px,53vw);--car-small:1 1;--car-blur:9px;--car-fade:.9;--car-gap:.04}',
     '.elan-car-track{display:flex;flex-wrap:nowrap;align-items:center;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:14px;padding-inline:calc((100% - var(--fw)) / 2)}',
     '.elan-car-track::-webkit-scrollbar{display:none}',
-    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:var(--car-fade,.82);filter:blur(var(--car-blur));transition:scale .3s ease,opacity .3s ease,filter .3s ease}',
+    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:var(--car-fade,.82);filter:blur(var(--car-blur)) brightness(var(--car-dim,1));transition:scale .3s ease,opacity .3s ease,filter .3s ease}',
     '.elan-car-track>*+*{margin-inline-start:calc(var(--fw) * var(--car-gap,.05))!important}',
     '.elan-car-track>.is-active{scale:1;opacity:1;filter:none}',
+    '.elan-car-track.elan-car-jump>*{transition:none!important}',
     'html.elan-editing .elan-car-track>*{filter:none}',
     '.elan-car .elan-pager-dots{padding-top:2px}',
-    '.elan-car-arrow{position:absolute;z-index:30;width:38px;height:38px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.95);color:#8a5e0c;box-shadow:0 0 0 1px rgba(200,150,42,.5),0 2px 8px rgba(60,40,10,.18);cursor:pointer;transform:translateY(-50%);transition:opacity .2s}',
-    '.elan-car-arrow[disabled]{opacity:.35;cursor:default}',
-    '.elan-car-arrow svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}',
-    '.elan-car-prev{inset-inline-start:8px}.elan-car-next{inset-inline-end:8px}',
-    '.elan-car-arrow[hidden]{display:none}',
-    /* the name, as in the screenshots: plain white words on the picture with a soft shadow (no pill, and no dark veil over the picture, owner 2026-12-02). focus: centred, on EVERY card (the blurred ones carry theirs,
-       blurred); hero: at the bottom right (the start of a right-to-left page) of the card in front, with its button; center: under the picture, in the page's brown */
-    '.elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4,.elan-group-focus .elan-car-track>.elan-smartcard:not(.elan-plain)>h4{position:static;width:auto;height:auto;max-width:100%;margin:0;padding:0 16px;overflow:visible;clip:auto;white-space:normal;background:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55),0 2px 14px rgba(0,0,0,.45);font:700 20px/1.4 "IBM Plex Sans Arabic",sans-serif;text-align:center}',
-    '.elan-group-focus .elan-car-track>.elan-smartcard:not(.elan-plain){justify-content:center}',
-    '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain){align-items:flex-start;padding:0 20px 22px;gap:10px}',
-    '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{padding:0;text-align:start;font-size:22px}',
-    '.elan-group-hero .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>.st{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto;white-space:nowrap;padding:9px 24px;border-radius:999px;background:#3a2410;color:#fff;font:700 14px/1 "IBM Plex Sans Arabic",sans-serif}',
+    /* the name, as in the screenshots: plain white words on the picture with a soft shadow (no pill, and no dark veil over the picture, owner 2026-12-02). focus: at the bottom, centred, on EVERY card (the blurred ones carry theirs,
+       blurred); hero: at the bottom right (the start of a right-to-left page) of EVERY card, and NO button (owner 2026-12-23 21:29: «اجعل الاسم أسفل كل كارت واحذف زر تسوق الآن»); center: under the picture, in the page's brown */
+    '.elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4,:is(.elan-group-focus,.elan-group-hero) .elan-car-track>.elan-smartcard:not(.elan-plain)>h4{position:static;width:auto;height:auto;max-width:100%;margin:0;padding:0 16px;overflow:visible;clip:auto;white-space:normal;background:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55),0 2px 14px rgba(0,0,0,.45);font:700 20px/1.4 "IBM Plex Sans Arabic",sans-serif;text-align:center}',
+    '.elan-group-focus .elan-car-track>.elan-smartcard:not(.elan-plain){justify-content:flex-end;padding-bottom:20px}',
+    '.elan-group-hero .elan-car-track>.elan-smartcard:not(.elan-plain){justify-content:flex-end;align-items:flex-start;padding:0 20px 22px}',
+    '.elan-group-hero .elan-car-track>.elan-smartcard:not(.elan-plain)>h4{padding:0;text-align:start;font-size:22px}',
     /* center: the name is under the picture, not on it, so the card lets it out (the picture itself still has its rounded corners) */
     '.elan-group-center .elan-car-track{padding-bottom:62px}',
     '.elan-group-center .elan-car-track>.elan-block.elan-smartcard{overflow:visible;border-radius:18px}',
     '.elan-group-center .elan-car-track>.elan-smartcard>.elan-bgvideo{border-radius:inherit}',
     '.elan-group-center .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:absolute;top:calc(100% + 16px);inset-inline:0;width:auto;margin-inline:auto;max-width:90%;padding:0;color:#3a2a10;text-shadow:none;font-size:22px}',
-    '@media (prefers-reduced-motion:reduce){.elan-car-track>*,.elan-car-arrow{transition:none}}',
+    '@media (prefers-reduced-motion:reduce){.elan-car-track>*{transition:none}}',
     '.elan-float{position:relative;height:0;max-width:none;margin:0;padding:0;overflow:visible;z-index:100}',
     '.elan-float p{position:absolute;top:0;inset-inline-start:16px;width:320px;min-height:90px;max-width:calc(100% - 32px);margin:0;padding:8px;box-sizing:border-box}'
   ].join('\n');
@@ -248,7 +242,7 @@
       if (loose) { try { applyEdits(); } catch (e) { /* the cards stay where they are */ } }
     }, 0);
   }
-  /* the track a pager or a carousel keeps its cards in (the group's box holds the track and the dots, and for a carousel the arrows) */
+  /* the track a pager or a carousel keeps its cards in (the group's box holds the track and the dots) */
   function isTrack(n) { return !!(n && n.classList && (n.classList.contains('elan-pager-track') || n.classList.contains('elan-car-track'))); }
   function dropCard(root) {
     /* The answer "no such section" can come from the cache at once, while the card is still being built and is not on the page yet: taking it off then does nothing, and the empty card (a dead
@@ -279,7 +273,7 @@
       Array.prototype.slice.call(root.children).forEach(function (n) { if (n.tagName !== 'VIDEO') root.removeChild(n); });
       var h4 = el('h4'); h4.textContent = name || ''; root.appendChild(h4);
       if (sub) { var sm = el('small'); sm.textContent = sub; root.appendChild(sm); }
-      var st = el('span', 'st'); try { var gd = b.group && design && design.groups && design.groups[b.group]; st.textContent = gd && gd.mode === 'hero' ? T().shop : T().view; } catch (e) { st.textContent = 'عرض'; } root.appendChild(st);   // the card in front of a hero carousel has a button: «تسوّق الآن»
+      var st = el('span', 'st'); try { st.textContent = T().view; } catch (e) { st.textContent = 'عرض'; } root.appendChild(st);
       if (target) root.setAttribute('data-go', target); else root.removeAttribute('data-go');
       if (count !== undefined) root.setAttribute('data-elan-count', String(count)); else root.removeAttribute('data-elan-count');
       var gone = count === 0;   // nothing to open: a visitor does not see a dead end, the editor shows the card faded so the owner can fix it
@@ -308,29 +302,8 @@
     });
   }
   /* «بطاقات زجاجية على خلفية صورة» (owner, 2026-12-15, from the screenshots of a reference site): the picked perfumes' cards in a strip on a frosted tray over a picture or a video the owner
-     puts behind them, with a round arrow at each side that moves the strip by one card (a swipe is free, as in every perfume strip). The arrows are there only while there is more than the tray holds,
-     and an end of the strip disables its arrow. The frost is the tray's (it does not move when the cards do, so a swipe costs no blur) and the cards on it are lighter panels, never a blur of their own. */
-  function wireGlass(tray, grid) {
-    var rtl = getComputedStyle(grid).direction === 'rtl', prev = document.createElement('button'), next = document.createElement('button'), raf = 0;
-    prev.type = next.type = 'button'; prev.className = 'elan-car-arrow elan-car-prev'; next.className = 'elan-car-arrow elan-car-next';
-    prev.setAttribute('aria-label', lang() === 'en' ? 'Previous' : 'السابق'); next.setAttribute('aria-label', lang() === 'en' ? 'Next' : 'التالي');
-    prev.appendChild(chevron(false, rtl)); next.appendChild(chevron(true, rtl));
-    tray.appendChild(prev); tray.appendChild(next);
-    function pitch() { var c = grid.querySelector('.card.pf'); return c ? c.getBoundingClientRect().width + (parseFloat(getComputedStyle(grid).columnGap) || 0) : 0; }
-    function go(toEnd) {
-      var d = pitch(); if (!d) return;
-      var by = (toEnd ? 1 : -1) * (rtl ? -1 : 1) * d;
-      try { grid.scrollBy({ left: by, behavior: 'smooth' }); } catch (_) { grid.scrollLeft += by; }
-    }
-    function paint() {
-      var room = grid.scrollWidth - grid.clientWidth, at = Math.abs(grid.scrollLeft);
-      prev.hidden = next.hidden = room <= 2; prev.disabled = at <= 2; next.disabled = at >= room - 2;
-    }
-    prev.addEventListener('click', function () { go(false); }); next.addEventListener('click', function () { go(true); });
-    grid.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
-    if (typeof ResizeObserver === 'function') { try { new ResizeObserver(paint).observe(grid); } catch (_) { /* optional */ } }
-    paint(); requestAnimationFrame(paint);
-  }
+     puts behind them (a swipe is free, as in every perfume strip). **No arrows at the sides, here or in the carousels (owner 2026-12-23 21:29: «مفيش أسهم نهائي»)**: the finger is the way. The frost is the
+     tray's (it does not move when the cards do, so a swipe costs no blur) and the cards on it are lighter panels, never a blur of their own. */
   /* «إنشاء كارت عطر» (owner, 2026-12-05): the perfumes the owner picked, as the platform's own perfume cards (picture, price, favourites, cart; a click opens the perfume's page), laid out the way the owner chose:
      one row (every card in it), rows with `per` cards in each, or a horizontal strip with `per` cards showing and the rest a swipe away. The words and the data are the card's own (pc()), nothing is written on
      them by the editor. `--cols` is how many cards one line holds (the single row: all of them), and what it holds decides the widest the block gets: that many cards at the platform's card width, so on a wide
@@ -355,7 +328,7 @@
           if (glass) {
             if (b.video) { var gv = videoNode(b.video); gv.className = 'elan-glass-bg'; root.appendChild(gv); playQuietly(gv); }
             else if (b.image) { var gi = el('div', 'elan-glass-bg'); setBackground(gi, b.image, false); root.appendChild(gi); }
-            var tray = el('div', 'elan-glass-tray'); tray.appendChild(g); root.appendChild(tray); wireGlass(tray, g);
+            var tray = el('div', 'elan-glass-tray'); tray.appendChild(g); root.appendChild(tray);
           } else root.appendChild(g);
         }
         root.style.setProperty('--cols', String(layout === 'row' ? Math.max(1, n) : per));
@@ -723,19 +696,15 @@
     track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
     paint();
   }
-  /* The dots, the arrows and the card in the middle of a carousel (focus, hero, center). The card whose centre is nearest the middle of the track is the one in front (`.is-active`, `data-elan-active` on the
-     box); a tap on a dot, or on a card at the side, or on an arrow, brings that card to the middle (a scroll by the distance between the two centres, so it is the same in a right-to-left track, whose
+  /* The dots and the card in the middle of a carousel (focus, hero, center). The card whose centre is nearest the middle of the track is the one in front (`.is-active`, `data-elan-active` on the
+     box); a tap on a dot, or on a card at the side, brings that card to the middle (a scroll by the distance between the two centres, so it is the same in a right-to-left track, whose
      scroll positions are negative). Opening the card of a section or a perfume is only for the card in front, as in any carousel: the first tap on a card at the side is for bringing it forward. In the
      editor a tap selects the card, as everywhere else. */
-  function chevron(toEnd, rtl) {
-    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path'), left = rtl ? toEnd : !toEnd;
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
-    path.setAttribute('d', left ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'); svg.appendChild(path);
-    return svg;
-  }
   function wireCarousel(track, dots, box) {
     var raf = 0, rtl = getComputedStyle(track).direction === 'rtl', gest = null, gestTimer = 0;
+    var looped = false, touching = false, settleT = 0, userMoved = false, twins = [];
     function cards() { return Array.prototype.filter.call(track.children, shown); }
+    function per() { var n = cards().length; return looped ? Math.max(1, Math.round(n / 3)) : n; }
     function middle(r) { return r.left + r.width / 2; }
     function nearest(list) {
       var c = middle(track.getBoundingClientRect()), best = 0, bd = Infinity;
@@ -749,34 +718,46 @@
       try { track.scrollTo({ left: track.scrollLeft + by, behavior: 'smooth' }); } catch (_) { track.scrollLeft += by; }
     }
     function paint() {
-      var list = cards(), n = list.length, now = n ? nearest(list) : 0;
+      var list = cards(), len = list.length, now = len ? nearest(list) : 0, n = looped ? Math.max(1, Math.round(len / 3)) : len, at = now % n;
       if (dots.children.length !== n) {
         dots.textContent = '';
-        for (var i = 0; i < n; i++) (function (at) {
-          var d = document.createElement('button'); d.type = 'button'; d.className = 'elan-pager-dot'; d.setAttribute('data-page', String(at));
-          d.setAttribute('aria-label', 'الكارت ' + (at + 1) + ' من ' + n);
-          d.addEventListener('click', function () { goTo(at); });
+        for (var i = 0; i < n; i++) (function (which) {
+          var d = document.createElement('button'); d.type = 'button'; d.className = 'elan-pager-dot'; d.setAttribute('data-page', String(which));
+          d.setAttribute('aria-label', 'الكارت ' + (which + 1) + ' من ' + n);
+          d.addEventListener('click', function () {   // in a loop the card of this dot is there three times: go to the nearest of them
+            userMoved = true;
+            var L = cards(), here = nearest(L), best = which, k;
+            for (k = which; k < L.length; k += n) if (Math.abs(k - here) < Math.abs(best - here)) best = k;
+            goTo(best);
+          });
           dots.appendChild(d);
         })(i);
       }
       dots.hidden = n < 2;
-      Array.prototype.forEach.call(dots.children, function (d, i) { d.setAttribute('aria-current', i === now ? 'true' : 'false'); });
+      Array.prototype.forEach.call(dots.children, function (d, i) { d.setAttribute('aria-current', i === at ? 'true' : 'false'); });
       list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); var z = String(20 - Math.min(19, Math.abs(i - now))); if (c.style.zIndex !== z) c.style.zIndex = z; });   // the nearer to the middle, the nearer to the eye: the sides are tucked BEHIND the one in front
       Array.prototype.forEach.call(track.children, function (c) { if (list.indexOf(c) === -1) c.classList.remove('is-active'); });
-      box.setAttribute('data-elan-active', String(now));
+      box.setAttribute('data-elan-active', String(at));
+      /* a card the visitor is about to reach has its picture by then: the one in front and two each side (the clones ask for their original's, which may be a whole set away) */
+      for (var d = -2; d <= 2; d++) { var near = list[now + d], src = near && (near.__elanOf || near); if (src && src.__elanPic) showPicture(src); }
     }
     dots.__elanPaint = paint;
     /* One swipe is one card, however short the step between two cards is (owner, 2026-12-23: no arrows at the sides, so the swipe, the dots and a tap on a side card are the only ways). In focus the step is a
        third of a card (the sides are tucked behind the middle one) and the browser's own snap lets a quick flick run past the next stop, so a finger that goes down remembers where the track was, and the track
        is held at one step from there until it settles (the snap then finishes the move). A wheel, a key or a dot has no finger down and is not held. */
     track.addEventListener('touchstart', function () {
+      touching = true; userMoved = true; clearTimeout(settleT);
       var list = cards(); if (list.length < 2) { gest = null; return; }
       var at = nearest(list), other = list[at + 1] || list[at - 1];
       gest = { base: track.scrollLeft, step: Math.abs(middle(other.getBoundingClientRect()) - middle(list[at].getBoundingClientRect())) };
       clearTimeout(gestTimer);
     }, { passive: true });
+    function lift() { touching = false; if (looped) { clearTimeout(settleT); settleT = setTimeout(settle, 160); } }
+    track.addEventListener('touchend', lift, { passive: true }); track.addEventListener('touchcancel', lift, { passive: true });
+    track.addEventListener('wheel', function () { userMoved = true; }, { passive: true });
     track.addEventListener('scroll', function () {
       if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); });
+      if (looped) { clearTimeout(settleT); settleT = setTimeout(settle, 140); }
       if (!gest) return;
       var d = track.scrollLeft - gest.base;
       if (Math.abs(d) > gest.step + 1) track.scrollLeft = gest.base + (d > 0 ? gest.step : -gest.step);
@@ -788,8 +769,58 @@
       if (!c || c.parentNode !== track || c.classList.contains('is-active')) return;
       var at = cards().indexOf(c);
       if (at < 0) return;
-      e.preventDefault(); e.stopPropagation(); goTo(at);
+      e.preventDefault(); e.stopPropagation(); userMoved = true; goTo(at);
     }, true);
+    /* The loop (owner, 25 Dec 2026: «السحب لا يتوقف عند آخر كارت لكن يكرر الكروت»): the cards are there three times, the real ones between two copies of the set, and the visitor starts on the real first card.
+       A swipe that goes into a copy ends, once the track has been still for a moment, with the track put back one set over: the same card in the same place, so nothing seems to move, and there
+       is always a card on each side. The copies are for the eye only (no identity of the editor, hidden from a screen reader, their words and picture are their original's: the page keeps
+       them level) and a visitor only: the editor shows the cards once. */
+    function scrub(n) { [n].concat(Array.prototype.slice.call(n.querySelectorAll('*'))).forEach(function (x) { Array.prototype.slice.call(x.attributes).forEach(function (a) { if (a.name.indexOf('data-elan-') === 0) x.removeAttribute(a.name); }); }); }
+    function plain(t) { return String(t || '').replace(/\bis-active\b/g, '').replace(/z-index:[^;]*;?/g, '').replace(/\s+/g, ' ').trim(); }
+    function mirror(c, deep) {
+      var o = c.__elanOf; if (!o || !o.isConnected) return;
+      if (plain(o.className) !== plain(c.className)) { var act = c.classList.contains('is-active'); c.className = plain(o.className); if (act) c.classList.add('is-active'); }
+      if (plain(o.getAttribute('style')) !== plain(c.getAttribute('style'))) { var z = c.style.zIndex; c.setAttribute('style', o.getAttribute('style') || ''); if (z) c.style.zIndex = z; }
+      if (o.getAttribute('data-go') !== c.getAttribute('data-go')) { if (o.hasAttribute('data-go')) c.setAttribute('data-go', o.getAttribute('data-go')); else c.removeAttribute('data-go'); }
+      if (deep) { var html = o.innerHTML; if (c.__elanHtml !== html) { c.__elanHtml = html; c.innerHTML = html; Array.prototype.forEach.call(c.querySelectorAll('*'), function (x) { Array.prototype.slice.call(x.attributes).forEach(function (a) { if (a.name.indexOf('data-elan-') === 0) x.removeAttribute(a.name); }); }); } }
+    }
+    function jump(by) {
+      track.classList.add('elan-car-jump');
+      try { track.scrollTo({ left: track.scrollLeft + by, behavior: 'instant' }); } catch (_) { track.scrollLeft += by; }
+      requestAnimationFrame(function () { requestAnimationFrame(function () { track.classList.remove('elan-car-jump'); }); });
+    }
+    function settle() {
+      if (!looped) return;
+      if (touching) { clearTimeout(settleT); settleT = setTimeout(settle, 160); return; }
+      gest = null; clearTimeout(gestTimer);   // the track has been still for a moment: the held swipe is over
+      var L = cards(), m = per(); if (L.length < 3 * m) return;
+      var now = nearest(L), to = now < m ? now + m : now >= 2 * m ? now - m : -1;
+      if (to < 0) return;
+      jump(middle(L[to].getBoundingClientRect()) - middle(track.getBoundingClientRect()));
+      paint();
+    }
+    function place() {
+      if (!looped || userMoved) return;
+      var L = cards(), m = per();
+      if (!track.clientWidth || L.length < 3 * m || !L[m].getBoundingClientRect().width) return;
+      var by = middle(L[m].getBoundingClientRect()) - middle(track.getBoundingClientRect());
+      if (Math.abs(by) > 1) jump(by);
+      paint();
+    }
+    var edit = !!(window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing'));
+    var real = Array.prototype.slice.call(track.children);
+    if (!edit && real.length >= 2 && typeof MutationObserver === 'function') {
+      real.forEach(function (o) { var c = o.cloneNode(true); scrub(c); c.setAttribute('data-elan-clone', '1'); c.setAttribute('aria-hidden', 'true'); c.__elanOf = o; c.__elanHtml = o.innerHTML; twins.push(c); track.insertBefore(c, real[0]); });
+      real.forEach(function (o) { var c = o.cloneNode(true); scrub(c); c.setAttribute('data-elan-clone', '1'); c.setAttribute('aria-hidden', 'true'); c.__elanOf = o; c.__elanHtml = o.innerHTML; twins.push(c); track.appendChild(c); });
+      looped = true;
+      var watch = new MutationObserver(function (recs) {
+        var deep = recs.some(function (r) { return r.type !== 'attributes' || real.indexOf(r.target) === -1; });
+        twins.forEach(function (c) { mirror(c, deep); });
+      });
+      real.forEach(function (o) { watch.observe(o, { attributes: true, childList: true, subtree: true, characterData: true }); });
+      if (typeof ResizeObserver === 'function') { try { new ResizeObserver(function () { place(); }).observe(track); } catch (_) { /* the frames below still place it */ } }
+      requestAnimationFrame(function () { place(); requestAnimationFrame(place); });
+    }
     paint();
   }
   /* A group of cards made together: the cards that name a group in `group` are gathered, in the order they have on the page, into one box at the place of the first of them. A grid is `rows` rows
@@ -808,13 +839,14 @@
       if (pager || car) { host = document.createElement('div'); host.className = car ? 'elan-car-track' : 'elan-pager-track'; box.appendChild(host); }
       main.insertBefore(box, list[0]);
       var moved = list.map(function (el) { var ph = document.createComment('elan-group'); main.replaceChild(ph, el); host.appendChild(el); return { el: el, ph: ph }; });
+      if (def.mode === 'center') list.forEach(function (el) { el.style.removeProperty('overflow'); });   /* a size the owner gave the card clipped it (fitMedia); the name under the picture must show */
       if (pager || car) { var dots = document.createElement('div'); dots.className = 'elan-pager-dots'; box.appendChild(dots); if (car) wireCarousel(host, dots, box); else wirePager(host, dots); }
       rowUndo.push(function () { moved.forEach(function (m) { if (!m.ph.parentNode) return; if (box.contains(m.el)) m.ph.parentNode.replaceChild(m.el, m.ph); else m.ph.parentNode.removeChild(m.ph); }); if (box.parentNode) box.parentNode.removeChild(box); });
       list.forEach(function (el) {
         rowKeep(el); el.style.transform = '';
         var rw = parseFloat(el.style.getPropertyValue('width')), rh = parseFloat(el.style.getPropertyValue('height'));
         var shape = rw > 0 && rh > 0 ? rw + ' / ' + rh : def.ratio ? def.ratio[0] + ' / ' + def.ratio[1] : car ? CAROUSEL_SHAPE[def.mode] : '';
-        if (car) { el.style.setProperty('width', 'var(--fw)', 'important'); var st = el.querySelector(':scope > .st'); if (st && def.mode === 'hero') { try { st.textContent = T().shop; } catch (e) { /* the card's own words stay */ } } }
+        if (car) { el.style.setProperty('width', 'var(--fw)', 'important'); }
         else if (strip) el.style.setProperty('width', 'var(--elan-strip-w)', 'important');
         else if (pager) el.style.setProperty('width', 'min(340px, 100%)', 'important');
         else if (el.style.getPropertyValue('width')) el.style.setProperty('width', 'auto', 'important');
@@ -1205,7 +1237,9 @@
       if (el.__elanFit !== token || el.isConnected === false) return;
       var r = el.getBoundingClientRect();
       if (r.width <= 0 || !nat.w || !nat.h) return;
-      imp(el, 'overflow', 'hidden');
+      /* a card of «صورة مركزية باسمها أسفلها» writes its name UNDER the picture, outside its own frame: clipping it (what a card the owner gave a size is clipped with, to keep the picture inside its corners)
+         made the name vanish on the owner's phone (24 Dec, his three screenshots). Its picture follows the corners by itself (the background clips to the radius, the video inherits it). */
+      if (!(el.parentNode && el.parentNode.classList && el.parentNode.classList.contains('elan-car-track') && el.closest('.elan-group-center'))) imp(el, 'overflow', 'hidden');
       if (n && n.parentNode && n.parentNode !== el) imp(n.parentNode, 'height', '100%');
     });
   }

@@ -98,12 +98,13 @@
   var PER_MAX = 20, PICKS_MAX = 24, LAYOUTS = ['rows', 'row', 'strip', 'glass'];
   /* the ways a group of cards can be shown, the schema's own list (grid first); the three carousels each say in one line what the visitor will see */
   var SHOW_MODES = (root && root.ElanDesign && root.ElanDesign.GROUP_MODES) || ['grid', 'strip', 'pager', 'focus', 'hero', 'center'];
-  var GLASS_HELP = 'العطور على بطاقات زجاجية فوق صورة أو فيديو ترفعه بعد الإنشاء من قائمة الماوس (رفع صورة أو فيديو)، وتتحرك بالسحب وبالسهمين.';
+  var GLASS_HELP = 'العطور على بطاقات زجاجية فوق صورة أو فيديو ترفعه بعد الإنشاء من قائمة الماوس (رفع صورة أو فيديو)، وتتحرك بالسحب.';
   var CAROUSEL_HELP = {
-    focus: 'الكارت اللي في النص كبير وواضح واسمه عليه، وجنبيه كروت أصغر ومموّهة، وتحتها نقطة لكل كارت.',
-    hero: 'الكارت اللي في النص كبير باسمه وزر «تسوّق الآن»، وجنبيه كروت أقصر ظاهر جزء منها، وتحتها نقطة لكل كارت.',
-    center: 'صورة صغيرة في النص بجوانب مموّهة على الحافتين، واسم الكارت تحتها، وتحتها نقطة لكل كارت.'
+    focus: 'الكارت اللي في النص كبير وواضح، وجنبيه كروت أصغر مموّهة ومعتّمة، واسم كل كارت أسفله، والسحب بيكرر الكروت، وتحتها نقطة لكل كارت.',
+    hero: 'الكارت اللي في النص كبير، وجنبيه كروت أقصر ظاهر جزء منها، واسم كل كارت أسفله، والسحب بيكرر الكروت، وتحتها نقطة لكل كارت.',
+    center: 'كل الكروت بمقاس واحد، والكارت اللي في النص واضح وجنبيه مموّهين على الحافتين، واسمه تحت الصورة، والسحب بيكرر الكروت، وتحتها نقطة لكل كارت.'
   };
+
   function clampPer(v) { var n = Math.round(+v); return n >= 1 ? Math.min(PER_MAX, n) : 1; }
   /* The way the perfumes are laid out, as the design stores it: { layout, per }. A single row has no per (it holds every card). */
   function displayChoice(layout, per) { var l = LAYOUTS.indexOf(layout) === -1 ? 'rows' : layout; return { layout: l, per: clampPer(per) }; }

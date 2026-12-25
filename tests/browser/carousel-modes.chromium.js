@@ -2,8 +2,8 @@
 /* Owner, 2026-12-15 (screenshots of another store's pages): three more ways to show a group of cards, named in Arabic in «طريقة العرض» of «إنشاء سيكشن» / «إنشاء إعلان عطر» / «تعديل المحتوى».
    **Measured on the owner's screenshots on 2026-12-23** (a phone 1189px wide; «هل اللي انت نفذتهم همه دول»): in the pictures the three share the idea, a big card in the middle and smaller ones at its sides,
    and differ in how big the middle one is, how small and how blurred the sides are, and how far they go behind it:
-   - `focus`  «كاروسيل التركيز بجوانب مضبّبة»: the middle card is 58% of the screen (3:2), the sides .86 and BLURRED, stacked BEHIND it (only a third of each shows), the name centred on every card;
-   - `hero`   «كاروسيل الكارت البطل»: 74% of the screen (4:5), the sides .78 and SHARP, a short step apart so a sliver of each shows at the edge, the name and a «تسوّق الآن» button at the bottom right;
+   - `focus`  «كاروسيل التركيز بجوانب مضبّبة»: the middle card is 58% of the screen (3:2), the sides .86 and BLURRED, stacked BEHIND it (only a third of each shows), the name at the bottom, centred, on every card;
+   - `hero`   «كاروسيل الكارت البطل»: 74% of the screen (4:5), the sides .78 and SHARP, a short step apart so a sliver of each shows at the edge, the name at the bottom right of every card (no button);
    - `center` «صورة مركزية باسمها أسفلها»: 53% (16:9), the sides .55 and BLURRED at the very edges of the screen, the name UNDER the picture.
    All three are one card to a stop (a swipe never skips), a dot for every card, and a tap on a side card brings it to the middle (a tap on the middle one opens it as before).
    **No round arrows at the sides (owner 2026-12-23 09:36: «ألغى الاسهم اللى فى الاجناب»)**: the finger, the dots and a tap on a side card are the ways to turn; the box holds the track and the dots only.
@@ -96,7 +96,7 @@ async function openCar(size, mode, extra) {
 const read = (page) => page.evaluate(() => {
   const L = window.ElanDesignLayer, main = document.getElementById('main'), box = main.querySelector('[data-elan-group-box="g-c"]');
   const track = box.querySelector(':scope > .elan-car-track'), dots = box.querySelector(':scope > .elan-pager-dots'), t = track.getBoundingClientRect();
-  const cards = Array.from(track.children).map((c) => { const r = c.getBoundingClientRect(), cs = getComputedStyle(c), h = c.querySelector(':scope > h4'), st = c.querySelector(':scope > .st'); return { id: c.getAttribute('data-elan-id'), mid: r.left + r.width / 2 - (t.left + t.width / 2), w: r.width, h: r.height, active: c.classList.contains('is-active'), scale: cs.scale, blur: cs.filter, opacity: +cs.opacity, z: parseInt(cs.zIndex, 10) || 0, blurPx: parseFloat((cs.filter.match(/blur\(([\d.]+)px/) || [])[1]) || 0, hasName: !!(h && h.getBoundingClientRect().width > 20 && h.getBoundingClientRect().height > 10), name: h ? h.textContent : '', nameBox: h ? (() => { const b = h.getBoundingClientRect(); return { w: b.width, h: b.height, top: b.top - r.top, bottom: b.bottom - r.top }; })() : null, st: st ? st.textContent : '', stShown: st ? st.getBoundingClientRect().width > 4 : false }; });
+  const cards = Array.from(track.children).filter((c) => !c.hasAttribute('data-elan-clone')).map((c) => { const r = c.getBoundingClientRect(), cs = getComputedStyle(c), h = c.querySelector(':scope > h4'), st = c.querySelector(':scope > .st'); return { id: c.getAttribute('data-elan-id'), mid: r.left + r.width / 2 - (t.left + t.width / 2), w: r.width, h: r.height, active: c.classList.contains('is-active'), scale: cs.scale, blur: cs.filter, opacity: +cs.opacity, z: parseInt(cs.zIndex, 10) || 0, blurPx: parseFloat((cs.filter.match(/blur\(([\d.]+)px/) || [])[1]) || 0, hasName: !!(h && h.getBoundingClientRect().width > 20 && h.getBoundingClientRect().height > 10), name: h ? h.textContent : '', nameBox: h ? (() => { const b = h.getBoundingClientRect(); return { w: b.width, h: b.height, top: b.top - r.top, bottom: b.bottom - r.top, left: b.left - r.left, right: b.right - r.left }; })() : null, st: st ? st.textContent : '', stShown: st ? st.getBoundingClientRect().width > 4 : false }; });
   const units = Array.from(main.children).filter((c) => getComputedStyle(c).display !== 'none' && !c.classList.contains('elan-float')), i = units.indexOf(box);
   const seen = (n) => { const r = n.getBoundingClientRect(); return { top: r.top + scrollY + L.airOf(n, true), bottom: r.bottom + scrollY - L.airOf(n, false) }; };
   return {
@@ -111,6 +111,8 @@ const front = (m) => m.cards.findIndex((c) => c.active);
 const settle = (page, ms) => H.settled(page, () => { const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'); return Math.round(t.scrollLeft); }, null, { quietMs: ms || 350, timeout: 6000 });
 
 const blurred = (f) => /blur\((?!0(px)?\))/.test(f);   // `blur(0px)` is how a sharp neighbour is written, it blurs nothing
+/* a swipe that ends on a copy of a card is put back on the real one a moment after the track is still (160ms after the finger leaves): wait for that too */
+const recentred = async (page) => { await settle(page); await page.waitForFunction(() => { const a = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track > .is-active'); return !!a && !a.hasAttribute('data-elan-clone'); }, null, { timeout: 4000 }); await settle(page, 200); };
 const near = (a, b, why, tol) => assert.ok(Math.abs(a - b) <= (tol || 2), why + ': ' + a + ' vs ' + b);
 
 for (const mode of MODES) for (const size of H.WIDTHS) {
@@ -135,17 +137,21 @@ for (const mode of MODES) for (const size of H.WIDTHS) {
       assert.ok(Math.abs(m.cards[2].w - m.cards[1].w) <= 1, mode + ': every card at the side has the same size');
       assert.ok(m.cards[1].opacity >= 0.8 && m.cards[1].opacity <= 1, mode + ': and is not a ghost (' + m.cards[1].opacity + ')');
       assert.ok(m.cards[0].z > m.cards[1].z && m.cards[1].z >= m.cards[2].z, mode + ': the nearer to the middle, the nearer to the eye: ' + JSON.stringify(m.cards.map((c) => c.z)));
-      const LOOK = { focus: { side: [0.82, 0.9], step: [0.3, 0.5], blurred: true }, hero: { side: [0.74, 0.82], step: [0.85, 1.0], blurred: false }, center: { side: [0.5, 0.6], step: [0.8, 0.95], blurred: true } }[mode];
+      const LOOK = { focus: { side: [0.82, 0.9], step: [0.3, 0.5], blurred: true }, hero: { side: [0.74, 0.82], step: [0.85, 1.0], blurred: false }, center: { side: [0.98, 1.02], step: [1.0, 1.12], blurred: true } }[mode];
       assert.ok(side >= LOOK.side[0] && side <= LOOK.side[1], mode + ': the sides are ' + LOOK.side.join('–') + ' of the middle card (' + side + ')');
       assert.ok(step >= LOOK.step[0] && step <= LOOK.step[1], mode + ': the step from one card to the next is ' + LOOK.step.join('–') + ' of its width (' + step + ')');
       assert.equal(blurred(m.cards[1].blur), LOOK.blurred, mode + ': the sides ' + (LOOK.blurred ? 'are blurred' : 'are sharp') + ' (' + m.cards[1].blur + ')');
+      /* owner 25 Dec: «تعتيم الكارت اليمين والكارت الشمال» in the first design: the sides are DARKENED as well as blurred; the others keep their sides' own brightness */
+      const bright = parseFloat((m.cards[1].blur.match(/brightness\(([\d.]+)\)/) || [])[1] || '1');
+      if (mode === 'focus') assert.ok(bright >= 0.4 && bright <= 0.6, 'focus: the sides are dimmed to about half (' + m.cards[1].blur + ')'); else assert.ok(bright === 1, mode + ': the sides are not dimmed (' + m.cards[1].blur + ')');
+      if (mode === 'center') assert.ok(Math.abs(m.cards[1].w - m.cards[0].w) <= 1, 'center: all the cards are one size, like the strips of notes and occasions (owner, 25 Dec)');
       near(m.mine.top - m.before.bottom, m.gapY, 'the room above the carousel'); near(m.after.top - m.mine.bottom, m.gapY, 'the room under it', 2.5);
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   });
 }
 
-test('the three are the three of the owner\'s screenshots: the middle is 58% / 74% / 53% of a phone, the sides .86 blurred and tucked behind / .78 sharp / .55 blurred at the edge (owner, 23 Dec)', async () => {
+test('the three are the three of the owner\'s screenshots: the middle is 58% / 74% / 53% of a phone, the sides .86 blurred, dimmed and tucked behind / .78 sharp / the same size as the middle one and blurred (owner, 23 and 25 Dec)', async () => {
   for (const size of [H.WIDTHS[0], H.WIDTHS[2]]) {
     const seen = {};
     for (const mode of MODES) {
@@ -156,34 +162,55 @@ test('the three are the three of the owner\'s screenshots: the middle is 58% / 7
         assert.deepEqual(errors, []);
       } finally { await context.close(); }
     }
-    assert.ok(seen.focus.side > seen.hero.side && seen.hero.side > seen.center.side, size.name + ': the sides get smaller from focus to hero to center: ' + JSON.stringify(MODES.map((k) => +seen[k].side.toFixed(2))));
-    assert.ok(seen.focus.step < 0.5 && seen.hero.step > 0.85 && seen.center.step > 0.8, size.name + ': only focus tucks its sides behind the middle card: ' + JSON.stringify(MODES.map((k) => +seen[k].step.toFixed(2))));
+    assert.ok(seen.focus.side > seen.hero.side && seen.center.side > 0.98 && seen.center.side < 1.02, size.name + ': focus .86, hero .78, and center all one size (owner, 25 Dec): ' + JSON.stringify(MODES.map((k) => +seen[k].side.toFixed(2))));
+    assert.ok(seen.focus.step < 0.5 && seen.hero.step > 0.85 && seen.center.step > 0.98, size.name + ': only focus tucks its sides behind the middle card: ' + JSON.stringify(MODES.map((k) => +seen[k].step.toFixed(2))));
     assert.deepEqual(MODES.filter((k) => seen[k].blur), ['focus', 'center'], size.name + ': hero is the sharp one');
     assert.ok(seen.center.blurPx > seen.focus.blurPx, size.name + ': and the far small sides of center are blurred more than the stacked ones of focus');
-    assert.deepEqual(MODES.filter((k) => seen[k].button), ['hero'], 'only hero has the button'); assert.deepEqual(MODES.filter((k) => seen[k].nameUnder), ['center'], 'only center has its name under the picture');
+    assert.deepEqual(MODES.filter((k) => seen[k].button), [], 'no mode has a button'); assert.deepEqual(MODES.filter((k) => seen[k].nameUnder), ['center'], 'only center has its name under the picture');
     if (size === H.WIDTHS[0]) MODES.forEach((k) => { const want = { focus: 0.58, hero: 0.74, center: 0.53 }[k]; assert.ok(Math.abs(seen[k].front / size.width - want) <= 0.02, size.name + ' ' + k + ': the middle card is ' + want * 100 + '% of the screen (' + (seen[k].front / size.width).toFixed(3) + ')'); });
   }
 });
 
-test('the name: centred on EVERY card in focus (the blurred ones too), at the bottom right of the front card with «تسوّق الآن» in hero, under the picture in center — in hero and center only the front card has it', async () => {
+test('the name (owner 23 Dec 21:29): at the BOTTOM of every card in focus (centred) and in hero (at the start, bottom right), under the picture of the front card in center — and no button anywhere', async () => {
   for (const mode of MODES) {
     const { context, page, errors } = await openCar(H.WIDTHS[0], mode);
     try {
       const m = await read(page), f = m.cards[0];
       assert.ok(f.name.length > 0 && f.nameBox.w > 20 && f.nameBox.h > 10, mode + ': the front card shows its name (' + JSON.stringify(f.nameBox) + ')');
-      if (mode === 'center') assert.ok(f.nameBox.top > f.h - 2, 'the name is under the picture (' + Math.round(f.nameBox.top) + ' against a card ' + Math.round(f.h) + ' high)');
-      else assert.ok(f.nameBox.bottom <= f.h + 1 && f.nameBox.top >= 0, mode + ': the name is on the card');
-      if (mode === 'focus') { assert.ok(Math.abs((f.nameBox.top + f.nameBox.bottom) / 2 - f.h / 2) <= f.h * 0.12, 'focus: the name is in the middle of the picture'); m.cards.slice(1).forEach((c) => assert.equal(c.hasName, true, 'focus: a blurred card at the side has its name too')); }
-      else m.cards.slice(1).forEach((c) => assert.equal(c.hasName, false, mode + ': a side card has no name showing'));
-      if (mode === 'hero') {
-        const r = await page.evaluate(() => { const c = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track > .is-active'), h = c.querySelector(':scope > h4').getBoundingClientRect(), st = c.querySelector(':scope > .st').getBoundingClientRect(), k = c.getBoundingClientRect(); return { nameRight: k.right - h.right, nameLeft: h.left - k.left, btnTop: st.top - h.bottom, btnRight: k.right - st.right, btnBottom: k.bottom - st.bottom }; });
-        assert.ok(r.nameRight < r.nameLeft && r.btnRight < 40 && r.btnBottom < 40 && r.btnTop >= 0, 'hero: the name and the button sit at the bottom right (the start of this page), the button under the name: ' + JSON.stringify(r));
+      if (mode === 'center') {
+        assert.ok(f.nameBox.top > f.h - 2, 'the name is under the picture (' + Math.round(f.nameBox.top) + ' against a card ' + Math.round(f.h) + ' high)');
+        m.cards.slice(1).forEach((c) => assert.equal(c.hasName, false, mode + ': a side card has no name showing'));
+      } else {
+        assert.ok(f.nameBox.bottom <= f.h + 1 && f.nameBox.top >= 0, mode + ': the name is on the card');
+        assert.ok(f.nameBox.top > f.h * 0.55, mode + ': the name is in the lower part of the card, not the middle (' + Math.round(f.nameBox.top) + ' of ' + Math.round(f.h) + ')');
+        m.cards.slice(1).forEach((c) => assert.equal(c.hasName, true, mode + ': a card at the side has its name at the bottom too'));
       }
-      assert.equal(f.stShown, mode === 'hero', mode + ': the button is the hero card\'s alone');
-      if (mode === 'hero') assert.equal(f.st, 'تسوّق الآن', 'and says «تسوّق الآن»');
+      if (mode === 'hero') {
+        const r = await page.evaluate(() => { const c = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track > .is-active'), h = c.querySelector(':scope > h4').getBoundingClientRect(), k = c.getBoundingClientRect(); return { nameRight: k.right - h.right, nameLeft: h.left - k.left, bottom: k.bottom - h.bottom }; });
+        assert.ok(r.nameRight < r.nameLeft && r.bottom < 40, 'hero: the name sits at the bottom right (the start of this page): ' + JSON.stringify(r));
+      }
+      if (mode === 'focus') assert.ok(Math.abs((f.nameBox.left + f.nameBox.right) / 2 - f.w / 2) <= f.w * 0.08, 'focus: the name is centred across the card');
+      assert.equal(f.stShown, false, mode + ': no button on any card (the hero\'s «تسوّق الآن» is deleted)');
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   }
+});
+
+test('center: a card the owner gave a size still shows its name under the picture (it was clipped away on the owner\'s phone, 24 Dec)', async () => {
+  const { context, page, errors } = await openCar(H.WIDTHS[0], 'center', { edits: { all: { 'x-e': { w: 340, h: 510 }, 'x-f': { w: 340, h: 510 }, 'x-g': { w: 340, h: 510 } } } });
+  try {
+    await page.waitForFunction(() => { const c = document.querySelector('[data-elan-group-box="g-c"] .is-active'); return c && c.getBoundingClientRect().height / c.getBoundingClientRect().width > 1.4; }, null, { timeout: 5000 });
+    await H.quiet(page);
+    const r = await page.evaluate(() => {
+      const c = document.querySelector('[data-elan-group-box="g-c"] .is-active'), h = c.querySelector(':scope > h4'), b = h.getBoundingClientRect(), k = c.getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { overflow: getComputedStyle(c).overflow, under: b.top >= k.bottom - 1, cardH: Math.round(k.height), ratio: +(k.height / k.width).toFixed(2), seen: !!hit && (hit === h || h.contains(hit)), name: h.textContent };
+    });
+    assert.ok(r.ratio > 1.4 && r.ratio < 1.6, 'the card has the shape the owner gave it (2:3): ' + JSON.stringify(r));
+    assert.notEqual(r.overflow, 'hidden', 'the card does not clip what is written under its picture: ' + JSON.stringify(r));
+    assert.ok(r.under && r.seen, 'the name is under the picture and nothing hides it: ' + JSON.stringify(r));
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
 });
 
 for (const mode of MODES) {
@@ -208,7 +235,7 @@ test('a tap on a side card brings it to the middle and opens nothing; a tap on t
   try {
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
     /* the point of card k that is not under the card in front: the middle of the part of it that shows (in focus the side cards are tucked behind the middle one, so their own centre is under it) */
-    const at = (i) => page.evaluate((k) => { const all = document.querySelectorAll('[data-elan-group-box="g-c"] > .elan-car-track > *'), n = all[k], c = n.getBoundingClientRect(), f = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track > .is-active').getBoundingClientRect(), left = c.left + c.width / 2 < f.left + f.width / 2; return { x: n.classList.contains('is-active') ? c.left + c.width / 2 : (left ? (c.left + f.left) / 2 : (c.right + f.right) / 2), y: c.top + c.height / 2 }; }, i);
+    const at = (i) => page.evaluate((k) => { const all = document.querySelectorAll('[data-elan-group-box="g-c"] > .elan-car-track > :not([data-elan-clone])'), n = all[k], c = n.getBoundingClientRect(), f = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track > .is-active').getBoundingClientRect(), left = c.left + c.width / 2 < f.left + f.width / 2; return { x: n.classList.contains('is-active') ? c.left + c.width / 2 : (left ? (c.left + f.left) / 2 : (c.right + f.right) / 2), y: c.top + c.height / 2 }; }, i);
     const side = await at(1);
     await page.mouse.click(side.x, side.y); await settle(page);
     let m = await read(page);
@@ -238,9 +265,49 @@ test('on a phone a flick of any length moves exactly one card and stops with it 
       await H.touchSwipe(page, where.x, where.y, -140, 8, 8, { exact: true }); await settle(page);
       const back = await read(page);
       assert.equal(front(back), 1, mode + ': a swipe back returned one card'); near(back.cards[1].mid, 0, mode + ': in the middle again', 3);
+      /* the loop (owner, 25 Dec): past the last card comes the first again, and before the first the last, with no stop and no blank beside the front card */
+      await H.touchSwipe(page, where.x, where.y, 140, 8, 8, { exact: true }); await recentred(page);
+      await H.touchSwipe(page, where.x, where.y, 140, 8, 8, { exact: true }); await recentred(page);
+      const wrapped = await read(page);
+      assert.equal(front(wrapped), 0, mode + ': after the last card the first one comes again'); near(wrapped.cards[0].mid, 0, mode + ': in the middle', 3);
+      assert.deepEqual(wrapped.dots, ['true', 'false', 'false'], mode + ': and its dot is the lit one');
+      await H.touchSwipe(page, where.x, where.y, -140, 8, 8, { exact: true }); await recentred(page);
+      const before = await read(page);
+      assert.equal(front(before), 2, mode + ': and before the first card comes the last one'); near(before.cards[2].mid, 0, mode + ': in the middle', 3);
+      const room = await page.evaluate(() => { const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'), a = t.querySelector(':scope > .is-active'), tr = t.getBoundingClientRect(), r = a.getBoundingClientRect(); const side = Array.from(t.children).filter((x) => x !== a).map((x) => x.getBoundingClientRect()).filter((x) => x.right > tr.left && x.left < tr.right); return { left: side.some((x) => x.left + x.width / 2 < r.left), right: side.some((x) => x.left + x.width / 2 > r.right) }; });
+      assert.deepEqual(room, { left: true, right: true }, mode + ': there is a card on each side of the one in front, never a blank');
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   }
+});
+
+test('the loop: the cards stand three times in the track, the copies are for the eye only, and the editor shows the cards once (owner, 25 Dec)', async () => {
+  const { context, page, errors } = await openCar(H.WIDTHS[0], 'hero');
+  try {
+    const r = await page.evaluate(() => {
+      const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'), kids = Array.from(t.children), real = kids.filter((c) => !c.hasAttribute('data-elan-clone')), twins = kids.filter((c) => c.hasAttribute('data-elan-clone'));
+      return { all: kids.length, real: real.length, twins: twins.length, order: kids.map((c) => c.hasAttribute('data-elan-clone') ? 'c' : 'o').join(''), hidden: twins.every((c) => c.getAttribute('aria-hidden') === 'true'),
+        identity: twins.some((c) => c.hasAttribute('data-elan-id') || c.querySelector('[data-elan-id]')), names: twins.map((c) => c.querySelector('h4').textContent), own: real.map((c) => c.querySelector('h4').textContent), go: twins.map((c) => c.getAttribute('data-go')), ownGo: real.map((c) => c.getAttribute('data-go')),
+        bg: twins.map((c) => c.style.backgroundImage), ownBg: real.map((c) => c.style.backgroundImage), ids: document.querySelectorAll('#main [data-elan-id^="x-"]').length };
+    });
+    assert.equal(r.order, 'cccoooccc', 'a copy of the set before the real cards and one after: ' + r.order);
+    assert.equal(r.hidden, true, 'a copy is hidden from a screen reader'); assert.equal(r.identity, false, 'and has no identity of the editor, so nothing paints or lists it as an element');
+    assert.deepEqual(r.names, r.own.concat(r.own), 'each copy says the name of its original'); assert.deepEqual(r.go, r.ownGo.concat(r.ownGo), 'and opens the same page');
+    assert.deepEqual(r.bg, r.ownBg.concat(r.ownBg), 'and has its original\'s picture'); assert.equal(r.ids, 3, 'the page has still only its three cards as elements');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+  /* in the editor the cards are there once (nothing to scroll past, nothing to edit twice) */
+  const ed = await H.openContext(browser, server, H.WIDTHS[0]);
+  try {
+    await withCatalog(ed.context); await withPicture(ed.context);
+    const page2 = await ed.context.newPage();
+    await page2.goto(H.SITE + '/', { waitUntil: 'load' });
+    await page2.waitForFunction(() => window.ElanDesignLayer && ElanDesignLayer.current() !== null && typeof PERFUMES !== 'undefined' && PERFUMES.length === 3 && DATA_READY, null, { timeout: 15000 });
+    await page2.evaluate(() => document.documentElement.classList.add('elan-editing'));
+    await page2.evaluate((d) => ElanDesignLayer.set(d, { editing: true }), CAR('hero'));
+    await page2.waitForSelector('[data-elan-group-box="g-c"] .elan-pager-dot', { state: 'attached', timeout: 8000 });
+    assert.equal(await page2.evaluate(() => document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track').children.length), 3, 'the editor shows the three cards once');
+  } finally { await ed.context.close(); }
 });
 
 test('with one card there is nothing to turn: no dots', async () => {

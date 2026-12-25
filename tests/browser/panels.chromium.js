@@ -801,7 +801,7 @@ test('the three carousels are in «طريقة العرض» after the pager, each
   const lib = { media: [], archive: [], savedElements: [], createOk: true, bodies: [] };
   const { context, page, frame, errors } = await openEditor(null, lib);
   try {
-    const help = { focus: /الكارت اللي في النص كبير وواضح واسمه عليه، وجنبيه كروت أصغر ومموّهة/, hero: /باسمه وزر «تسوّق الآن»/, center: /واسم الكارت تحتها/ };
+    const help = { focus: /كروت أصغر مموّهة ومعتّمة، واسم كل كارت أسفله/, hero: /واسم كل كارت أسفله، والسحب بيكرر الكروت/, center: /كل الكروت بمقاس واحد.*واسمه تحت الصورة/ };
     await chooseTool(page, frame, /إنشاء سيكشن/);
     await setNumber(page, COUNT, 3);
     for (const mode of Object.keys(help)) {

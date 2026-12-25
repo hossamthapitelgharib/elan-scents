@@ -177,13 +177,13 @@ test('a block whose perfumes are not for sale is not on a visitor\'s page, and a
    the owner puts behind them. What is guarded, on the page, at the three widths:
    - the picture fills the block's frame (no crop, no second blurred copy, no dark veil), the photo shows above and around the tray, and a block with no picture is a light grey-white panel, never beige and never hidden;
    - the cards are still the platform's own cards at the platform's card width (a strip), and no card carries a blur of its own: the frost belongs to the tray, which stays put while the cards move (a swipe costs no blur);
-   - the arrows exist only while there is more than the tray holds, the next arrow moves the strip by one card, an end of the strip disables its arrow, and the last card can be reached;
+   - there are NO arrows (owner, 23 Dec 21:29: «مفيش أسهم نهائي»): the strip is swiped, and its last card can be reached;
    - a video behind the cards is a muted looping video that fills the frame like a picture. */
 const glassFacts = (page, bid) => page.evaluate((b) => {
   const root = document.querySelector('[data-elan-id="' + b + '"]'), rect = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };
   const bg = root.querySelector(':scope > .elan-glass-bg'), tray = root.querySelector(':scope > .elan-glass-tray'), grid = root.querySelector('.section-perfume-grid'), cs = (n) => getComputedStyle(n);
   const cards = Array.from(grid.querySelectorAll(':scope > .card.pf'));
-  const arrows = Array.from(root.querySelectorAll('.elan-car-arrow')).map((a) => ({ cls: a.className, hidden: a.hidden || cs(a).display === 'none', disabled: a.disabled, rect: rect(a) }));
+  const arrows = Array.from(root.querySelectorAll('.elan-car-arrow, .elan-car-prev, .elan-car-next')).map((a) => a.className);
   return {
     cls: root.className, layout: root.getAttribute('data-elan-layout'), glass: root.getAttribute('data-elan-glass'), media: root.getAttribute('data-elan-media'), display: cs(root).display, rootBg: cs(root).backgroundImage, rootRadius: cs(root).borderRadius,
     root: rect(root), bg: bg && { tag: bg.tagName, rect: rect(bg), image: cs(bg).backgroundImage, size: cs(bg).backgroundSize, fit: cs(bg).objectFit, src: bg.getAttribute('src'), muted: bg.muted, loop: bg.loop, filter: cs(bg).filter, backdrop: cs(bg).backdropFilter },
@@ -192,18 +192,16 @@ const glassFacts = (page, bid) => page.evaluate((b) => {
     lastCard: cards.length ? rect(cards[cards.length - 1]) : null, firstCard: cards.length ? rect(cards[0]) : null, arrows, veil: Array.from(root.querySelectorAll('*')).some((n) => /rgba?\(\s*(?:[0-3]?\d)\s*,\s*(?:[0-3]?\d)\s*,\s*(?:[0-3]?\d)\s*,\s*0?\.[3-9]/.test(cs(n).backgroundColor) && n.getBoundingClientRect().width > root.getBoundingClientRect().width * 0.9)
   };
 }, bid);
-const pushStrip = (page, bid, which) => page.evaluate(async ([b, k]) => {
-  const g = document.querySelector('[data-elan-id="' + b + '"] .section-perfume-grid'), btn = document.querySelector('[data-elan-id="' + b + '"] .elan-car-' + k);
-  const start = Math.abs(g.scrollLeft); btn.click();
-  let last = -1, same = 0;
-  for (let i = 0; i < 60 && same < 3; i++) { await new Promise((r) => setTimeout(r, 80)); const now = Math.abs(g.scrollLeft); same = now === last ? same + 1 : 0; last = now; }
-  const c = g.querySelector('.card.pf').getBoundingClientRect().width, gap = parseFloat(getComputedStyle(g).columnGap) || 0;
-  const prev = document.querySelector('[data-elan-id="' + b + '"] .elan-car-prev'), next = document.querySelector('[data-elan-id="' + b + '"] .elan-car-next');
-  return { start, end: last, pitch: c + gap, prevDisabled: prev.disabled, nextDisabled: next.disabled, trayLeft: Math.round(document.querySelector('[data-elan-id="' + b + '"] .elan-glass-tray').getBoundingClientRect().left) };
-}, [bid, which]);
+/* the owner's finger: move the strip to its far end (the strip is RTL, its end is at the negative side) and say where the last card is */
+const toEnd = (page, bid) => page.evaluate(async (b) => {
+  const g = document.querySelector('[data-elan-id="' + b + '"] .section-perfume-grid'), rtl = getComputedStyle(g).direction === 'rtl';
+  g.scrollTo({ left: rtl ? -g.scrollWidth : g.scrollWidth, behavior: 'instant' });
+  await new Promise((r) => setTimeout(r, 150));
+  return Math.abs(g.scrollLeft);
+}, bid);
 
 for (const size of H.WIDTHS) {
-  test('at ' + size.width + 'px the glass layout puts the platform\'s perfume cards on a frosted tray over the owner\'s picture; arrows move the strip a card at a time (owner, 15 Dec)', async () => {
+  test('at ' + size.width + 'px the glass layout puts the platform\'s perfume cards on a frosted tray over the owner\'s picture; no arrows, the strip is swiped (owner, 15 and 23 Dec)', async () => {
     const PIC = '/assets/hero-poster.jpg', MOV = '/assets/hero.mp4';
     const { context, page, errors } = await openHome(size, [
       Object.assign(block('x-gl', 'x-seven1', 'glass', 3), { image: PIC }),
@@ -228,31 +226,23 @@ for (const size of H.WIDTHS) {
       assert.deepEqual(f.cardBackdrops, ['none'], 'no card has a blur of its own'); assert.deepEqual(f.cardFilters, ['none']);
       /* the cards are the platform's own at the platform's width */
       assert.ok(Math.abs(f.cardW - l.cw) <= 1.5, 'a card is the platform\'s card width (' + l.cw + '): ' + f.cardW);
-      /* seven cards do not fit three at a time: arrows are there; at the start the first card is in view and the previous arrow is off */
+      /* seven cards do not fit three at a time: the strip scrolls, and there is no arrow on it (owner, 23 Dec 21:29) */
       assert.equal(f.gridScrolls, true);
-      const arrows = (x) => ({ prev: x.arrows.find((a) => /elan-car-prev/.test(a.cls)), next: x.arrows.find((a) => /elan-car-next/.test(a.cls)) });
-      let a = arrows(f); assert.ok(a.prev && a.next, 'two arrows: ' + JSON.stringify(f.arrows)); assert.equal(a.prev.hidden, false); assert.equal(a.next.hidden, false);
-      assert.equal(a.prev.disabled, true, 'at the start there is nothing before'); assert.equal(a.next.disabled, false);
-      assert.ok(a.prev.rect.l >= f.tray.rect.l - 1 && a.next.rect.r <= f.tray.rect.r + 1, 'the arrows sit on the tray, not outside the block');
+      assert.deepEqual(f.arrows, [], 'no arrows in the glass layout');
       assert.ok(f.firstCard.l >= f.grid.l - 2 && f.firstCard.r <= f.grid.r + 2, 'the first card is in view at the start (RTL): ' + JSON.stringify({ first: f.firstCard, grid: f.grid }));
-      /* the next arrow moves the strip by one card; the tray does not move */
-      const one = await pushStrip(page, 'x-gl', 'next');
-      assert.ok(Math.abs((one.end - one.start) - one.pitch) <= 4, 'one card (' + one.pitch + 'px) forward: ' + JSON.stringify(one)); assert.equal(one.prevDisabled, false, 'and now there is a card before'); assert.equal(one.trayLeft, f.tray.rect.l, 'the tray stayed put while the cards moved');
-      const back = await pushStrip(page, 'x-gl', 'prev');
-      assert.ok(Math.abs(back.end) <= 4 && back.prevDisabled === true, 'the previous arrow brings it back to the start: ' + JSON.stringify(back));
-      /* the end of the strip: the last card can be reached, and then the next arrow is off */
-      let end = one;
-      for (let i = 0; i < 9 && !end.nextDisabled; i++) end = await pushStrip(page, 'x-gl', 'next');
-      assert.equal(end.nextDisabled, true, 'the strip has an end');
+      /* the cards move and the tray does not; the last card can be reached */
+      const moved = await toEnd(page, 'x-gl');
+      assert.ok(moved > 0, 'the strip scrolls to its end');
+      assert.equal(Math.round((await glassFacts(page, 'x-gl')).tray.rect.l), f.tray.rect.l, 'the tray stayed put while the cards moved');
       const last = await glassFacts(page, 'x-gl');
       assert.ok(last.lastCard.l >= last.grid.l - 2 && last.lastCard.r <= last.grid.r + 2, 'the last card is fully in view at the end: ' + JSON.stringify({ last: last.lastCard, grid: last.grid }));
 
-      /* no picture yet: a light grey-white panel, not hidden, not beige, and the arrows only if the cards do not all fit */
+      /* no picture yet: a light grey-white panel, not hidden, not beige */
       const n = await glassFacts(page, 'x-gn');
       assert.notEqual(n.display, 'none', 'the block is on the page without a picture'); assert.equal(n.bg, null, 'no picture layer'); assert.equal(n.media, null);
       assert.match(n.rootBg, /linear-gradient/, 'a soft panel stands in for the picture: ' + n.rootBg);
       assert.ok(!/246,\s*236,\s*212/.test(n.rootBg), 'and it is not beige');
-      assert.deepEqual(arrows(n).prev && arrows(n).prev.hidden, !n.gridScrolls, 'the arrows show only while the cards do not all fit: ' + JSON.stringify(n.arrows));
+      assert.deepEqual(n.arrows, [], 'and no arrows here either');
 
       /* a video behind the cards: a muted looping video that fills the frame */
       const v = await glassFacts(page, 'x-gv');
