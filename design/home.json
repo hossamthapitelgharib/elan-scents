@@ -648,6 +648,20 @@
         "style": {
           "media": "/media/uploads/2026/586b908ed97f04f15840.png"
         }
+      },
+      "sec:notes:name": {
+        "style": {
+          "color": "#c62828",
+          "fontSize": 24,
+          "fontFamily": "Amiri"
+        }
+      },
+      "sec:occ:name": {
+        "style": {
+          "color": "#c62828",
+          "fontFamily": "Amiri",
+          "fontSize": 24
+        }
       }
     },
     "mobile": {
@@ -820,6 +834,18 @@
       "x-4e81b": {
         "w": 340,
         "h": 510
+      },
+      "x-fh2qz": {
+        "w": 226,
+        "h": 339
+      },
+      "x-spfqo": {
+        "w": 226,
+        "h": 339
+      },
+      "x-kni0m": {
+        "w": 226,
+        "h": 339
       }
     }
   },
@@ -833,7 +859,7 @@
       "rows": 2
     },
     "g-32e02": {
-      "mode": "pager",
+      "mode": "focus",
       "rows": 1
     },
     "g-spgiq": {
