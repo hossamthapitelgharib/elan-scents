@@ -176,6 +176,47 @@ const inkOf = async (page, buf) => page.evaluate(async (b64) => {
     const after = await page.evaluate(() => Array.from(document.querySelectorAll('#brands .brpage')).map((pg, i) => ({ page: i + 1, cards: Array.from(pg.querySelectorAll('.card.brandc')).map((c) => (c.getAttribute('data-elan-lazy-bg') ? 'LAZY' : /url\(/.test(c.style.backgroundImage || '') ? 'set' : 'none')).join(',') })));
     say('brand pages after the swipes: ' + JSON.stringify(after));
   }
+  /* opening a brand and the page of all the brands, as a thumb does it on that slower phone: how long until the page is there, how heavy it is, and the way back */
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  say('--- opening brand pages (CPU 4x slower)');
+  await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, 0); });
+  await page.waitForTimeout(800);
+  const gos = await page.evaluate(() => Array.from(document.querySelectorAll('#brands [data-go], #brands a')).filter((e) => !e.classList.contains('brandc')).map((e) => (e.getAttribute('data-go') || e.getAttribute('href') || '') + ' <' + e.tagName + '.' + String(e.className).slice(0, 30) + '>').slice(0, 6));
+  say('other targets in the brands section: ' + JSON.stringify(gos));
+  const openBy = async (label, selector, index) => {
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, 0); });
+    await page.evaluate(([sel, i]) => { const e = document.querySelectorAll(sel)[i]; if (e) e.scrollIntoView({ block: 'center' }); }, [selector, index]);
+    await page.waitForTimeout(700);
+    const box = await page.evaluate(([sel, i]) => { const e = document.querySelectorAll(sel)[i]; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, name: (e.textContent || '').trim().slice(0, 30), y0: scrollY }; }, [selector, index]);
+    if (!box) { say(label + ': no such element'); return; }
+    await page.evaluate(() => { window.__long = []; window.__reqs = 0; try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(Math.round(e.duration)))).observe({ type: 'longtask' }); } catch (_) { /* optional */ } });
+    let imgReq = 0, imgBytes = 0;
+    const onResp = async (r) => { const u = r.url(); if (/\.(png|jpe?g|webp|avif)(\?|$)/i.test(u) || /cdn\.shopify|\/media\//.test(u)) { imgReq++; try { const b = await r.body(); imgBytes += b.length; } catch (_) { /* optional */ } } };
+    page.on('response', onResp);
+    const t1 = Date.now();
+    await page.touchscreen.tap(box.x, box.y);
+    let shown = null, cardsN = 0;
+    for (let w = 0; w < 80; w++) {
+      await page.waitForTimeout(100);
+      const st = await page.evaluate(() => ({ inner: document.body.classList.contains('inner'), pf: document.querySelectorAll('#view .card.pf').length, all: document.querySelectorAll('#view .card').length, h: document.documentElement.scrollHeight }));
+      cardsN = st.pf;
+      if (st.inner && (st.pf > 0 || st.all > 0) && shown === null) shown = Date.now() - t1;
+      if (shown !== null && Date.now() - t1 > shown + 1500) break;
+    }
+    page.off('response', onResp);
+    const m = await page.evaluate(() => ({ long: window.__long.slice(0, 8), max: Math.max.apply(null, window.__long.concat([0])), imgs: Array.from(document.querySelectorAll('#view img')).length, h: document.documentElement.scrollHeight, title: (document.querySelector('#view h2, #view h3') || {}).textContent }));
+    say(label + ' "' + box.name + '": page there after ' + shown + ' ms; perfume cards ' + cardsN + ', images in page ' + m.imgs + ', page height ' + m.h + ', picture requests in the first 1.5 s after ' + imgReq + ' (' + Math.round(imgBytes / 1024) + ' KB); long tasks ' + JSON.stringify(m.long) + ' (max ' + m.max + ' ms)');
+    const t2 = Date.now();
+    await page.goBack().catch(() => {});
+    let back = null;
+    for (let w = 0; w < 60; w++) { await page.waitForTimeout(100); const home = await page.evaluate(() => !document.body.classList.contains('inner')); if (home) { back = Date.now() - t2; break; } }
+    await page.waitForTimeout(600);
+    const y1 = await page.evaluate(() => Math.round(scrollY));
+    say(label + ': way back to the home page took ' + back + ' ms, and the page is at ' + y1 + ' (it was at ' + Math.round(box.y0) + ' when the brand was pressed)');
+  };
+  await openBy('open brand 1', '#brands .brpage .card.brandc', 0);
+  await openBy('open brand 5', '#brands .brpage .card.brandc', 4);
+  await openBy('open brand 12 (page 2)', '#brands .brpage .card.brandc', 11);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await page.screenshot({ path: path.join(out, 'end.png') });
   bad.slice(0, 40).forEach((b) => say('BAD ' + b));
