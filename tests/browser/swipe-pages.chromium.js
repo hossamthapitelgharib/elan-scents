@@ -84,9 +84,10 @@ for (const id of ['notes', 'occ']) {
       assert.ok(/^\d+(\.\d+)?px$/.test(css.pad), 'the first and the last card can reach the middle: the strip carries half of what is left beside a card (' + css.pad + ')');
       const where = await centre(page, sel);
       const read = () => page.evaluate((s) => {
-        const e = document.querySelector(s), r = e.getBoundingClientRect(), mid = r.left + r.width / 2, cards = Array.from(e.querySelectorAll('.card'));
+        /* the strip carries its cards three times (a copy before and after, so it never ends: 23 Dec): the card nearest the middle counts by its place among the real cards, whichever set it belongs to */
+        const e = document.querySelector(s), r = e.getBoundingClientRect(), mid = r.left + r.width / 2, cards = Array.from(e.querySelectorAll('.card')), n = e.querySelectorAll('.card:not([data-elan-clone])').length;
         const near = cards.map((c, k) => { const b = c.getBoundingClientRect(); return { k, off: b.left + b.width / 2 - mid }; }).sort((a, b) => Math.abs(a.off) - Math.abs(b.off))[0];
-        return { at: Math.round(e.scrollLeft), k: near.k, off: Math.round(near.off), n: cards.length, name: e.parentElement.querySelector('.strip-name').textContent.trim() };
+        return { at: Math.round(e.scrollLeft), k: ((near.k % n) + n) % n, off: Math.round(near.off), n, name: e.parentElement.querySelector('.strip-name').textContent.trim() };
       }, sel);
       const first = await read();
       assert.ok(first.n >= 4, 'the strip has cards (' + first.n + ')');
