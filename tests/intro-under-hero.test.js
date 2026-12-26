@@ -67,7 +67,7 @@ test('the editor still finds the title and the counters under their old ids', ()
   assert.match(layer, /add\('hero:counters', document\.querySelector\('#stats \.counters'\), 'hero-counters'/);
   /* the design layer puts the sections back in the design's order, and that order must not drag the title block in front of the brands: it places it again after them, with and without a saved design */
   assert.match(layer, /function placeIntro\(\) \{[^}]*ELAN_INTRO[^}]*insertBefore\(intro, brands\.nextSibling\)/, 'one place that puts the title block after the brands section');
-  assert.match(layer, /if \(ED\.isEmpty\(design\)\) \{ placeIntro\(\); applyEdits\(\); return; \}/, 'with no saved design');
+  assert.match(layer, /if \(ED\.isEmpty\(design\)\) \{ placeIntro\(\); applyEdits\(\); loopStrips\(\); return; \}/, 'with no saved design (the notes and occasions strips still loop)');
   assert.match(layer, /plan\.order\.forEach\(function \(id\) \{ if \(nodes\[id\]\) main\.appendChild\(nodes\[id\]\); \}\);\s*placeIntro\(\);/, 'and after the design\'s order is applied');
   const b = designBrowser();
   b.layer.set({ version: 1, edits: { all: { 'hero:magic': { style: { fontFamily: 'Tahoma' } } } } });

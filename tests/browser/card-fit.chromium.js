@@ -100,7 +100,7 @@ test('an art card keeps its frame whatever the picture put in it: a tall and a w
   const { context, page } = await visit(H.WIDTHS[0]);
   try {
     await servePictures(context, page, [[400, 800], [900, 300]]);
-    const sel = '#occ .card.art';
+    const sel = '#occ .card.art:not([data-elan-clone])';
     const frames = () => page.evaluate((q) => Array.from(document.querySelectorAll(q)).slice(0, 2).map((c) => { const r = c.getBoundingClientRect(); return { w: r.width, h: r.height }; }), sel);
     const before = await frames();
     await giveMedia(page, sel, ['/assets/pic-400x800.png', '/assets/pic-900x300.png']);
@@ -204,7 +204,7 @@ test('a card the owner gave a size in the editor keeps the width AND the height 
   const { context, page } = await visit(H.WIDTHS[0]);
   try {
     await servePictures(context, page, [[400, 600]]);
-    const sel = '#occ .card.art';
+    const sel = '#occ .card.art:not([data-elan-clone])';
     await page.evaluate(([q, media]) => {   // a design of its own, as before: the owner's saved sizes for this screen would otherwise decide the card's size
       const card = document.querySelector(q), entry = ElanDesignLayer.elements().find((e) => e.el === card);
       const edits = { all: {} }; edits.all[entry.id] = { w: 280, h: 280, style: { media } };

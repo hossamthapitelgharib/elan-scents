@@ -74,7 +74,7 @@ for (const size of H.WIDTHS) {
           intro: { title: R(q('#intro .magic h2')), titleText: textBottom(q('#intro .magic h2')), arrow: R(q('#intro .sub')), pf: pf('x-pi') },
           fresh: { title: R(q('#new h3')), titleText: textBottom(q('#new h3')), arrow: R(q('#new .sub')), card: R(q('#new .strip .card')) },
           cats: { last: R(cards[cards.length - 1]), pf: pf('x-pc') },
-          occ: { card: R(q('#occ .strip .card')), pf: pf('x-po') },
+          occ: { card: R(q('#occ .strip .card:not([data-elan-clone])')), pf: pf('x-po') },
           shown: { soon: getComputedStyle(q('#soon')).display }
         };
       });

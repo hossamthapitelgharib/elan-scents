@@ -57,14 +57,14 @@ for (const size of H.WIDTHS) {
   test('at ' + size.width + 'px «الرئيسية» of the trail returns to the card the visitor pressed, not to the hero', async () => {
     const { context, page } = await openHome(size);
     try {
-      const at = await showCard(page, '#occ .card[data-go^="col|occ|"]');
+      const at = await showCard(page, '#occ .card[data-go^="col|occ|"]:not([data-elan-clone])');
       assert.ok(at.y > 300, 'the card is down the page: ' + at.y);
       await page.mouse.click(at.x, at.cy);
       await page.waitForFunction(() => document.body.classList.contains('inner'), null, { timeout: 4000 });
       assert.equal((await trail(page)).length, 2, 'a card of the occasions opened its own page, الرئيسية › the card, with no step in between: ' + (await trail(page)).join(' › '));
       assert.equal(await page.evaluate(() => scrollY), 0, 'the inner page is shown from its top');
       await homeBack(page);
-      const back = await page.evaluate(() => { const r = document.querySelector('#occ .card[data-go^="col|occ|"]').getBoundingClientRect(); return { y: scrollY, top: r.top }; });
+      const back = await page.evaluate(() => { const r = document.querySelector('#occ .card[data-go^="col|occ|"]:not([data-elan-clone])').getBoundingClientRect(); return { y: scrollY, top: r.top }; });
       assert.ok(Math.abs(back.y - at.y) <= 2, 'the page is where it was (not at the hero): ' + back.y + ' against ' + at.y);
       assert.ok(Math.abs(back.top - at.top) <= 2, 'and the card is where it was in the window: ' + back.top.toFixed(1) + ' against ' + at.top.toFixed(1));
     } finally { await context.close(); }
@@ -73,7 +73,7 @@ for (const size of H.WIDTHS) {
   test('at ' + size.width + 'px the place is kept through the menu (the page is frozen under it) and through inner pages', async () => {
     const { context, page } = await openHome(size);
     try {
-      const at = await showCard(page, '#occ .card[data-go^="col|occ|"]');
+      const at = await showCard(page, '#occ .card[data-go^="col|occ|"]:not([data-elan-clone])');
       await page.click('#mb');
       await page.waitForFunction(() => document.body.classList.contains('sheet-open'), null, { timeout: 4000 });
       assert.equal(await page.evaluate(() => scrollY), 0, 'the page is held still under the menu: scrollY reads 0 there');
@@ -97,7 +97,7 @@ for (const size of H.WIDTHS) {
     test('at ' + size.width + 'px «' + menu + '» is a page of its own cards (the home page\'s cards as drawn now), and a card is الرئيسية › ' + menu + ' › the card', async () => {
       const { context, page } = await openHome(size);
       try {
-        const home = await shapes(page, '#main #' + group + ' .card');
+        const home = await shapes(page, '#main #' + group + ' .card:not([data-elan-clone])');   // the strips of Notes and Occasions hold copies of their cards for the loop (design-layer.js loopStrip)
         await page.evaluate((g) => go('sec|' + g), group);
         assert.deepEqual(await trail(page), ['الرئيسية', menu], 'the trail of the page of the section');
         const cards = await shapes(page, '#view .taxo-grid .card');
@@ -115,7 +115,7 @@ for (const size of H.WIDTHS) {
         assert.equal(await page.evaluate(() => document.querySelectorAll('#view .taxo-grid').length), 0, 'the page of an item is the page of its perfumes');
         await page.click('#view .bc a[data-bc="1"]');
         assert.deepEqual(await trail(page), ['الرئيسية', menu], 'pressing the section in the trail opens the page of its cards');
-        assert.equal(await page.evaluate(() => document.querySelectorAll('#view .taxo-grid .card').length), await page.evaluate((g) => document.querySelectorAll('#main #' + g + ' .card').length, group));
+        assert.equal(await page.evaluate(() => document.querySelectorAll('#view .taxo-grid .card').length), await page.evaluate((g) => document.querySelectorAll('#main #' + g + ' .card:not([data-elan-clone])').length, group));
       } finally { await context.close(); }
     });
   }

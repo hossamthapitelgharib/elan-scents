@@ -495,17 +495,20 @@
       add('sec:' + c.id, c, 'section', 'سيكشن ' + (SEC_NAMES[c.id] || c.id));
       add('sec:' + c.id + ':title', c.querySelector('h3'), 'title', 'عنوان ' + (SEC_NAMES[c.id] || c.id));
       var n = 0;
-      Array.prototype.slice.call(c.querySelectorAll('.card')).forEach(function (card, i) {
+      Array.prototype.slice.call(c.querySelectorAll('.card:not([data-elan-clone])')).forEach(function (card, i) {
         var base = 'card:' + hash(c.id + '|' + (card.getAttribute('data-go') || 'i' + i)), id = base;
         while (seen[id]) id = base + '-' + (++n);
         add(id, card, 'card', cardName(card, i));
       });
+      /* the name that shows under the title of Notes and of Occasions (app-core.js nameStrips writes it as the strip moves): its look is the owner's to change (owner, 23 Dec 2026), its words are the card's */
+      var nm = c.querySelector('.strip-name');
+      if (nm) add('sec:' + c.id + ':name', nm, 'strip-name', 'اسم الكارت في ' + (SEC_NAMES[c.id] || c.id));
     });
     return out;
   }
 
   function textTarget(e) {
-    if (e.kind === 'title' || e.kind === 'text-area') return e.el;
+    if (e.kind === 'title' || e.kind === 'text-area' || e.kind === 'strip-name') return e.el;
     if (e.kind === 'hero-text') return e.el.querySelector('h2');
     if (e.kind === 'top-bar') return e.el.querySelector('#barT');
     if (e.kind === 'card') return e.el.querySelector('h4');
@@ -702,6 +705,38 @@
      box); a tap on a dot, or on a card at the side, brings that card to the middle (a scroll by the distance between the two centres, so it is the same in a right-to-left track, whose
      scroll positions are negative). Opening the card of a section or a perfume is only for the card in front, as in any carousel: the first tap on a card at the side is for bringing it forward. In the
      editor a tap selects the card, as everywhere else. */
+  /* The endless loop (owner, 25 Dec 2026): the cards are there three times, the real ones between two copies of the set. What the carousels and the strips of Notes and Occasions share. A copy is for
+     the eye only: no identity of the editor, hidden from a screen reader, and everything about it (class, style, attributes, words, picture) is its original's, which the page keeps level. */
+  function scrubTree(n) { [n].concat(Array.prototype.slice.call(n.querySelectorAll('*'))).forEach(function (x) { Array.prototype.slice.call(x.attributes).forEach(function (a) { if (a.name.indexOf('data-elan-') === 0) x.removeAttribute(a.name); }); }); }
+  function plainOf(t) { return String(t || '').replace(/\bis-active\b/g, '').replace(/z-index:[^;]*;?/g, '').replace(/\s+/g, ' ').trim(); }
+  function mirrorTwin(c, deep) {
+    var o = c.__elanOf; if (!o || !o.isConnected) return;
+    if (plainOf(o.className) !== plainOf(c.className)) { var act = c.classList.contains('is-active'); c.className = plainOf(o.className); if (act) c.classList.add('is-active'); }
+    if (plainOf(o.getAttribute('style')) !== plainOf(c.getAttribute('style'))) { var z = c.style.zIndex; c.setAttribute('style', o.getAttribute('style') || ''); if (z) c.style.zIndex = z; }
+    /* the other attributes of the card (its target, data-no-media that the page takes off when a picture comes...) are its original's too */
+    Array.prototype.slice.call(o.attributes).forEach(function (a) {
+      if (a.name === 'class' || a.name === 'style' || a.name === 'aria-hidden' || a.name.indexOf('data-elan-') === 0) return;
+      if (c.getAttribute(a.name) !== a.value) c.setAttribute(a.name, a.value);
+    });
+    Array.prototype.slice.call(c.attributes).forEach(function (a) {
+      if (a.name === 'class' || a.name === 'style' || a.name === 'aria-hidden' || a.name.indexOf('data-elan-') === 0) return;
+      if (!o.hasAttribute(a.name)) c.removeAttribute(a.name);
+    });
+    if (deep) { var html = o.innerHTML; if (c.__elanHtml !== html) { c.__elanHtml = html; c.innerHTML = html; Array.prototype.forEach.call(c.querySelectorAll('*'), function (x) { Array.prototype.slice.call(x.attributes).forEach(function (a) { if (a.name.indexOf('data-elan-') === 0) x.removeAttribute(a.name); }); }); } }
+  }
+  /* a copy of every real card before the first and after the last; the list of the copies comes back */
+  function makeTwins(track, real) {
+    var twins = [];
+    function copy(o) { var c = o.cloneNode(true); scrubTree(c); c.setAttribute('data-elan-clone', '1'); c.setAttribute('aria-hidden', 'true'); c.__elanOf = o; c.__elanHtml = o.innerHTML; twins.push(c); return c; }
+    real.forEach(function (o) { track.insertBefore(copy(o), real[0]); });
+    real.forEach(function (o) { track.appendChild(copy(o)); });
+    return twins;
+  }
+  function jumpTrack(track, by) {
+    track.classList.add('elan-car-jump');
+    try { track.scrollTo({ left: track.scrollLeft + by, behavior: 'instant' }); } catch (_) { track.scrollLeft += by; }
+    requestAnimationFrame(function () { requestAnimationFrame(function () { track.classList.remove('elan-car-jump'); }); });
+  }
   function wireCarousel(track, dots, box) {
     var raf = 0, rtl = getComputedStyle(track).direction === 'rtl', gest = null, gestTimer = 0;
     var looped = false, touching = false, settleT = 0, userMoved = false, twins = [];
@@ -777,20 +812,7 @@
        A swipe that goes into a copy ends, once the track has been still for a moment, with the track put back one set over: the same card in the same place, so nothing seems to move, and there
        is always a card on each side. The copies are for the eye only (no identity of the editor, hidden from a screen reader, their words and picture are their original's: the page keeps
        them level) and a visitor only: the editor shows the cards once. */
-    function scrub(n) { [n].concat(Array.prototype.slice.call(n.querySelectorAll('*'))).forEach(function (x) { Array.prototype.slice.call(x.attributes).forEach(function (a) { if (a.name.indexOf('data-elan-') === 0) x.removeAttribute(a.name); }); }); }
-    function plain(t) { return String(t || '').replace(/\bis-active\b/g, '').replace(/z-index:[^;]*;?/g, '').replace(/\s+/g, ' ').trim(); }
-    function mirror(c, deep) {
-      var o = c.__elanOf; if (!o || !o.isConnected) return;
-      if (plain(o.className) !== plain(c.className)) { var act = c.classList.contains('is-active'); c.className = plain(o.className); if (act) c.classList.add('is-active'); }
-      if (plain(o.getAttribute('style')) !== plain(c.getAttribute('style'))) { var z = c.style.zIndex; c.setAttribute('style', o.getAttribute('style') || ''); if (z) c.style.zIndex = z; }
-      if (o.getAttribute('data-go') !== c.getAttribute('data-go')) { if (o.hasAttribute('data-go')) c.setAttribute('data-go', o.getAttribute('data-go')); else c.removeAttribute('data-go'); }
-      if (deep) { var html = o.innerHTML; if (c.__elanHtml !== html) { c.__elanHtml = html; c.innerHTML = html; Array.prototype.forEach.call(c.querySelectorAll('*'), function (x) { Array.prototype.slice.call(x.attributes).forEach(function (a) { if (a.name.indexOf('data-elan-') === 0) x.removeAttribute(a.name); }); }); } }
-    }
-    function jump(by) {
-      track.classList.add('elan-car-jump');
-      try { track.scrollTo({ left: track.scrollLeft + by, behavior: 'instant' }); } catch (_) { track.scrollLeft += by; }
-      requestAnimationFrame(function () { requestAnimationFrame(function () { track.classList.remove('elan-car-jump'); }); });
-    }
+    function jump(by) { jumpTrack(track, by); }
     function settle() {
       if (!looped) return;
       if (touching) { clearTimeout(settleT); settleT = setTimeout(settle, 160); return; }
@@ -812,18 +834,75 @@
     var edit = !!(window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing'));
     var real = Array.prototype.slice.call(track.children);
     if (!edit && real.length >= 2 && typeof MutationObserver === 'function') {
-      real.forEach(function (o) { var c = o.cloneNode(true); scrub(c); c.setAttribute('data-elan-clone', '1'); c.setAttribute('aria-hidden', 'true'); c.__elanOf = o; c.__elanHtml = o.innerHTML; twins.push(c); track.insertBefore(c, real[0]); });
-      real.forEach(function (o) { var c = o.cloneNode(true); scrub(c); c.setAttribute('data-elan-clone', '1'); c.setAttribute('aria-hidden', 'true'); c.__elanOf = o; c.__elanHtml = o.innerHTML; twins.push(c); track.appendChild(c); });
+      twins = makeTwins(track, real);
       looped = true;
       var watch = new MutationObserver(function (recs) {
         var deep = recs.some(function (r) { return r.type !== 'attributes' || real.indexOf(r.target) === -1; });
-        twins.forEach(function (c) { mirror(c, deep); });
+        twins.forEach(function (c) { mirrorTwin(c, deep); });
       });
       real.forEach(function (o) { watch.observe(o, { attributes: true, childList: true, subtree: true, characterData: true }); });
       if (typeof ResizeObserver === 'function') { try { new ResizeObserver(function () { place(); }).observe(track); } catch (_) { /* the frames below still place it */ } }
       requestAnimationFrame(function () { place(); requestAnimationFrame(place); });
     }
     paint();
+  }
+  /* The strips of Notes and Occasions loop the same way (owner, 23 Dec 2026: «الشريط مش يقف عند آخر كارت لكن يرجع يجيب من الأول، ودائمًا الكارت الأساسي في المنتصف وجزء من السابق والتالي»): the
+     visitor starts on the real first card with copies of the set on both sides (so there is no blank before the first card or after the last), and a swipe that has gone into a copy is put
+     back, once the strip is still, onto the same card one set over. The strip keeps its own snapping (one swipe, one card) and its name label (app-core.js nameStrips); a card that has no
+     picture yet asks for it when a copy of it is near the middle. The editor shows the cards once. */
+  function wakeCard(card) {
+    var o = card.__elanOf || card;
+    [o].concat(Array.prototype.slice.call(o.querySelectorAll('*'))).forEach(function (x) { if (x.__elanPic) showPicture(x); });
+  }
+  function loopStrip(strip) {
+    if (strip.__elanLoop) return;
+    var real = Array.prototype.filter.call(strip.children, function (c) { return c.classList && c.classList.contains('card') && !c.hasAttribute('data-elan-clone'); });
+    if (real.length < 2) return;
+    strip.__elanLoop = true;
+    var twins = makeTwins(strip, real), touching = false, userMoved = false, settleT = 0, raf = 0;
+    function cards() { return Array.prototype.filter.call(strip.children, shown); }
+    function per() { return Math.max(1, Math.round(cards().length / 3)); }
+    function middle(r) { return r.left + r.width / 2; }
+    function nearest(list) {
+      var c = middle(strip.getBoundingClientRect()), best = 0, bd = Infinity;
+      list.forEach(function (n, i) { var d = Math.abs(middle(n.getBoundingClientRect()) - c); if (d < bd) { bd = d; best = i; } });
+      return best;
+    }
+    function wake() { var L = cards(), now = nearest(L); for (var d = -2; d <= 2; d++) if (L[now + d]) wakeCard(L[now + d]); }
+    function settle() {
+      if (touching) { clearTimeout(settleT); settleT = setTimeout(settle, 160); return; }
+      var L = cards(), m = per(); if (L.length < 3 * m) return;
+      var now = nearest(L), to = now < m ? now + m : now >= 2 * m ? now - m : -1;
+      if (to < 0) return;
+      jumpTrack(strip, middle(L[to].getBoundingClientRect()) - middle(strip.getBoundingClientRect()));
+    }
+    function place() {
+      if (userMoved) return;
+      var L = cards(), m = per();
+      if (!strip.clientWidth || L.length < 3 * m || !L[m].getBoundingClientRect().width) return;
+      var by = middle(L[m].getBoundingClientRect()) - middle(strip.getBoundingClientRect());
+      if (Math.abs(by) > 1) jumpTrack(strip, by);
+      wake();
+    }
+    strip.addEventListener('touchstart', function () { touching = true; userMoved = true; clearTimeout(settleT); }, { passive: true });
+    function lift() { touching = false; clearTimeout(settleT); settleT = setTimeout(settle, 160); }
+    strip.addEventListener('touchend', lift, { passive: true }); strip.addEventListener('touchcancel', lift, { passive: true });
+    strip.addEventListener('wheel', function () { userMoved = true; }, { passive: true });
+    strip.addEventListener('scroll', function () {
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; wake(); });
+      clearTimeout(settleT); settleT = setTimeout(settle, 140);
+    }, { passive: true });
+    var watch = new MutationObserver(function (recs) {
+      var deep = recs.some(function (r) { return r.type !== 'attributes' || real.indexOf(r.target) === -1; });
+      twins.forEach(function (c) { mirrorTwin(c, deep); });
+    });
+    real.forEach(function (o) { watch.observe(o, { attributes: true, childList: true, subtree: true, characterData: true }); });
+    if (typeof ResizeObserver === 'function') { try { var ro = new ResizeObserver(function () { place(); }); ro.observe(strip); ro.observe(real[0]); } catch (_) { /* the frames below still place it */ } }
+    requestAnimationFrame(function () { place(); requestAnimationFrame(place); });
+  }
+  function loopStrips() {
+    if (window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing') || typeof MutationObserver !== 'function') return;
+    Array.prototype.forEach.call(document.querySelectorAll('#notes .strip, #occ .strip'), loopStrip);
   }
   /* A group of cards made together: the cards that name a group in `group` are gathered, in the order they have on the page, into one box at the place of the first of them. A grid is `rows` rows
      (so ceil(cards / rows) columns), a strip one row that scrolls. Each card keeps its own picture and its own place in the page's order; the width is the box's and the shape is the card's own
@@ -1314,6 +1393,8 @@
     var fx = entry.kind === 'hero-text' ? visual : el;
     if (st.effect === 'soft') { tp(fx, 'text-shadow', '0 1px 0 #fff,0 3px 4px rgba(0,0,0,.22)'); tp(fx, 'box-shadow', '0 7px 18px rgba(0,0,0,.14)'); }
     if (st.effect === 'gold') { tp(fx, 'color', st.color || '#ae852e'); tp(fx, 'text-shadow', '0 1px 0 #fceab1,0 2px 0 #77541e,0 4px 6px rgba(80,52,0,.3)'); tp(fx, 'box-shadow', '0 2px 0 #d6bc79,0 9px 22px rgba(101,72,18,.22)'); }
+    /* the metallic gold of the word «Élan» (the menu page, style-3.css `.logo b.gold`): light at the top of the letters, dark at the foot, a sharp horizon in the middle and a one-pixel edge. Painted on the letters, so the colour is the gradient's. */
+    if (st.effect === 'logo') { tp(fx, 'color', 'transparent'); tp(fx, '-webkit-text-fill-color', 'transparent'); tp(fx, 'background-image', 'linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%)'); tp(fx, '-webkit-background-clip', 'text'); tp(fx, 'background-clip', 'text'); tp(fx, 'text-shadow', 'none'); tp(fx, 'filter', 'drop-shadow(0 1px 0 rgba(90,55,0,.35))'); }
     if (st.effect === 'deep') { tp(fx, 'text-shadow', '1px 1px 0 rgba(255,255,255,.6),2px 3px 3px rgba(0,0,0,.3)'); tp(fx, 'box-shadow', '0 4px 0 rgba(0,0,0,.13),0 14px 26px rgba(0,0,0,.2)'); }
     if (st.opacity !== undefined) el.style.opacity = String(st.opacity);
     if (entry.kind === 'top-bar') paintBar(el, ed, st);
@@ -1386,7 +1467,7 @@
     var main = document.getElementById('main');
     if (!main || !design) return;
     unrows(); homeWiped = true;
-    if (ED.isEmpty(design)) { placeIntro(); applyEdits(); return; }
+    if (ED.isEmpty(design)) { placeIntro(); applyEdits(); loopStrips(); return; }
 
     // Idempotent: drop what we added before, then re-apply on the freshly rendered page.
     Array.prototype.slice.call(main.querySelectorAll('[data-elan-custom]')).forEach(function (n) { n.remove(); });
@@ -1536,6 +1617,7 @@
     wrapRender(); wrapView();
     if (typeof window.render === 'function') window.render();
     if (document.body.classList.contains('inner') && typeof window.view === 'function') window.view();
+    loopStrips();
     artReady();
   }
   /* the cards' built-in pictures may be drawn now (hero-early.js holds them back until the saved design is painted) */
@@ -1555,7 +1637,7 @@
     return true;
   }
 
-  window.ElanDesignLayer = { smartReport: smartReport, sectionPage: sectionPage, forgetSection: forgetSection, topNodes: topNodes, airOf: airOf, gapY: gapY, apply: apply, set: set, pageKey: pageKey, defaultKey: function () { var k = pageKey(); return k ? ED.defaultKeyOf(k) : null; }, current: function () { return design; }, applyEdits: applyEdits, elements: elements, textTarget: textTarget, goTargetOf: goTargetOf, mediaSize: mediaSize, liveSize: liveSize, endLive: function (entry) { endLive(entry && entry.el); } };
+  window.ElanDesignLayer = { loopStrips: loopStrips, smartReport: smartReport, sectionPage: sectionPage, forgetSection: forgetSection, topNodes: topNodes, airOf: airOf, gapY: gapY, apply: apply, set: set, pageKey: pageKey, defaultKey: function () { var k = pageKey(); return k ? ED.defaultKeyOf(k) : null; }, current: function () { return design; }, applyEdits: applyEdits, elements: elements, textTarget: textTarget, goTargetOf: goTargetOf, mediaSize: mediaSize, liveSize: liveSize, endLive: function (entry) { endLive(entry && entry.el); } };
 
   // A different screen size means a different set of free-form edits.
   window.addEventListener('resize', function () {

@@ -48,7 +48,7 @@
   var LOCAL_FONTS = ['El Messiri', 'IBM Plex Sans Arabic', 'Playfair Display'];
   var WEB_FONTS = ['Cairo', 'Tajawal', 'Almarai', 'Amiri', 'Changa', 'Noto Kufi Arabic', 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Reem Kufi', 'Inter', 'Roboto', 'Open Sans', 'Lato', 'Montserrat', 'Poppins', 'Cormorant Garamond', 'Libre Baskerville', 'Merriweather'];
   var FONTS = DEVICE_FONTS.concat(LOCAL_FONTS, WEB_FONTS);
-  var EFFECTS = ['none', 'soft', 'gold', 'deep'];
+  var EFFECTS = ['none', 'soft', 'gold', 'deep', 'logo'];   // 'logo' = the metallic gold of the word «Élan» in the menu page (owner, 23 Dec 2026)
   var EDIT_LIMITS = { ids: 400, offset: 4000, size: 4000, minSize: 16, font: [8, 120], radius: 80 };
   var BREAKPOINTS = { mobile: 640, tablet: 1024 };
   /* Order of the cards inside one container (a home section, or the open inner page as "view"): the automatic displacement

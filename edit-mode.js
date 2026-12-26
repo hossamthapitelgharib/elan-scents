@@ -269,7 +269,7 @@
     return out;
   }
   /* What the editor needs to know about an element: the original editor's type names plus its current look. */
-  var TYPE_OF = { section: 'section', title: 'text', 'top-bar': 'text', 'hero-text': 'text', hero: 'section', 'hero-counters': 'text', card: 'card', block: 'block', 'text-area': 'text', group: 'section', 'image-el': 'image' };
+  var TYPE_OF = { section: 'section', title: 'text', 'top-bar': 'text', 'hero-text': 'text', hero: 'section', 'hero-counters': 'text', card: 'card', block: 'block', 'text-area': 'text', 'strip-name': 'text', group: 'section', 'image-el': 'image' };
   function rowFacts(e) {
     var can = (e.kind === 'section' || e.kind === 'block') && inMain(e.el), prev = can ? rowPrevOf(e) : null, mine = can ? rowOf(e.el) : null;
     return { can: !!can, prev: prev ? prev.id : null, with: !!(prev && mine && rowOf(prev.el) === mine), inRow: !!mine };
@@ -1287,7 +1287,7 @@
   registerTool({ id: 'create_text', label: 'إنشاء نص', sizes: true, run: function (c) { return createBlock('text', { at: c.at, float: true, text: 'اكتب نصك هنا', size: c.size }); } });
   registerTool({ id: 'media', label: 'رفع صورة أو فيديو داخل العناصر أو الهيرو', ui: 'media', when: function (i) { return !!i && ['text', 'text_block'].indexOf(i.type) === -1; }, run: function (c) { return mediaPrompt(c.id).then(function (src) { setMedia(c.id, src); return null; }); } });
   registerTool({ id: 'media_delete', label: 'حذف ميديا الكارت أو الهيرو إلى الأرشيف', when: function (i) { return !!i && !!i.hasMedia; }, run: deleteMedia });
-  registerTool({ id: 'edit_text', label: 'تعديل النص بالكيبورد', when: function (i) { return !!(i && i.textId && i.type !== 'image' && i.type !== 'video'); }, run: function (c) { var id = (c.info && c.info.textId) || c.id; select(id); startText(id); return null; } });
+  registerTool({ id: 'edit_text', label: 'تعديل النص بالكيبورد', when: function (i) { return !!(i && i.textId && i.kind !== 'strip-name' && i.type !== 'image' && i.type !== 'video'); }, run: function (c) { var id = (c.info && c.info.textId) || c.id; select(id); startText(id); return null; } });
   registerTool({ id: 'copy', label: 'نسخ العنصر', show: function () { return false; }, when: function (i) { return !!(i && (i.isBlock || i.copyKind)); }, run: function (c) { return execute('element.duplicate', { elementId: c.id }, {}); } });
   registerTool({ id: 'archive', label: 'حذف العنصر إلى الأرشيف', when: has, run: function (c) { archive(c.id); return null; } });
   /* The top bar belongs to the whole site, not to a page: it is not saved to the library or downloaded from it. */

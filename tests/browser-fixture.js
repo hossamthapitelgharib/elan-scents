@@ -79,7 +79,10 @@ class Element {
   removeChild(child) { if (child.parentNode === this) child.remove(); return child; }
   contains(node) { return this === node || this.children.some((c) => c.contains(node)); }
   matches(selector) {
-    const parts = selector.trim().split(/\s+/); const last = parts.pop();
+    const parts = selector.trim().split(/\s+/); const whole = parts.pop();
+    /* `:not(x)` (a simple selector inside): the page leaves the loop's copies of a card out with `.card:not([data-elan-clone])` */
+    const nots = [...whole.matchAll(/:not\(([^)]*)\)/g)].map((m) => m[1]); const last = whole.replace(/:not\([^)]*\)/g, '');
+    if (nots.some((n) => this.matches(n))) return false;
     const tag = /^[\w-]+/.exec(last); if (tag && this.tagName !== tag[0].toUpperCase()) return false;
     for (const m of last.matchAll(/([#.])([\w-]+)|\[([\w-]+)(?:=["']?([^"'\]]+)["']?)?\]/g)) {
       if (m[1] === '#' && this.id !== m[2]) return false;

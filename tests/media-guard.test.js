@@ -139,7 +139,7 @@ test('«الرئيسية» of the trail returns to the place the visitor left th
   assert.match(core, /if\(!bd\.classList\.contains\('inner'\)\)bd\.dataset\.homeY=String\(bd\.classList\.contains\('sheet-open'\)\?\(parseInt\(bd\.dataset\.scrollY\|\|'0',10\)\|\|0\):\(window\.scrollY\|\|0\)\);/, 'the place is kept only when the visitor arrives from the home page (never overwritten between inner pages), and under a frozen page it is the one the lock kept');
   assert.match(core, /if\(!i\)\{document\.body\.classList\.remove\('inner'\);jumpTo\(parseInt\(document\.body\.dataset\.homeY\|\|'0',10\)\|\|0\)\}/, '«الرئيسية» puts the home page back at that place (it threw the visitor to the hero with scrollTo(0,0))');
   assert.match(core, /function colKey\(id,i\)/, 'the home Categories cards link by position (col|cats|0, the owner\'s saved edits are keyed to the text) and the page goes by key');
-  assert.match(core, /if\(x\.k=='sec'&&\(x\.id=='cats'\|\|x\.id=='occ'\|\|x\.id=='notes'\)\)\{var fallback=[^\n]*homeCards=document\.querySelectorAll\('#main #'\+x\.id\+' \.card'\)/, 'the page of Categories, Occasions or Notes is a page of its cards, taken from the cards of the home page as they are drawn now');
+  assert.match(core, /if\(x\.k=='sec'&&\(x\.id=='cats'\|\|x\.id=='occ'\|\|x\.id=='notes'\)\)\{var fallback=[^\n]*homeCards=document\.querySelectorAll\('#main #'\+x\.id\+' \.card:not\(\[data-elan-clone\]\)'\)/, 'the page of Categories, Occasions or Notes is a page of its cards (one for each real card, never for a copy of the strips\' loop), taken from the cards of the home page as they are drawn now');
   assert.match(core, /tg\.appendChild\(homeCardCopy\(c\)\)/, 'each card of that page is a copy of the home page\'s card (its size and the picture the owner gave it), not a new card drawn from the page\'s own defaults, which showed the first size and the first pictures (owner, 26 Nov 14:03)');
   assert.match(core, /function homeCardCopy\(c\)\{[^\n]*data-elan-[^\n]*\['transform','position','z-index'/, 'the copy drops the editor\'s marks and the offsets that belong to the home page\'s card alone');
   assert.match(core, /homeBrands=x\.id=='brands'\?document\.querySelectorAll\('#main #brands \.card\.brandc'\):\[\]/, 'the page of the Brands shows the brand cards of the home page, each with the logo the owner gave it (it showed no logo at all, owner 26 Nov 18:01)');
@@ -662,11 +662,12 @@ test('ملاحظات المالك 23 ديسمبر 2026: الكاروسيلات �
 
 test('ملاحظات المالك 25 ديسمبر 2026: الكاروسيلات تكرر الكروت ولا تقف عند آخر كارت، ونسخها للعين وحدها وللزائر وحده، وكارت الصورة المركزية لا يقصّ اسمه إن أُعطي مقاسًا', () => {
   const layer = read('design-layer.js');
-  const fn = layer.slice(layer.indexOf('function wireCarousel'), layer.indexOf('var CAROUSELS = '));
+  const fn = layer.slice(layer.indexOf('function wireCarousel'), layer.indexOf('function wakeCard'));
+  const shared = layer.slice(layer.indexOf('function scrubTree'), layer.indexOf('function wireCarousel'));   // what the carousels and the strips of Notes and Occasions share
   assert.match(fn, /function settle\(\)/, 'a swipe that ends on a copy is put back on the real card once the track is still');
-  assert.match(fn, /track\.insertBefore\(c, real\[0\]\)[\s\S]*track\.appendChild\(c\)/, 'the cards stand three times: a copy of the set before the real cards and one after');
-  assert.match(fn, /c\.setAttribute\('aria-hidden', 'true'\)/, 'a copy is hidden from a screen reader');
-  assert.match(fn, /a\.name\.indexOf\('data-elan-'\) === 0\) x\.removeAttribute/, 'and has none of the editor\'s identity (the layer must never paint or list a copy as an element)');
+  assert.match(shared, /track\.insertBefore\(copy\(o\), real\[0\]\)[\s\S]*track\.appendChild\(copy\(o\)\)/, 'the cards stand three times: a copy of the set before the real cards and one after');
+  assert.match(shared, /c\.setAttribute\('aria-hidden', 'true'\)/, 'a copy is hidden from a screen reader');
+  assert.match(shared, /a\.name\.indexOf\('data-elan-'\) === 0\) x\.removeAttribute/, 'and has none of the editor\'s identity (the layer must never paint or list a copy as an element)');
   assert.match(fn, /var edit = !!\(window\.ELAN_EDITOR_PREVIEW \|\| document\.documentElement\.classList\.contains\('elan-editing'\)\);[\s\S]*if \(!edit && real\.length >= 2/, 'the editor shows the cards once');
   assert.match(fn, /new MutationObserver\(/, 'a copy follows its original (words, picture, size) when the page changes it');
   assert.match(fn, /if \(src && src\.__elanPic\) showPicture\(src\)/, 'the original of a copy in view gets its picture even when it is a whole set away');
@@ -675,4 +676,28 @@ test('ملاحظات المالك 25 ديسمبر 2026: الكاروسيلات �
   assert.match(layer, /\.elan-car-track'\) && el\.closest\('\.elan-group-center'\)\)\) imp\(el, 'overflow', 'hidden'\)|elan-car-track'\) && el\.closest\('\.elan-group-center'\)/, 'but a card of the centre carousel is not clipped: its name is written under the picture (24 Dec, the owner\'s phone)');
   const t = fs.readFileSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js'), 'utf8');
   assert.ok(t.includes('the loop: the cards stand three times') && t.includes('after the last card the first one comes again') && t.includes('gave a size still shows its name'), 'the browser test covers the loop, the wrap both ways and the clipped name');
+});
+
+test('ملاحظات المالك 23 ديسمبر 2026: شريطا النوتات والمناسبات يكرران كروتهما بلا مسافة بيضاء، واسم الكارت تحت العنوان يقبل التنسيق وفيه ذهبي اللوجو', () => {
+  const layer = read('design-layer.js'), core = read('app-core.js');
+  const strip = layer.slice(layer.indexOf('function wakeCard'), layer.indexOf('var CAROUSELS = '));
+  assert.match(strip, /var twins = makeTwins\(strip, real\)/, 'the strip stands its cards three times (the same copies as the carousels: aria-hidden, no identity of the editor)');
+  assert.match(strip, /function settle\(\)[\s\S]*jumpTrack\(strip,/, 'a swipe that has gone into a copy is put back on the same card one set over');
+  assert.match(strip, /function place\(\)[\s\S]*L\[m\]/, 'the visitor starts on the real first card (a card on each side, no blank)');
+  assert.match(strip, /wakeCard\(L\[now \+ d\]\)/, 'a copy near the middle gets the picture of its original');
+  assert.match(strip, /querySelectorAll\('#notes \.strip, #occ \.strip'\)/, 'Notes and Occasions only');
+  assert.match(strip, /if \(window\.ELAN_EDITOR_PREVIEW \|\| document\.documentElement\.classList\.contains\('elan-editing'\)/, 'the editor shows the cards once');
+  assert.match(layer, /querySelectorAll\('\.card:not\(\[data-elan-clone\]\)'\)\)\.forEach\(function \(card, i\) \{\s*var base = 'card:'/, 'a copy is never an element of the editor (it would take the id of the card it copies and push the real one to «-1»)');
+  assert.match(layer, /ED\.isEmpty\(design\)\) \{ placeIntro\(\); applyEdits\(\); loopStrips\(\); return; \}/, 'looped when the page has no saved design too');
+  assert.match(core, /ElanDesignLayer\.loopStrips\)ElanDesignLayer\.loopStrips\(\)/, 'and every time the page draws the strips again');
+  assert.match(core, /\.card:not\(\[data-elan-clone\]\)'\);\s*\/\*/, 'the page of Notes and Occasions is made of the real cards, not the copies');
+  /* the name under the title */
+  assert.match(layer, /add\('sec:' \+ c\.id \+ ':name', nm, 'strip-name'/, 'the name is an element of the editor');
+  assert.match(layer, /e\.kind === 'strip-name'\) return e\.el/, 'whose text can be formatted');
+  assert.match(read('edit-mode.js'), /id: 'edit_text'[^\n]*i\.kind !== 'strip-name'/, 'but not typed over (the strip writes the words)');
+  assert.ok(layer.includes("linear-gradient(180deg,#e9c46a 0%,#c8962a 48%,#8a5e0c 52%,#b8861b 100%)") && /st\.effect === 'logo'/.test(layer), 'the gold of the logo as an effect');
+  assert.match(read('editor/runtime/00-editor-core.js'), /\['logo','ذهبي اللوجو'\]/, 'offered in the format panel of the mouse menu');
+  for (const f of ['strip-loop.chromium.js', 'text-format.chromium.js']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f)), f);
+  const t = fs.readFileSync(path.join(__dirname, 'browser', 'strip-loop.chromium.js'), 'utf8');
+  assert.ok(t.includes('does not stop at the last card') && t.includes('a real swipe past the last card') && t.includes('the editor sees the cards of'), 'the browser tests cover the wrap-around, a real swipe and the editor');
 });

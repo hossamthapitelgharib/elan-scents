@@ -33,5 +33,5 @@ test('about, contact and every footer part are editable elements with stable ids
 
 test('edit mode knows the new element kinds', () => {
   const mode = read('edit-mode.js');
-  assert.match(mode, /'text-area': 'text', group: 'section', 'image-el': 'image'/);
+  assert.match(mode, /'text-area': 'text', 'strip-name': 'text', group: 'section', 'image-el': 'image'/);
 });
