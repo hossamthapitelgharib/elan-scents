@@ -133,6 +133,50 @@ const inkOf = async (page, buf) => page.evaluate(async (b64) => {
     st = await state(i);
     say('pager #' + i + ' after: scrollLeft ' + st.scrollLeft + '; ' + st.cards.map((c) => c.id + ':' + (c.lazy ? 'LAZY' : c.bg)).join(' '));
   }
+
+  /* the brand pages (owner, 26 Dec: «تعثر صفحة البراندات»): swipes of a real finger on a phone four times slower than this machine, what each swipe landed on, and how smooth it was */
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  say('--- brands (CPU 4x slower)');
+  const hasBrands = await page.evaluate(() => !!document.querySelector('#brands .bpager'));
+  if (!hasBrands) say('no #brands .bpager on the page');
+  else {
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#brands .bpager').scrollIntoView({ block: 'center' }); });
+    await page.waitForTimeout(2500);
+    const bcards = await page.evaluate(() => Array.from(document.querySelectorAll('#brands .brpage')).map((pg, i) => ({ page: i + 1, cards: Array.from(pg.querySelectorAll('.card.brandc')).map((c) => (c.getAttribute('data-elan-lazy-bg') ? 'LAZY' : /url\(/.test(c.style.backgroundImage || '') ? 'set' : 'none')).join(',') })));
+    say('brand pages: ' + JSON.stringify(bcards));
+    await page.evaluate(() => {
+      window.__frames = []; window.__long = [];
+      let last = performance.now();
+      const tick = (t) => { window.__frames.push(Math.round(t - last)); last = t; window.__raf = requestAnimationFrame(tick); };
+      window.__raf = requestAnimationFrame(tick);
+      try { new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(Math.round(e.duration)))).observe({ type: 'longtask', buffered: false }); } catch (_) { /* optional */ }
+    });
+    const bstate = () => page.evaluate(() => { const s = document.querySelector('#brands .bpager'); return { at: Math.round(s.scrollLeft), w: Math.round(s.clientWidth), dot: Array.from(document.querySelectorAll('#brands .bdot')).findIndex((d) => d.classList.contains('on')) }; });
+    const where = await page.evaluate(() => { const r = document.querySelector('#brands .bpager').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const settle = async () => { let a = null, same = 0; for (let k = 0; k < 40; k++) { await page.waitForTimeout(100); const n = (await bstate()).at; if (n === a) { if (++same >= 4) break; } else { a = n; same = 0; } } };
+    const swipes = [['slow 120px', 120, 8, 16], ['medium 200px', 200, 8, 8], ['quick 330px', 330, 6, 4], ['flick 80px', 80, 4, 4]];
+    const bmove = async (dx, steps, gap) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: where.x, y: where.y }] });
+      for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: where.x + (dx * i) / steps, y: where.y }] }); await page.waitForTimeout(gap); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    for (const [label, dx, steps, gap] of swipes) {
+      for (const dir of [1, -1]) {
+        const before = await bstate();
+        await page.evaluate(() => { window.__frames.length = 0; window.__long.length = 0; });
+        await bmove(dir * dx, steps, gap);
+        await settle();
+        const after = await bstate();
+        const m = await page.evaluate(() => ({ frames: window.__frames.length, worst: Math.max.apply(null, window.__frames.concat([0])), over50: window.__frames.filter((f) => f > 50).length, long: window.__long.slice(0, 6), longMax: Math.max.apply(null, window.__long.concat([0])) }));
+        const moved = Math.round((Math.abs(after.at) - Math.abs(before.at)) / before.w * 100) / 100;
+        say('brands ' + label + (dir > 0 ? ' forward' : ' back') + ': from ' + before.at + ' (dot ' + before.dot + ') to ' + after.at + ' (dot ' + after.dot + '), moved ' + moved + ' pages; frames ' + m.frames + ', worst frame ' + m.worst + ' ms, frames over 50 ms ' + m.over50 + ', long tasks ' + JSON.stringify(m.long) + ' (max ' + m.longMax + ' ms)');
+      }
+    }
+    await page.evaluate(() => cancelAnimationFrame(window.__raf));
+    const after = await page.evaluate(() => Array.from(document.querySelectorAll('#brands .brpage')).map((pg, i) => ({ page: i + 1, cards: Array.from(pg.querySelectorAll('.card.brandc')).map((c) => (c.getAttribute('data-elan-lazy-bg') ? 'LAZY' : /url\(/.test(c.style.backgroundImage || '') ? 'set' : 'none')).join(',') })));
+    say('brand pages after the swipes: ' + JSON.stringify(after));
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await page.screenshot({ path: path.join(out, 'end.png') });
   bad.slice(0, 40).forEach((b) => say('BAD ' + b));
   await browser.close();
