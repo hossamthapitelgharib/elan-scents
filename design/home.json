@@ -853,8 +853,8 @@
   },
   "groups": {
     "g-tyg7t": {
-      "mode": "grid",
-      "rows": 2
+      "mode": "center",
+      "rows": 1
     },
     "g-rlt8h": {
       "mode": "grid",
