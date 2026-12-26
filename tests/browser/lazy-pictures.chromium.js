@@ -176,6 +176,121 @@ test('the cards of a strip ask for their picture one by one (the cards on show a
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const artOf = () => { const el = document.querySelector('#offers .card.art .artbg svg'); return el ? getComputedStyle(el).visibility : 'none'; };
 
+/* ---- the pages of a pager: a card the visitor swipes to has its picture, however far along the pager it is ----
+   Owner, 2026-12-26: «لاحظت أن صور كروت السكاشن وإعلان العطر لا تظهر». Measured on the live site (GitHub runner, phone-sized Chromium, 20 Mbit/s): the section cards paint about two seconds after they come
+   on screen, but in the two pagers of perfume cards the pages after the first stayed white and still waiting (data-elan-lazy-bg) ten seconds after a real swipe had brought them to the middle. */
+const PAGER_REFS = REFS.slice(0, 5);
+const PAGER_PICS = PAGER_REFS.map((r, i) => '/media/uploads/2026/' + String(i + 20).repeat(10).slice(0, 19) + 'p.png');
+async function pagerPage(context) {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+  await context.route('**/rest/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== 'uvzpgctcyjjajmxgfdtf.supabase.co') return route.fallback();
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const table = url.pathname.replace('/rest/v1/', '');
+    let rows = CATALOG[table] || [];
+    if (table === 'editor_sections') { const ref = (url.searchParams.get('element_id') || '').replace(/^eq\./, ''); rows = SECTIONS.filter((x) => x.element_id === ref).map(({ id: i, name, selection_mode, filters }) => ({ id: i, name, selection_mode, filters })); }
+    if (table === 'editor_section_items') { const sid = (url.searchParams.get('section_id') || '').replace(/^eq\./, ''); const x = SECTIONS.filter((y) => y.id === sid)[0]; rows = x ? x.items.map((p) => ({ product_size_id: p })) : []; }
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(rows) });
+  });
+  const design = { version: 1, blocks: PAGER_REFS.map((ref, i) => ({ id: 'x-p' + i, type: 'smart', ref, kind: 'perfume', image: PAGER_PICS[i], group: 'g-pager', style: { align: 'center', size: 'md' } })), order: ['brands'].concat(PAGER_REFS.map((r, i) => 'x-p' + i), ['master']), groups: { 'g-pager': { mode: 'pager', rows: 1 } } };
+  await context.route('**/design/home.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify(design) }));
+  /* the pager is far down the page (as the owner's two are: 2000 and 8000 px down), so it comes near only when the visitor scrolls to it */
+  await context.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#brands{min-height:2600px!important}'; document.head.appendChild(st); }); });
+  const page = await context.newPage();
+  const seen = watchMedia(page);
+  await page.goto(H.SITE + '/', { waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelectorAll('.elan-pager-track .elan-smartcard').length >= 5, null, { timeout: 15000 });
+  await H.quiet(page);
+  return { page, seen };
+}
+const pagerState = () => {
+  const t = document.querySelector('.elan-pager-track'), tr = t.getBoundingClientRect();
+  return { y: tr.top + tr.height / 2, cards: Array.from(t.children).map((c) => { const r = c.getBoundingClientRect(); return { id: c.getAttribute('data-elan-id'), left: Math.round(r.left), lazy: !!c.getAttribute('data-elan-lazy-bg'), bg: /url\(/.test(c.style.backgroundImage || '') }; }) };
+};
+
+test('a pager page that a finger swipes to has its picture (not a white card left waiting), and each picture is asked for once, with the address the design gave it', async () => {
+  const { context } = await H.openContext(browser, server, PHONE);
+  const { page, seen } = await pagerPage(context);
+  const farAtOpen = await page.evaluate(() => document.querySelectorAll('.elan-pager-track [data-elan-lazy-bg]').length);
+  assert.ok(farAtOpen >= 4, 'the pager is far down, so its pictures are not asked for yet: ' + farAtOpen);
+  await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('.elan-pager-track').scrollIntoView({ block: 'center', behavior: 'instant' }); });
+  await H.quiet(page);
+  const first = await page.evaluate(pagerState);
+  assert.equal(first.cards.length, 5, 'the five cards are the pages of one pager: ' + JSON.stringify(first));
+  assert.ok(first.cards[0].bg && !first.cards[0].lazy, 'the first page has its picture: ' + JSON.stringify(first.cards[0]));
+  for (let n = 1; n < 5; n++) {
+    await H.settled(page, () => document.querySelector('.elan-pager-track').scrollLeft);   // the last swipe has glided to its stop
+    await H.touchSwipe(page, 90, first.y, 200, 12, 24);
+    /* the card in the middle after the swipe: a white card still waiting for its picture is the owner's report */
+    await page.waitForFunction((k) => { const c = document.querySelector('.elan-pager-track').children[k]; const r = c.getBoundingClientRect(); return Math.abs(r.left - 27) < 30 && !c.getAttribute('data-elan-lazy-bg') && /url\(/.test(c.style.backgroundImage || ''); }, n, { timeout: 4000 }).catch(() => {});
+    const now = await page.evaluate(pagerState);
+    const mid = now.cards[n];
+    assert.ok(Math.abs(mid.left - 27) < 30, 'swipe ' + n + ' brought page ' + (n + 1) + ' to the middle: ' + JSON.stringify(now));
+    assert.ok(mid.bg && !mid.lazy, 'swipe ' + n + ': the page in the middle has its picture and is not still waiting: ' + JSON.stringify(now));
+  }
+  for (const u of PAGER_PICS) assert.equal(seen.filter((x) => x === u).length, 1, 'asked for exactly once: ' + u);
+  await context.close();
+});
+
+/* The owner's real design (design/home.json: rows, groups, 59 edits) on a made-up catalogue: a card of the design that has a picture must never end up with neither the picture nor the wait for it.
+   The page puts an element's style back to a snapshot in several places (rows undone and built again, an edit taken off), and a snapshot taken while the picture was only waiting held `background-image:
+   none`: put back over a picture that had come, and the wait forgotten, the card stayed white for good (owner, 26 Dec 2026: «صور كروت السكاشن وإعلان العطر لا تظهر»). */
+test('no card of the saved design ends up white: it has its picture or is waiting for it, before and after the page is painted again, and a pager page swiped to gets its picture', async () => {
+  const { context } = await H.openContext(browser, server, PHONE);
+  const base = await (await fetch(server.local + '/design/home.json')).json();
+  const smart = base.blocks.filter((b) => b.type === 'smart' && b.image);
+  const refs = Array.from(new Set(base.blocks.filter((b) => b.type === 'smart').map((b) => b.ref)));
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+  const sections = refs.map((ref, i) => ({ id: id(700 + i), element_id: ref, name: 'سيكشن ' + ref, selection_mode: 'manual', filters: {}, items: [SA] }));
+  await context.route('**/rest/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== 'uvzpgctcyjjajmxgfdtf.supabase.co') return route.fallback();
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const table = url.pathname.replace('/rest/v1/', '');
+    let rows = CATALOG[table] || [];
+    if (table === 'editor_sections') { const ref = (url.searchParams.get('element_id') || '').replace(/^eq\./, ''); rows = sections.filter((x) => x.element_id === ref).map(({ id: i, name, selection_mode, filters }) => ({ id: i, name, selection_mode, filters })); }
+    if (table === 'editor_section_items') { const sid = (url.searchParams.get('section_id') || '').replace(/^eq\./, ''); const x = sections.filter((y) => y.id === sid)[0]; rows = x ? x.items.map((p) => ({ product_size_id: p })) : []; }
+    return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(rows) });
+  });
+  const page = await context.newPage();
+  await page.goto(H.SITE + '/', { waitUntil: 'load' });
+  await page.waitForFunction((n) => document.querySelectorAll('.elan-smartcard').length >= n, smart.length, { timeout: 15000 });
+  await H.quiet(page);
+  const lost = () => page.evaluate((want) => want.filter((b) => { const c = document.querySelector('.elan-smartcard[data-elan-id="' + b.id + '"]'); return !c || !(/url\(/.test(c.style.backgroundImage || '') || c.getAttribute('data-elan-lazy-bg')); }).map((b) => b.id), smart.map((b) => ({ id: b.id })));
+  assert.deepEqual(await lost(), [], 'at open every card with a picture has it or is waiting for it');
+  /* down the whole page and back, a screen at a time, the way a visitor reads it */
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < total; y += 300) { await page.evaluate((v) => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, v); }, y); await page.waitForTimeout(40); }
+  await H.quiet(page);
+  assert.deepEqual(await lost(), [], 'after scrolling the page, none of them has lost its picture');
+  /* the page painted again (the catalogue finishing, a resize, the design arriving again): the pictures are still there */
+  await page.setViewportSize({ width: 360, height: 800 });
+  await H.quiet(page);
+  await page.setViewportSize({ width: PHONE.width, height: PHONE.height });
+  await H.quiet(page);
+  assert.deepEqual(await lost(), [], 'after the page was painted again none of them has lost its picture');
+  /* every pager: a real swipe to each page, whose picture then comes */
+  const pagers = await page.evaluate(() => document.querySelectorAll('.elan-pager-track').length);
+  assert.ok(pagers >= 2, 'the design has its pagers of perfume cards: ' + pagers);
+  for (let i = 0; i < pagers; i++) {
+    await page.evaluate((k) => { document.documentElement.style.scrollBehavior = 'auto'; const t = document.querySelectorAll('.elan-pager-track')[k]; scrollTo(0, t.getBoundingClientRect().top + scrollY - 150); }, i);
+    await H.quiet(page);
+    const y = await page.evaluate((k) => { const r = document.querySelectorAll('.elan-pager-track')[k].getBoundingClientRect(); return r.top + r.height / 2; }, i);
+    const cards = await page.evaluate((k) => Array.from(document.querySelectorAll('.elan-pager-track')[k].children).map((c) => ({ id: c.getAttribute('data-elan-id'), pic: c.getAttribute('data-elan-media') === 'image' })), i);
+    for (let n = 1; n < cards.length; n++) {
+      await H.settled(page, (k) => document.querySelectorAll('.elan-pager-track')[k].scrollLeft, i);
+      await H.touchSwipe(page, 90, y, 200, 12, 24);
+      if (!cards[n].pic) continue;
+      await page.waitForFunction((a) => { const c = document.querySelector('.elan-smartcard[data-elan-id="' + a + '"]'); return c && /url\(/.test(c.style.backgroundImage || '') && !c.getAttribute('data-elan-lazy-bg'); }, cards[n].id, { timeout: 4000 }).catch(() => {});
+      const st = await page.evaluate((a) => { const c = document.querySelector('.elan-smartcard[data-elan-id="' + a + '"]'); return { left: Math.round(c.getBoundingClientRect().left), bg: /url\(/.test(c.style.backgroundImage || ''), lazy: !!c.getAttribute('data-elan-lazy-bg') }; }, cards[n].id);
+      assert.ok(st.bg && !st.lazy, 'pager ' + i + ', page ' + (n + 1) + ' (' + cards[n].id + ') has its picture once the visitor is on it: ' + JSON.stringify(st));
+    }
+  }
+  assert.deepEqual(await lost(), [], 'in the end none of them has lost its picture');
+  await context.close();
+});
+
 test('the built-in card pictures wait for the saved design: hidden while it is on its way, released once it is painted', async () => {
   const { context } = await H.openContext(browser, server, PHONE);
   /* a design with nothing in it, slow to arrive: nothing else can hide the built-in pictures, so what is seen is the wait itself */

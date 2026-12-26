@@ -280,7 +280,7 @@
       root.classList.toggle('elan-unavail', gone && !window.ELAN_EDITOR_PREVIEW);
       root.classList.toggle('elan-unavail-edit', gone && !!window.ELAN_EDITOR_PREVIEW);
     }
-    if (b.image) { setBackground(root, b.image, false); root.setAttribute('data-elan-media', 'image'); }
+    if (b.image) { blockPicture(root, b.image); root.setAttribute('data-elan-media', 'image'); }
     if (b.video) { var bv = videoNode(b.video); bv.className = 'elan-bgvideo'; root.appendChild(bv); root.setAttribute('data-elan-media', 'video'); }
     /* a card is its picture or video and nothing is written on its face (owner, 2026-12-02: «من غير كتابة على وجهه مثل البانر»). A card with neither a picture nor a video is blank until it is known
        what it holds (a blank box is never drawn for a visitor while that is being read); once it holds something it is shown plain, with its name (owner, 2026-12-04: «ليه السيكشن بدون كارت
@@ -387,7 +387,7 @@
       inner.appendChild(p);
       if (b.float) root.classList.add('elan-float');
     } else if (b.type === 'banner') {
-      if (b.image) setBackground(root, b.image, false);
+      if (b.image) blockPicture(root, b.image);
       if (b.video) { var bv = videoNode(b.video); bv.className = 'elan-bgvideo'; root.appendChild(bv); }
       var t = pick(b.title);
       var s = pick(b.subtitle);
@@ -529,6 +529,8 @@
     if (el.__elanVis) { var vis = el.__elanVis; if (vis.base === null) vis.node.removeAttribute('style'); else vis.node.setAttribute('style', vis.base); delete el.__elanVis; }   // after __elanInner: the node's own first style is what comes back
     if (el.__elanBar) { document.body.classList.remove('elan-no-bar'); delete el.__elanBar; }
     delete el.__elanOff; delete el.__elanApplied;
+    delete el.__elanMediaPic;
+    restorePicture(el);   // the style it goes back to is a snapshot, and the card's own picture is not in it
   }
 
   /* The bar's text runs as a marquee: the site draws its text four times in a row so the line never has a gap. A text chosen in the editor is drawn the same way. */
@@ -589,7 +591,7 @@
   function rowKeep(el) {
     if (el.__elanRowStyle !== undefined) return;
     var was = el.getAttribute('style'); el.__elanRowStyle = was;
-    rowUndo.push(function () { delete el.__elanRowStyle; if (was === null) el.removeAttribute('style'); else el.setAttribute('style', was); });
+    rowUndo.push(function () { delete el.__elanRowStyle; if (was === null) el.removeAttribute('style'); else el.setAttribute('style', was); restorePicture(el); });
   }
   /* The page's top-level things in the order they are read, a row's (or a group's) members in place of the row. */
   /* The things a row or a group box holds: its children, except in a pager, where they are the cards in its track (the box also holds the dots). */
@@ -1011,6 +1013,7 @@
       try { var p3 = v.play(); if (p3 && p3.catch) p3.catch(function () {}); } catch (_) { /* optional */ }
       return;
     }
+    el.__elanMediaPic = true;   // an edit's picture is on this element now: the block's own is not put back over it (restorePicture)
     setBackground(el, m.src, true);
     /* a card or a banner has a frame of its own and the picture is resized to fill it whole (2026-11-21); a section keeps the cover it always had */
     el.style.setProperty('background-size', el.classList.contains('brandc') ? 'contain' : entry.kind === 'card' || entry.kind === 'block' ? '100% 100%' : 'cover', 'important');
@@ -1145,6 +1148,17 @@
     pictureQueue.push(el);
     if (!pictureFlush) { pictureFlush = true; (window.requestAnimationFrame || window.setTimeout)(watchPictures); }
   }
+  /* The picture a block was built with (a card or a banner of the owner's, not one an edit of the page puts on an element). The page puts an element's style back to what it was in several places (the rows
+     undone and built again, an edit taken off, a size window closed), each from a snapshot of the style attribute taken at some moment, and a picture that is only waiting to be asked for sits in that
+     attribute as `background-image: none` (and as the real address once it has come). A snapshot taken in the first state put `none` back over a picture that had come, and the card forgot it had a picture
+     to ask for: a white card, for good (owner, 26 Dec 2026: «لاحظت أن صور كروت السكاشن وإعلان العطر لا تظهر»; found on the live design: after the catalogue arrived, pages of a pager kept `none` with no
+     picture asked for). So the block's own picture is kept on the element, apart from its style, and put back after every such restore. */
+  function blockPicture(el, url) { el.__elanBlockPic = { url: url, important: false }; setBackground(el, url, false); }
+  function restorePicture(el) {
+    var p = el && el.__elanBlockPic;
+    if (!p || el.__elanMediaPic) return;
+    setBackground(el, p.url, p.important);   // a picture that has been shown before is written at once, the others wait for the screen again
+  }
   function forgetPicture(el) {
     if (!el.__elanPic) return;
     unwatchInStrip(el);
@@ -1208,7 +1222,7 @@
     if (f.kind === 'img') { if (n.complete && n.naturalWidth > 0) done(); else n.addEventListener('load', done, { once: true }); return; }
     if (n.readyState >= 1 && n.videoWidth > 0) done(); else n.addEventListener('loadedmetadata', done, { once: true });
   }
-  function keepStyle(n, undo) { var was = n.getAttribute('style'); undo.push(function () { if (was === null) n.removeAttribute('style'); else n.setAttribute('style', was); }); }
+  function keepStyle(n, undo) { var was = n.getAttribute('style'); undo.push(function () { if (was === null) n.removeAttribute('style'); else n.setAttribute('style', was); restorePicture(n); }); }
   function fitMedia(entry) {
     var f = findMedia(entry), el = entry.el;
     if (!f || el.__elanFitUndo) return;

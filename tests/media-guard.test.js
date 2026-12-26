@@ -567,6 +567,13 @@ test('ملاحظات المالك 20 – 21 ديسمبر 2026: ثقل فتح ا�
   assert.match(css, /html\.elan-art-wait \.card\.art \.artbg img/, 'the built-in pictures of the cards are hidden while it waits');
   assert.match(core, /Math\.max\(90,250-\(Date\.now\(\)-hdUAt\)\)/, 'the header looks at what is under it at most once per 250 ms while the page moves');
   assert.match(core, /pic\+=hit;if\(on\?\(pic>=2\|\|pic\+n-i-1<2\):\(pic>=3\|\|pic\+n-i-1<3\)\)break\}/, 'and stops as soon as the answer is settled');
+  /* 26 Dec 2026: a style snapshot put back over a card must not take its picture (or the wait for it) away */
+  assert.match(dl, /function blockPicture\(el, url\) \{ el\.__elanBlockPic = \{ url: url, important: false \}; setBackground\(el, url, false\); \}/, 'a block\'s own picture is kept on the element apart from its style');
+  assert.match(dl, /function restorePicture\(el\) \{\s*var p = el && el\.__elanBlockPic;\s*if \(!p \|\| el\.__elanMediaPic\) return;\s*setBackground\(el, p\.url, p\.important\);/, 'and put back after a restore (not over an edit\'s own picture)');
+  assert.match(dl, /else el\.setAttribute\('style', was\); restorePicture\(el\); \}\);/, 'after the rows are undone');
+  assert.match(dl, /else n\.setAttribute\('style', was\); restorePicture\(n\); \}\); \}/, 'after a size window is closed');
+  assert.match(dl, /delete el\.__elanMediaPic;\s*restorePicture\(el\);/, 'and after an edit is taken off');
+  assert.equal((dl.match(/blockPicture\(root, b\.image\)/g) || []).length, 2, 'the cards of sections and perfumes, and the banners, use it');
   for (const f of ['lazy-pictures', 'scroll-cost']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f + '.chromium.js')), f + ' browser test is there');
 });
 
