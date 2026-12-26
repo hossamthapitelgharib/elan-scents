@@ -1,0 +1,40 @@
+name: Live cards probe
+
+# Opens the real shop in a real Chromium on a phone-sized window (scripts/live-cards-probe.js) and prints, for every card made in the editor
+# (section cards, perfume cards, perfume blocks), whether it is drawn, in which group, and whether its picture is asked for, answers and is painted.
+# Run it by hand from the Actions tab (Run workflow). It only reads the public site and scrolls; it uses no secret.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site address to open
+        default: https://elan-scents.hossamthapitelgharib.workers.dev
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Open the live site
+        env:
+          SITE_URL: ${{ github.event.inputs.url || 'https://elan-scents.hossamthapitelgharib.workers.dev' }}
+        run: node scripts/live-cards-probe.js "$SITE_URL" probe-shots
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-shots
+          path: probe-shots
+          if-no-files-found: ignore
