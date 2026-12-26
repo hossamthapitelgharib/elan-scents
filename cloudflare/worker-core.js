@@ -374,6 +374,8 @@ async function handleRequest(request, env, ctx, deps) {
   // The binding belongs to the Worker, not to the request, so the editor upload code reads it through the same module.
   const media = require('../lib/media-store');
   media.setBucket(env.MEDIA);
+  // The model and the cache behind /api/translate-description (lib/translate-description.js) are bindings too, held the same way.
+  require('../lib/translate-description').setBindings(env.AI, env.TRANSLATIONS);
   if (pathname.startsWith(media.PREFIX)) return withBaseline(await media.serve(request, env.MEDIA, { supabaseUrl: env.SUPABASE_URL }), url);
 
   if ((request.method === 'GET' || request.method === 'HEAD') && RANGE_EXTENSIONS.test(pathname) && env.ASSETS) return serveAssetWithRange(request, env, url);

@@ -25,6 +25,13 @@
   // The bucket elan-media was created in the owner's Cloudflare account on 2026-12-19. Served at /media/<key> (lib/media-store.js), written by the editor upload.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "elan-media" }],
 
+  // The store's description of a perfume in the language the visitor chose (owner, 2026-12-20/22): Workers AI translates it once, free
+  // (10,000 Neurons a day, nothing is billed on this plan) and the translation is kept in this KV namespace under the SHA-256 of the
+  // original text (lib/translate-description.js, /api/translate-description). The namespace elan-translations was created 2026-12-25.
+  // `wrangler dev` has no local Workers AI: the CI run starts it with --local (.github/workflows/cloudflare-worker.yml).
+  "ai": { "binding": "AI" },
+  "kv_namespaces": [{ "binding": "TRANSLATIONS", "id": "c788313573104afbb8ac86d21ba027cb" }],
+
   // Plain (non-secret) settings. Secrets and site-specific values are set in the dashboard (see cloudflare/README.md);
   // keep_vars stops a deploy from erasing variables that were added there.
   "keep_vars": true,

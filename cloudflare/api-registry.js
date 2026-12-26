@@ -59,6 +59,7 @@ module.exports = {
     'store-order-cancelled': () => require('../api/store-order-cancelled.js'),
     'store-order-readiness': () => require('../api/store-order-readiness.js'),
     'store-order-status': () => require('../api/store-order-status.js'),
+    'translate-description': () => require('../api/translate-description.js'),
     'editor': () => require('../railway/editor.js')
   },
   editorHost: () => require('../railway/editor-host.js'),
