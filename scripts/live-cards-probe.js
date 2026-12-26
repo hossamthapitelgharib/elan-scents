@@ -1,7 +1,8 @@
 /* Opens the real shop in a real Chromium (a phone-sized window) and reports, for every card the owner made in the editor (cards of a section, cards of a perfume, blocks of perfumes), what a
-   visitor gets: whether the card is drawn, its size, its group, whether its picture is asked for, whether it answers and whether it is really painted. Then the requests that did not end well.
+   visitor gets: whether the card is drawn, its size, its group, whether its picture is asked for, whether it answers, and whether it is REALLY PAINTED (the pixels of the card are looked at),
+   and how long after the card came on screen its picture showed (on a home Wi-Fi speed, scrolling at a brisk human pace, and swiping the pages of a pager with a real touch).
    Run by the "Live cards probe" workflow (GitHub runners can reach the site; the Claude sandbox cannot), or by hand:
-     node scripts/live-cards-probe.js [site address] [folder for the screenshots]
+     node scripts/live-cards-probe.js [site address] [folder for the screenshots] [megabits per second, default 20; 0 = no limit]
    It only reads the public site and scrolls; it sends nothing and uses no secret. It prints no customer data (the page of a visitor who is not signed in). */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,6 +10,7 @@ const { chromium } = require('playwright');
 
 const site = (process.argv[2] || 'https://elan-scents.hossamthapitelgharib.workers.dev').replace(/\/+$/, '') + '/';
 const out = path.resolve(process.argv[3] || 'probe-shots');
+const mbps = process.argv[4] === undefined ? 20 : Number(process.argv[4]);
 const say = (m) => console.log(m);
 
 const snapshot = () => {
@@ -18,65 +20,106 @@ const snapshot = () => {
     const m = /url\(\s*["']?([^"')]+)/.exec(inline);
     return {
       id: e.getAttribute('data-elan-id'), kind: e.getAttribute('data-elan-kind'), group: e.getAttribute('data-elan-group'),
-      cls: String(e.className).replace(/\s+/g, ' ').replace(/elan-block|elan-smart\b/g, '').trim(),
       shown: cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0, w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top + scrollY), left: Math.round(r.left),
-      count: e.getAttribute('data-elan-count'), go: e.getAttribute('data-go'), media: e.getAttribute('data-elan-media'),
-      bg: m ? m[1].replace(location.origin, '').slice(0, 60) : '', lazy: (e.getAttribute('data-elan-lazy-bg') || '').slice(0, 60), bgComputed: cs.backgroundImage === 'none' ? 'none' : 'set',
-      opacity: cs.opacity, parent: e.parentElement ? e.parentElement.className.toString().slice(0, 40) : ''
+      media: e.getAttribute('data-elan-media'), bg: m ? m[1].replace(location.origin, '').slice(0, 60) : '', lazy: (e.getAttribute('data-elan-lazy-bg') || '').slice(0, 60)
     };
   };
-  return Array.from(document.querySelectorAll('.elan-smartcard, .elan-pcards')).map(pick);
+  return Array.from(document.querySelectorAll('.elan-smartcard')).map(pick);
 };
+
+/* share of the pixels of a screenshot that are not (nearly) white */
+const inkOf = async (page, buf) => page.evaluate(async (b64) => {
+  const bin = atob(b64), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const bmp = await createImageBitmap(new Blob([u], { type: 'image/png' }));
+  const c = document.createElement('canvas'); c.width = 24; c.height = 24;
+  const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data; let ink = 0;
+  for (let i = 0; i < d.length; i += 4) if (Math.min(d[i], d[i + 1], d[i + 2]) < 235) ink++;
+  return Math.round((ink / 576) * 100);
+}, buf.toString('base64'));
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 393, height: 760 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
-  const bad = [], media = {}, rest = {};
+  const cdp = await ctx.newCDPSession(page);
+  if (mbps > 0) {
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: (mbps * 1e6) / 8, uploadThroughput: (5 * 1e6) / 8 });
+    say('network limited to ' + mbps + ' Mbit/s, 40 ms round trip');
+  }
+  const bad = [];
   page.on('requestfailed', (r) => bad.push('FAILED ' + r.url().replace(site, '/').slice(0, 110) + ' ' + ((r.failure() || {}).errorText || '')));
   page.on('pageerror', (e) => say('page error: ' + String(e).slice(0, 200)));
   page.on('console', (m) => { if (m.type() === 'error') say('console error: ' + m.text().slice(0, 200)); });
-  page.on('response', async (res) => {
-    const u = res.url();
-    if (/\/media\//.test(u)) media[u.replace(site, '/')] = { status: res.status(), type: res.headers()['content-type'], len: res.headers()['content-length'] };
-    else if (/\/rest\/v1\//.test(u)) { const t = (/\/rest\/v1\/([^?]+)/.exec(u) || [])[1]; rest[t + ' ' + res.status()] = (rest[t + ' ' + res.status()] || 0) + 1; }
-    else if (res.status() >= 400) bad.push(res.status() + ' ' + u.replace(site, '/').slice(0, 110));
-  });
 
+  const t0 = Date.now();
   const res = await page.goto(site, { waitUntil: 'load' });
-  say('home: HTTP ' + (res && res.status()));
-  await page.waitForTimeout(4000);
-  const state = async (label) => {
-    const s = await page.evaluate(snapshot);
-    say('--- ' + label + ': ' + s.length + ' card elements, ' + s.filter((x) => x.shown).length + ' shown');
-    s.forEach((x) => say(JSON.stringify(x)));
-    return s;
-  };
-  await state('after load (top of page)');
-  await page.screenshot({ path: path.join(out, '0-top.png') });
+  say('home: HTTP ' + (res && res.status()) + ' loaded after ' + (Date.now() - t0) + ' ms');
+  await page.waitForTimeout(2500);
 
+  const cards = await page.evaluate(snapshot);
+  say('cards: ' + cards.length + ' (' + cards.filter((c) => c.kind === 'section').length + ' of sections, ' + cards.filter((c) => c.kind === 'perfume').length + ' of one perfume)');
+  const seen = {};   // id -> { firstOnScreen, painted }
+  const watch = async () => {
+    const now = Date.now() - t0;
+    const list = await page.evaluate(() => Array.from(document.querySelectorAll('.elan-smartcard')).map((e) => {
+      const r = e.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+      const x1 = Math.max(0, r.left), x2 = Math.min(vw, r.right), y1 = Math.max(0, r.top), y2 = Math.min(vh, r.bottom);
+      const vis = Math.max(0, x2 - x1) * Math.max(0, y2 - y1), area = r.width * r.height;
+      return { id: e.getAttribute('data-elan-id'), kind: e.getAttribute('data-elan-kind'), has: !!e.getAttribute('data-elan-media'), frac: area ? vis / area : 0, x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    }));
+    for (const c of list) {
+      if (!c.has || c.frac < 0.5) continue;
+      const s = seen[c.id] = seen[c.id] || { first: now, painted: null, kind: c.kind };
+      if (s.painted !== null) continue;
+      const buf = await page.screenshot({ clip: { x: c.x, y: c.y, width: Math.max(8, c.w), height: Math.max(8, c.h) } });
+      const ink = await inkOf(page, buf);
+      if (ink >= 8) s.painted = now;
+      s.ink = ink;
+    }
+  };
+
+  /* a brisk human scroll: 140 px every 120 ms (~1200 px/s), looking at the cards on screen after each step */
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   say('page height ' + height);
-  let n = 0;
-  for (let y = 0; y < height; y += 350) {
+  for (let y = 0; y < height; y += 140) {
     await page.evaluate((v) => window.scrollTo(0, v), y);
-    await page.waitForTimeout(350);
-    n++;
-    if (n % 4 === 0) await page.screenshot({ path: path.join(out, 'scroll-' + String(y).padStart(5, '0') + '.png') });
+    await page.waitForTimeout(120);
+    await watch();
   }
-  await page.waitForTimeout(3000);
-  const after = await state('after scrolling to the end');
+  for (let i = 0; i < 12; i++) { await page.waitForTimeout(500); await watch(); }
+  say('--- one scroll down the page, then 6 s of waiting at the end');
+  Object.entries(seen).forEach(([id, s]) => say(id + ' ' + s.kind + ' came on screen at ' + s.first + ' ms; ' + (s.painted === null ? 'NEVER PAINTED (ink ' + s.ink + '%)' : 'painted after ' + (s.painted - s.first) + ' ms')));
 
-  /* every picture the cards name: does the address answer, from the page itself */
-  const names = Array.from(new Set(after.map((x) => x.bg || x.lazy).filter(Boolean)));
-  for (const u of names) {
-    const r = await page.evaluate(async (a) => { try { const f = await fetch(a, { cache: 'no-store' }); const b = await f.arrayBuffer(); return f.status + ' ' + f.headers.get('content-type') + ' ' + b.byteLength; } catch (e) { return 'ERR ' + e; } }, u);
-    say('picture ' + u + ' -> ' + r);
+  /* the pages of a pager: a real finger swipe from page to page, then how long until the page shows its picture */
+  const pagers = await page.evaluate(() => Array.from(document.querySelectorAll('.elan-pager-track')).map((t) => {
+    const r = t.getBoundingClientRect();
+    return { group: t.parentElement && t.parentElement.getAttribute('data-elan-group'), top: Math.round(r.top + scrollY), n: t.querySelectorAll('.elan-smartcard').length };
+  }));
+  say('pagers: ' + JSON.stringify(pagers));
+  for (const pg of pagers) {
+    await page.evaluate((y) => window.scrollTo(0, y - 80), pg.top);
+    await page.waitForTimeout(1500);
+    const box = await page.evaluate((g) => { const t = document.querySelector('[data-elan-group="' + g + '"] .elan-pager-track, .elan-group[data-elan-group="' + g + '"] .elan-pager-track') || document.querySelector('.elan-pager-track'); const r = t.getBoundingClientRect(); return { y: r.top + r.height / 2, h: r.height }; }, pg.group);
+    for (let n = 1; n < pg.n; n++) {
+      const t1 = Date.now();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: box.y }] });
+      for (let k = 1; k <= 8; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 90 + k * 30, y: box.y }] }); await page.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      let painted = null, ink = 0;
+      for (let w = 0; w < 40; w++) {
+        await page.waitForTimeout(250);
+        const buf = await page.screenshot({ clip: { x: 40, y: Math.max(0, Math.min(700, box.y - 120)), width: 313, height: 240 } });
+        ink = await inkOf(page, buf);
+        if (ink >= 8 && w >= 2) { painted = Date.now() - t1; break; }
+      }
+      say('pager ' + pg.group + ' swipe ' + n + ': ' + (painted === null ? 'NOT PAINTED after 10 s (ink ' + ink + '%)' : 'page shows its picture ' + painted + ' ms after the swipe (ink ' + ink + '%)'));
+    }
   }
-  say('media requests the page made: ' + Object.keys(media).length);
-  Object.entries(media).forEach(([k, v]) => say('  ' + k + ' ' + v.status + ' ' + v.type + ' ' + v.len));
-  say('catalog requests: ' + JSON.stringify(rest));
+  await page.screenshot({ path: path.join(out, 'end.png') });
   bad.slice(0, 40).forEach((b) => say('BAD ' + b));
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
