@@ -853,7 +853,7 @@
   },
   "groups": {
     "g-tyg7t": {
-      "mode": "center",
+      "mode": "hero",
       "rows": 1
     },
     "g-rlt8h": {
@@ -865,7 +865,7 @@
       "rows": 1
     },
     "g-spgiq": {
-      "mode": "hero",
+      "mode": "center",
       "rows": 1
     }
   }
