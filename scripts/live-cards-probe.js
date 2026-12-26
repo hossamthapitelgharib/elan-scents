@@ -94,30 +94,44 @@ const inkOf = async (page, buf) => page.evaluate(async (b64) => {
   say('--- one scroll down the page, then 6 s of waiting at the end');
   Object.entries(seen).forEach(([id, s]) => say(id + ' ' + s.kind + ' came on screen at ' + s.first + ' ms; ' + (s.painted === null ? 'NEVER PAINTED (ink ' + s.ink + '%)' : 'painted after ' + (s.painted - s.first) + ' ms')));
 
-  /* the pages of a pager: a real finger swipe from page to page, then how long until the page shows its picture */
-  const pagers = await page.evaluate(() => Array.from(document.querySelectorAll('.elan-pager-track')).map((t) => {
-    const r = t.getBoundingClientRect();
-    return { group: t.parentElement && t.parentElement.getAttribute('data-elan-group'), top: Math.round(r.top + scrollY), n: t.querySelectorAll('.elan-smartcard').length };
-  }));
-  say('pagers: ' + JSON.stringify(pagers));
-  for (const pg of pagers) {
-    await page.evaluate((y) => window.scrollTo(0, y - 80), pg.top);
-    await page.waitForTimeout(1500);
-    const box = await page.evaluate((g) => { const t = document.querySelector('[data-elan-group="' + g + '"] .elan-pager-track, .elan-group[data-elan-group="' + g + '"] .elan-pager-track') || document.querySelector('.elan-pager-track'); const r = t.getBoundingClientRect(); return { y: r.top + r.height / 2, h: r.height }; }, pg.group);
-    for (let n = 1; n < pg.n; n++) {
+  /* the pages of a pager: a real finger swipe from page to page, and what each page is doing (its picture asked for? drawn?) and how long until it shows */
+  const count = await page.evaluate(() => document.querySelectorAll('.elan-pager-track').length);
+  say('pagers: ' + count);
+  const state = (i) => page.evaluate((idx) => {
+    const t = document.querySelectorAll('.elan-pager-track')[idx], tr = t.getBoundingClientRect();
+    return {
+      scrollLeft: Math.round(t.scrollLeft), clientWidth: t.clientWidth, dir: getComputedStyle(t).direction, top: Math.round(tr.top + scrollY), centreY: Math.round(tr.top + tr.height / 2), height: Math.round(tr.height),
+      cards: Array.from(t.children).map((c) => {
+        const r = c.getBoundingClientRect(), cs = getComputedStyle(c), m = /url\(\s*["']?([^"')]+)/.exec(c.style.backgroundImage || '');
+        return { id: c.getAttribute('data-elan-id'), left: Math.round(r.left), w: Math.round(r.width), cls: String(c.className).replace(/elan-smartcard|elan-/g, '').trim().slice(0, 30), lazy: !!c.getAttribute('data-elan-lazy-bg'), bg: m ? 'set' : (c.style.backgroundImage || 'none'), shown: cs.display !== 'none' };
+      })
+    };
+  }, i);
+  for (let i = 0; i < count; i++) {
+    let st = await page.evaluate((idx) => { const t = document.querySelectorAll('.elan-pager-track')[idx]; window.scrollTo(0, t.getBoundingClientRect().top + scrollY - 120); return 1; }, i);
+    await page.waitForTimeout(1800);
+    st = await state(i);
+    say('pager #' + i + ' before swiping: scrollLeft ' + st.scrollLeft + ' dir ' + st.dir + ' clientWidth ' + st.clientWidth + ' height ' + st.height);
+    st.cards.forEach((c) => say('   ' + c.id + ' left ' + c.left + ' w ' + c.w + ' lazy ' + c.lazy + ' bg ' + c.bg + ' [' + c.cls + ']'));
+    for (let n = 1; n < st.cards.length; n++) {
+      const yy = (await page.evaluate((idx) => { const r = document.querySelectorAll('.elan-pager-track')[idx].getBoundingClientRect(); return r.top + r.height / 2; }, i));
       const t1 = Date.now();
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: box.y }] });
-      for (let k = 1; k <= 8; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 90 + k * 30, y: box.y }] }); await page.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: yy }] });
+      for (let k = 1; k <= 8; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 90 + k * 30, y: yy }] }); await page.waitForTimeout(16); }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      let painted = null, ink = 0;
+      let painted = null, ink = 0, at = null;
       for (let w = 0; w < 40; w++) {
         await page.waitForTimeout(250);
-        const buf = await page.screenshot({ clip: { x: 40, y: Math.max(0, Math.min(700, box.y - 120)), width: 313, height: 240 } });
+        const cur = await state(i);
+        at = cur.cards.find((c) => c.left > -40 && c.left < 60 && c.shown) || cur.cards.reduce((b, c) => (Math.abs(c.left - 27) < Math.abs(b.left - 27) ? c : b), cur.cards[0]);
+        const buf = await page.screenshot({ clip: { x: 40, y: Math.max(0, Math.min(640, yy - 120)), width: 313, height: 240 } });
         ink = await inkOf(page, buf);
         if (ink >= 8 && w >= 2) { painted = Date.now() - t1; break; }
       }
-      say('pager ' + pg.group + ' swipe ' + n + ': ' + (painted === null ? 'NOT PAINTED after 10 s (ink ' + ink + '%)' : 'page shows its picture ' + painted + ' ms after the swipe (ink ' + ink + '%)'));
+      say('pager #' + i + ' swipe ' + n + ': card in front ' + (at && at.id) + ' (left ' + (at && at.left) + ', lazy ' + (at && at.lazy) + ', bg ' + (at && at.bg) + '): ' + (painted === null ? 'NOT PAINTED after 10 s (ink ' + ink + '%)' : 'shows its picture ' + painted + ' ms after the swipe (ink ' + ink + '%)'));
     }
+    st = await state(i);
+    say('pager #' + i + ' after: scrollLeft ' + st.scrollLeft + '; ' + st.cards.map((c) => c.id + ':' + (c.lazy ? 'LAZY' : c.bg)).join(' '));
   }
   await page.screenshot({ path: path.join(out, 'end.png') });
   bad.slice(0, 40).forEach((b) => say('BAD ' + b));
