@@ -224,6 +224,8 @@ test('a pager page that a finger swipes to has its picture (not a white card lef
     await H.touchSwipe(page, 90, first.y, 200, 12, 24);
     /* the card in the middle after the swipe: a white card still waiting for its picture is the owner's report */
     await page.waitForFunction((k) => { const c = document.querySelector('.elan-pager-track').children[k]; const r = c.getBoundingClientRect(); return Math.abs(r.left - 27) < 30 && !c.getAttribute('data-elan-lazy-bg') && /url\(/.test(c.style.backgroundImage || ''); }, n, { timeout: 4000 }).catch(() => {});
+    /* the page was within 30px of the middle when the wait ended: let the glide reach its stop before reading it (on a busy CI machine it read -3 against 27 mid-glide, the same card a moment before the stop) */
+    await H.settled(page, () => document.querySelector('.elan-pager-track').scrollLeft);
     const now = await page.evaluate(pagerState);
     const mid = now.cards[n];
     assert.ok(Math.abs(mid.left - 27) < 30, 'swipe ' + n + ' brought page ' + (n + 1) + ' to the middle: ' + JSON.stringify(now));
