@@ -404,7 +404,7 @@ async function handleRequest(request, env, ctx, deps) {
   return notFound(url);
 }
 
-/* The Cron Trigger. deps.scheduled() gives lib/merchant-dispatcher.js. Never throws: a failed minute is simply tried again in the next. */
+/* The Cron Trigger. deps.scheduled() gives lib/merchant-dispatcher.js and deps.translations() lib/translation-queue.js. Never throws: a failed minute is simply tried again in the next. */
 async function handleScheduled(env, ctx, deps) {
   try {
     syncEnv(env || {}, null);
@@ -412,6 +412,17 @@ async function handleScheduled(env, ctx, deps) {
     if (!dispatcher) return { error: 'no_scheduled_handler' };
     const summary = await dispatcher.runScheduled(dispatcher.serviceContext(process.env));
     if (summary.error) console.error('scheduled run', summary.error);
+    // After the order work, a few of the descriptions the catalogue intake queued are translated (lib/translation-queue.js): the model and its cache are bindings of this Worker.
+    // Whatever happens there never touches the order work above, which has already been done.
+    if (deps && typeof deps.translations === 'function') {
+      try {
+        require('../lib/translate-description').setBindings((env || {}).AI, (env || {}).TRANSLATIONS);
+        summary.translations = await deps.translations().runTranslationQueue(dispatcher.serviceContext(process.env));
+      } catch (e) {
+        console.error('translation run', e && e.message);
+        summary.translations = { error: 'translation_run_failed' };
+      }
+    }
     return summary;
   } catch (e) {
     console.error('scheduled error', e && e.message);

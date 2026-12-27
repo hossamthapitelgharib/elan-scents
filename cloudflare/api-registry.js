@@ -64,5 +64,7 @@ module.exports = {
   },
   editorHost: () => require('../railway/editor-host.js'),
   // The Cron Trigger (wrangler.jsonc, every minute): due order and cancellation messages to merchants, and expired payment windows.
-  scheduled: () => require('../lib/merchant-dispatcher.js')
+  scheduled: () => require('../lib/merchant-dispatcher.js'),
+  // The same Cron, after that: a few of the queued store descriptions translated in advance (lib/translation-queue.js; free allowance only, capped per day by the database).
+  translations: () => require('../lib/translation-queue.js')
 };

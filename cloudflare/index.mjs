@@ -5,7 +5,7 @@ import core from './worker-core.js';
 import registry from './api-registry.js';
 import editorFiles from './generated/editor-files.js';
 
-const deps = { api: registry.api, editorHost: registry.editorHost, editorFiles, scheduled: registry.scheduled };
+const deps = { api: registry.api, editorHost: registry.editorHost, editorFiles, scheduled: registry.scheduled, translations: registry.translations };
 
 export default {
   async fetch(request, env, ctx) {
