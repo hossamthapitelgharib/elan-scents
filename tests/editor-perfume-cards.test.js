@@ -69,7 +69,7 @@ test('«تعديل المحتوى» on it changes only the layout (one undo step
   await assert.rejects(() => b.mode.execute('perfumes.layout', { id: made.elementId, layout: 'wall', per: 2 }));
   await assert.rejects(() => b.mode.execute('perfumes.layout', { id: sec.elementId, layout: 'strip', per: 2 }), /مش كارت عطر/);
   /* what the menu is told about the selected block (the page's elements are not drawn in this fixture): info() builds sectionCard from the block itself */
-  assert.match(read('edit-mode.js'), /sectionCard: blk && \(isMediaCard\(blk\) \|\| isPerfumesCard\(blk\)\) \? \{ ref: blk\.ref, kind: blk\.kind, id: blk\.id, layout: blk\.layout, per: blk\.per, group: groupInfo\(blk\) \} : null/);
+  assert.match(read('edit-mode.js'), /sectionCard: blk && \(isMediaCard\(blk\) \|\| isPerfumesCard\(blk\)\) \? \{ ref: blk\.ref, kind: blk\.kind, id: blk\.id, layout: blk\.layout, per: blk\.per, title: blk\.title \|\| null, group: groupInfo\(blk\) \} : null/);
   const info = { id: made.elementId, kind: 'block', type: 'smart', isBlock: true, sectionCard: { ref: 'x-pc1', kind: 'perfumes', id: made.elementId, layout: 'rows', per: 2 } };
   const ids = plain(b.tools.menu(info).map((t) => t.id));
   assert.ok(ids.includes('edit_content'), '«تعديل المحتوى» is in its menu');
@@ -101,7 +101,7 @@ test('the panel source: a display box with the three ways, the number and the co
   for (const text of ['طريقة عرض العطور', "option('rows', 'صفوف')", "option('row', 'صف واحد')", "option('strip', 'شريط أفقي قابل للتمرير')", 'عدد العطور في كل صف', 'عدد العطور الظاهرة في الشريط', 'عدد العطور المختارة: ', 'إنشاء كارت عطر', 'تعديل محتوى كارت العطر', 'تم إنشاء كارت العطر.']) assert.ok(src.includes(text), text);
   assert.match(src, /var field = !editing && !many && ratios/, 'the cards keep the platform\'s own size: no size field');
   assert.match(src, /if \(many\) timerBox\.style\.display = 'none'/);
-  assert.match(src, /showInPage\('perfumes\.layout', \{ id: edit\.id, layout: shown\.layout, per: shown\.per \}\)/);
+  assert.match(src, /showInPage\('perfumes\.layout', \{ id: edit\.id, layout: shown\.layout, per: shown\.per, title: shown\.title \}\)/);
   assert.match(src, /commit\(kind, bodies\[0\], at, field && field\.get\(\), shown\)/, 'the layout travels with element.create');
   assert.match(src, /card\.kind === 'perfumes' \? 'perfumes'/, '«تعديل المحتوى» opens the same panel for it');
 });
@@ -149,4 +149,44 @@ test('the panel offers «بطاقات زجاجية على خلفية صورة» 
   assert.deepEqual(panel.displayChoice('glass', 3), { layout: 'glass', per: 3 });
   assert.deepEqual(panel.displayChoice('glass', 99), { layout: 'glass', per: 20 });
   assert.match(read('edit-mode.js'), /b\.kind === 'perfumes' && b\.layout === 'glass'/, 'only the glass layout counts as a card with a picture of its own');
+});
+
+/* a title of the owner's over the photo of the glass cards (27 Dec 2026, from his screenshots: «4 عطور بسعر 1»): a banner's own `{ ar, en }`, kept only by the glass layout (the one that has a photo to put it on),
+   made with the card, edited and cleared from «تعديل المحتوى» in one undo step, and written as text (never as html) */
+test('the glass layout takes a title over its photo, and no other layout keeps one', () => {
+  const base = { id: 'x-gl', type: 'smart', ref: 'x-pc1', kind: 'perfumes', per: 3 };
+  const run = (extra) => ED.normalize({ version: 1, blocks: [Object.assign({}, base, extra)], order: ['x-gl'] }, { strict: true });
+  const g = run({ layout: 'glass', title: { ar: '  ٤ عطور بسعر ١  ', en: '4 perfumes for 1' } });
+  assert.equal(g.ok, true); assert.deepEqual(plain(g.design).blocks[0].title, { ar: '٤ عطور بسعر ١', en: '4 perfumes for 1' }, 'trimmed, in both languages');
+  assert.equal(plain(run({ layout: 'glass' }).design).blocks[0].title, undefined, 'no title is no title');
+  assert.equal(plain(run({ layout: 'glass', title: { ar: '   ' } }).design).blocks[0].title, undefined, 'blank words are none');
+  assert.equal(plain(run({ layout: 'strip', title: { ar: 'مش هيظهر' } }).design).blocks[0].title, undefined, 'a strip has no photo to put a title on');
+  assert.equal(plain(run({ layout: 'glass', title: { ar: 'س'.repeat(400) } }).design).blocks[0].title.ar.length, 160, 'a title is a line, not a page');
+  assert.equal(plain(run({ layout: 'glass', title: '<img src=x onerror=alert(1)>' }).design).blocks[0].title, undefined, 'only the { ar, en } shape is taken');
+});
+
+test('«إنشاء كارت عطر» makes a glass block with a title, «تعديل المحتوى» changes and clears it in one undo step, and the panel carries the field', async () => {
+  const b = await editor();
+  const made = await make(b, { layout: 'glass', per: 2, title: { ar: 'شتاء إيلان' } });
+  const blk = () => design(b).blocks.find((x) => x.id === made.elementId);
+  assert.deepEqual(plain(blk().title), { ar: 'شتاء إيلان' }); assert.equal(ED.normalize(design(b), { strict: true }).ok, true);
+  const before = JSON.stringify(design(b));
+  await b.mode.execute('perfumes.layout', { id: made.elementId, layout: 'glass', per: 2, title: { ar: 'عنوان جديد' } });
+  assert.deepEqual(plain(blk().title), { ar: 'عنوان جديد' });
+  await b.mode.execute('history.undo', {});
+  assert.equal(JSON.stringify(design(b)), before, 'one undo brings the old title back');
+  await b.mode.execute('perfumes.layout', { id: made.elementId, layout: 'glass', per: 2 });
+  assert.deepEqual(plain(blk().title), { ar: 'شتاء إيلان' }, 'a caller that says nothing about the title leaves it');
+  await b.mode.execute('perfumes.layout', { id: made.elementId, layout: 'glass', per: 2, title: { ar: '' } });
+  assert.equal(blk().title, undefined, 'empty words clear it');
+  await b.mode.execute('perfumes.layout', { id: made.elementId, layout: 'glass', per: 2, title: { ar: 'يرجع' } });
+  await b.mode.execute('perfumes.layout', { id: made.elementId, layout: 'strip', per: 2 });
+  assert.equal(blk().title, undefined, 'leaving the glass layout leaves its title');
+  assert.deepEqual(panel.displayChoice('glass', 3, ' ٤ بسعر ١ '), { layout: 'glass', per: 3, title: { ar: '٤ بسعر ١' } });
+  assert.deepEqual(panel.displayChoice('glass', 3, ''), { layout: 'glass', per: 3, title: { ar: '' } }, 'an empty box says "clear it"');
+  assert.deepEqual(panel.displayChoice('strip', 3, 'x'), { layout: 'strip', per: 3 }, 'a strip has no title');
+  const src = read('editor/editor-live-create.js');
+  assert.ok(src.includes("'aria-label': 'عنوان فوق الصورة'") && src.includes("titleLabel.hidden = how !== 'glass'"), 'the field is in the panel and only for the glass layout');
+  assert.match(src, /titleLabel = h\('label', \{ hidden: true \}/);
+  assert.match(read('edit-mode.js'), /title: blk\.title \|\| null/, '«تعديل المحتوى» opens the card with its title');
 });

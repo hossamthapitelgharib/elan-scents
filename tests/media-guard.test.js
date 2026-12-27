@@ -505,7 +505,7 @@ test('ملاحظات المالك 15 ديسمبر 2026: ثلاثة كاروسي�
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js')), 'the carousels have their browser test');
 });
 
-test('ملاحظات المالك 15 ديسمبر 2026: «بطاقات زجاجية على خلفية صورة» تخطيط `glass` لكارت العطر، الصورة تملأ الإطار والزجاج على الصينية الثابتة وحدها لا على الكروت', () => {
+test('ملاحظات المالك 15 و27 ديسمبر 2026: «بطاقات زجاجية على خلفية صورة» تخطيط `glass` لكارت العطر، الصورة تملأ الإطار وكل كارت زجاج مُصنفر بنفسه (والتمويه لا يعمل إلا والكتلة قرب الشاشة) وعنوان المالك فوق الصورة', () => {
   const schema = read('design-schema.js'), layer = read('design-layer.js'), panel = read('editor/editor-live-create.js'), mode = read('edit-mode.js'), css = read('style.css');
   assert.match(schema, /PERFUMES_LAYOUTS = \['row', 'rows', 'strip', 'glass'\]/, 'glass is a layout of the perfume cards');
   assert.ok(panel.includes('بطاقات زجاجية على خلفية صورة'), 'it is an option of «إنشاء كارت عطر» (and of «تعديل المحتوى»), by its Arabic name');
@@ -513,12 +513,25 @@ test('ملاحظات المالك 15 ديسمبر 2026: «بطاقات زجاج�
   const glass = css.slice(css.indexOf('.elan-block.elan-pcards.elan-glass {'), css.indexOf('/* «قريبًا» / «إصدارات مرتقب وصولها»'));
   assert.ok(glass.length > 400, 'the glass block of style.css is found');
   assert.match(glass, /\.elan-glass > \.elan-glass-bg \{[^}]*background-size: 100% 100%[^}]*object-fit: fill/, 'the picture or video fills the frame (21 Nov)');
-  assert.equal((glass.match(/backdrop-filter/g) || []).length, 4, 'the frost is on the tray alone: the rule and its prefixed twin, and the fallback test (no blur per card, no brake of the swipe: 13 Dec)');
-  assert.doesNotMatch(glass.slice(glass.indexOf('.card.pf')), /backdrop-filter|filter:\s*blur/, 'the cards on the tray carry no blur of their own');
+  /* 27 Dec 2026, the owner's six screenshots: each CARD is the pane (the tray under them is only a holder); the blur is on only while the block is near the screen, and the page's own white card rule (two ids) is beaten */
+  const tray = glass.slice(glass.indexOf('.elan-glass .elan-glass-tray {'), glass.indexOf('\n', glass.indexOf('.elan-glass .elan-glass-tray {')));
+  assert.doesNotMatch(tray, /backdrop-filter|filter:\s*blur/, 'the tray is only a holder: no frost on it any more');
+  assert.match(glass, /\.elan-glass\.elan-glass-live \.grid\.section-perfume-grid > \.card\.pf:not\(#_f\):not\(#_g\) \{[^}]*backdrop-filter: blur\(16px\)/, 'each card blurs what is behind it, only under `.elan-glass-live`');
+  assert.equal((glass.match(/backdrop-filter/g) || []).length, 4, 'the card\'s live rule and its prefixed twin, and the two names in the `@supports not` test; nowhere else in the glass block');
+  assert.match(glass, /\.elan-pcards\.elan-glass \.grid\.section-perfume-grid > \.card\.pf:not\(#_f\):not\(#_g\) \{[^}]*border-radius: 22px !important[^}]*box-shadow:[^}]*!important/, 'the card says its own corners and shadow over the page\'s `.card:not(#_f):not(#_g)` rule');
+  assert.match(layer, /function watchGlass\(root, on\)[\s\S]*new IntersectionObserver\([\s\S]*toggle\('elan-glass-live', e\.isIntersecting\)[\s\S]*rootMargin: '240px 0px'/, 'design-layer.js switches the frost on and off from an IntersectionObserver (the CSS owns the blur itself)');
+  assert.match(layer, /elan-glass-title[\s\S]{0,80}role[\s\S]{0,200}textContent = String\(gtext\)/, 'the owner\'s title is set as text, never as html');
   assert.doesNotMatch(glass, /#f6ecd4|beige|rgba\(\s*20,\s*12,\s*4,\s*\.[3-9]/, 'no beige panel and no dark veil over the picture');
-  assert.doesNotMatch(layer, /backdrop-filter/, 'still none in design-layer.js');
+  assert.doesNotMatch(layer, /backdrop-filter/, 'still none in design-layer.js: the blur belongs to the stylesheet');
   assert.doesNotMatch(layer + css, /elan-car-arrow|elan-car-prev|elan-car-next|function wireGlass|function chevron/, 'no arrows in the glass layout either (owner, 23 Dec 21:29: «مفيش أسهم نهائي»): the cards are swiped');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'perfume-cards.chromium.js')), 'it has its browser test');
+});
+
+test('ملاحظة المالك 27 ديسمبر 2026: «الزجاجة خارجة من الإطار»: كارت الصورة المركزية بصورته شفاف تمامًا (لا أبيض ولا حلقة ولا ظل ولا قص) فتظهر PNG شفافة كما رُسمت، وكارت بلا صورة يبقى أبيض', () => {
+  const layer = read('design-layer.js');
+  assert.match(layer, /\.elan-group-center \.elan-car-track>\.elan-block\.elan-smartcard:not\(\.elan-plain\):not\(\.elan-empty-edit\)\{background-color:transparent;box-shadow:none\}/, 'a centre card with a picture has no white behind it and no ring');
+  assert.match(layer, /\.elan-group-center \.elan-car-track>\.elan-block\.elan-smartcard\{overflow:visible/, 'and it clips nothing');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js')), 'the browser test draws a transparent PNG and reads the pixels');
 });
 
 test('ملاحظات المالك 18 ديسمبر 2026: فحص Lighthouse أسبوعي وباليد فقط، لا مع كل رفعة (كان نحو 95% من نقل صور التخزين، من سيرفرات GitHub لا من زائر)', () => {

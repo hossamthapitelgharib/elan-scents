@@ -172,6 +172,8 @@
           var pvid = videoUrl(raw.video);
           if (pvid) b.video = pvid; else errors.push(where + ': video not allowed');
         }
+        /* a title of the owner's over the photo of the glass cards (27 Dec 2026, from his screenshots: «4 عطور بسعر 1»), a banner's own `{ ar, en }`; only the glass layout has a photo to put it on */
+        if (b.layout === 'glass' && raw.title !== undefined) { var gtitle = loc(raw.title, LIMITS.title); if (gtitle.ar || gtitle.en) b.title = gtitle; }
         if (raw.group !== undefined) errors.push(where + ': a perfumes card cannot be in a group');
       } else if (raw.group !== undefined) errors.push(where + ': only a section or perfume card can be in a group');
     } else {

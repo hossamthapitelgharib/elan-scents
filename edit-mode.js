@@ -282,7 +282,7 @@
     if (blk && blk.type === 'image' && ED.isVideoUrl && ED.isVideoUrl(blk.src)) type = 'video';
     var shown = mediaOf(e), media = shown.url, rf = rowFacts(e);
     return {
-      id: e.id, name: e.name, kind: e.kind, type: type, text: String(node.textContent || '').trim().slice(0, 120), media: media, hasMedia: shown.has, canText: !!layer.textTarget(e), textId: textProxy(e), copyKind: blk ? null : copyKindOf(e), isBlock: !!blk, sectionCard: blk && (isMediaCard(blk) || isPerfumesCard(blk)) ? { ref: blk.ref, kind: blk.kind, id: blk.id, layout: blk.layout, per: blk.per, group: groupInfo(blk) } : null, dynamic: !!dynamicTarget(e), canRow: rf.can, rowPrev: rf.prev, rowWithPrev: rf.with, inRow: rf.inRow,
+      id: e.id, name: e.name, kind: e.kind, type: type, text: String(node.textContent || '').trim().slice(0, 120), media: media, hasMedia: shown.has, canText: !!layer.textTarget(e), textId: textProxy(e), copyKind: blk ? null : copyKindOf(e), isBlock: !!blk, sectionCard: blk && (isMediaCard(blk) || isPerfumesCard(blk)) ? { ref: blk.ref, kind: blk.kind, id: blk.id, layout: blk.layout, per: blk.per, title: blk.title || null, group: groupInfo(blk) } : null, dynamic: !!dynamicTarget(e), canRow: rf.can, rowPrev: rf.prev, rowWithPrev: rf.with, inRow: rf.inRow,
       style: {
         fontFamily: st.fontFamily || (cs.fontFamily || '').split(',')[0].replace(/["']/g, '').trim(),
         fontSize: st.fontSize || Math.round(parseFloat(cs.fontSize) || 16),
@@ -1019,7 +1019,7 @@
     else if (kind === 'image') b = { id: id, type: 'image', src: opts.src, alt: {}, style: { align: 'center', size: 'md' } };
     else if (kind === 'smart') {
       b = { id: id, type: 'smart', ref: opts.ref, style: { align: 'center', size: 'md' }, kind: opts.semanticKind || 'section' };
-      if (b.kind === 'perfumes') { b.layout = opts.layout || 'rows'; b.per = opts.per == null ? 2 : opts.per; }   // how the picked perfumes are laid out: rows of `per` cards, one row, or a strip; validBlock refuses a value the design does not know
+      if (b.kind === 'perfumes') { b.layout = opts.layout || 'rows'; b.per = opts.per == null ? 2 : opts.per; if (b.layout === 'glass' && opts.title) b.title = opts.title; }   // how the picked perfumes are laid out: rows of `per` cards, one row, or a strip; validBlock refuses a value the design does not know
     }
     else throw new Error('نوع غير مدعوم هنا');
     if (opts.image) { if (ED.isVideoUrl && ED.isVideoUrl(opts.image)) b.video = opts.image; else b.image = opts.image; }   // a banner shows a picture or a video
@@ -1365,8 +1365,10 @@
         var pb = work.blocks.filter(function (b) { return b.id === p.id; })[0];
         if (!isPerfumesCard(pb)) throw new Error('الكارت ده مش كارت عطر.');
         var pr = clone(pb); pr.layout = p.layout; pr.per = p.per;
+        if (p.title !== undefined) { if (p.layout === 'glass' && p.title && (p.title.ar || p.title.en)) pr.title = p.title; else delete pr.title; }   // the title over the glass cards' photo: only that layout has one; a caller that says nothing leaves it as it is
+        if (p.layout !== 'glass') delete pr.title;
         if (!validBlock(pr)) throw new Error('طريقة العرض غير صالحة.');
-        mutate(function (d) { var t = d.blocks.filter(function (b) { return b.id === pb.id; })[0]; t.layout = pr.layout; t.per = pr.per; });
+        mutate(function (d) { var t = d.blocks.filter(function (b) { return b.id === pb.id; })[0]; t.layout = pr.layout; t.per = pr.per; if (pr.title) t.title = pr.title; else delete t.title; });
         return null;
       }
       case 'section.refresh': { if (!p.ref) throw new Error('معرّف السيكشن مطلوب.'); if (layer.forgetSection) layer.forgetSection(String(p.ref)); repaint(); return null; }

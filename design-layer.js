@@ -89,6 +89,10 @@
     /* center: the name is under the picture, not on it, so the card lets it out (the picture itself still has its rounded corners) */
     '.elan-group-center .elan-car-track{padding-bottom:62px}',
     '.elan-group-center .elan-car-track>.elan-block.elan-smartcard{overflow:visible;border-radius:18px}',
+    /* «الزجاجة خارجة من الإطار» (owner, 2026-12-27, from his screenshot of a reference site): a PNG with a transparent margin, the bottle drawn rising above the rounded frame of the photo, shows as it was drawn: the card
+       with a picture is only that picture (no white behind it, no ring or shadow round the box, no clipping), so what is transparent in the PNG is the page. The card takes the PNG's own shape («نفس شكل الصورة»
+       in the dimensions window); the card without a picture keeps its white panel */
+    '.elan-group-center .elan-car-track>.elan-block.elan-smartcard:not(.elan-plain):not(.elan-empty-edit){background-color:transparent;box-shadow:none}',
     '.elan-group-center .elan-car-track>.elan-smartcard>.elan-bgvideo{border-radius:inherit}',
     '.elan-group-center .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:absolute;top:calc(100% + 16px);inset-inline:0;width:auto;margin-inline:auto;max-width:90%;padding:0;color:#3a2a10;text-shadow:none;font-size:22px}',
     '@media (prefers-reduced-motion:reduce){.elan-car-track>*{transition:none}}',
@@ -301,9 +305,17 @@
       })(0);
     });
   }
-  /* «بطاقات زجاجية على خلفية صورة» (owner, 2026-12-15, from the screenshots of a reference site): the picked perfumes' cards in a strip on a frosted tray over a picture or a video the owner
-     puts behind them (a swipe is free, as in every perfume strip). **No arrows at the sides, here or in the carousels (owner 2026-12-23 21:29: «مفيش أسهم نهائي»)**: the finger is the way. The frost is the
-     tray's (it does not move when the cards do, so a swipe costs no blur) and the cards on it are lighter panels, never a blur of their own. */
+  /* «بطاقات زجاجية على خلفية صورة» (owner, 2026-12-15; made over on 2026-12-27 from his six screenshots): the picked perfumes' cards in a strip over a picture or a video the owner puts behind them, **each card
+     a pane of frosted glass** (style.css, the block of `.elan-glass`: the blur, the tint and the white words belong to the CSS, never to this file) with `per` whole cards and a sliver of the next at the edge, and a
+     title of the owner's (`b.title`, `{ ar, en }` like a banner's) big and white over the photo. **No arrows at the sides, here or in the carousels (owner 2026-12-23 21:29: «مفيش أسهم نهائي»)**: the finger is the way.
+     A blurred card is heavier than a flat one, so the blur is on only while the block is near the screen (`watchGlass`: `.elan-glass-live`). */
+  function watchGlass(root, on) {
+    if (!on) { if (root.__elanGlassWatch && root.__elanGlassWatch.disconnect) root.__elanGlassWatch.disconnect(); delete root.__elanGlassWatch; root.classList.remove('elan-glass-live'); return; }
+    if (root.__elanGlassWatch) return;
+    if (typeof IntersectionObserver !== 'function') { root.__elanGlassWatch = true; root.classList.add('elan-glass-live'); return; }   // no way to tell: the glass is always on
+    var io = new IntersectionObserver(function (entries) { entries.forEach(function (e) { root.classList.toggle('elan-glass-live', e.isIntersecting); }); }, { rootMargin: '240px 0px' });
+    io.observe(root); root.__elanGlassWatch = io;
+  }
   /* «إنشاء كارت عطر» (owner, 2026-12-05): the perfumes the owner picked, as the platform's own perfume cards (picture, price, favourites, cart; a click opens the perfume's page), laid out the way the owner chose:
      one row (every card in it), rows with `per` cards in each, or a horizontal strip with `per` cards showing and the rest a swipe away. The words and the data are the card's own (pc()), nothing is written on
      them by the editor. `--cols` is how many cards one line holds (the single row: all of them), and what it holds decides the widest the block gets: that many cards at the platform's card width, so on a wide
@@ -313,6 +325,7 @@
     root.classList.add('elan-pcards'); root.setAttribute('data-elan-kind', 'perfumes'); root.setAttribute('data-elan-layout', layout);   // the glass cards ARE a strip (same scrolling, same card width); the glass is the look on top
     root.classList.toggle('elan-glass', glass);
     if (glass) { root.setAttribute('data-elan-glass', '1'); if (b.image) warm(b.image); if (b.image || b.video) root.setAttribute('data-elan-media', b.video ? 'video' : 'image'); } else { root.removeAttribute('data-elan-glass'); root.removeAttribute('data-elan-media'); }
+    watchGlass(root, glass);
     function ready() { try { return typeof DATA_READY !== 'undefined' && !!DATA_READY; } catch (e) { return false; } }
     loadSection(b.ref, function (hit) {
       if (!hit) { dropCard(root); return; }
@@ -328,6 +341,7 @@
           if (glass) {
             if (b.video) { var gv = videoNode(b.video); gv.className = 'elan-glass-bg'; root.appendChild(gv); playQuietly(gv); }
             else if (b.image) { var gi = el('div', 'elan-glass-bg'); setBackground(gi, b.image, false); root.appendChild(gi); }
+            var gtext = pick(b.title); if (gtext) { var gt = el('div', 'elan-glass-title'); gt.setAttribute('role', 'heading'); gt.setAttribute('aria-level', '2'); gt.textContent = String(gtext); root.appendChild(gt); }   // the owner's own words, set as text
             var tray = el('div', 'elan-glass-tray'); tray.appendChild(g); root.appendChild(tray);
           } else root.appendChild(g);
         }

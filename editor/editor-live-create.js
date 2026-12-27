@@ -107,7 +107,11 @@
 
   function clampPer(v) { var n = Math.round(+v); return n >= 1 ? Math.min(PER_MAX, n) : 1; }
   /* The way the perfumes are laid out, as the design stores it: { layout, per }. A single row has no per (it holds every card). */
-  function displayChoice(layout, per) { var l = LAYOUTS.indexOf(layout) === -1 ? 'rows' : layout; return { layout: l, per: clampPer(per) }; }
+  function displayChoice(layout, per, title) {
+    var l = LAYOUTS.indexOf(layout) === -1 ? 'rows' : layout, out = { layout: l, per: clampPer(per) };
+    if (title !== undefined && l === 'glass') out.title = { ar: String(title || '').trim().slice(0, 160) };   // the words over the glass cards' photo (empty clears them); only that layout has a photo to put them on
+    return out;
+  }
   /* What the fields hold for one card. `filters` are the chosen option ids per control, `labels` their shown names (what the section stores). */
   function blankCard() {
     return { name: '', purpose: '', mode: 'manual', filters: {}, labels: {}, min: '', max: '', picks: [], timer: { enabled: false, timing: 'dates', start: '', end: '', count: '1', unit: 'hours' } };
@@ -418,7 +422,9 @@
     var perInput = h('input', { type: 'number', min: '1', max: String(PER_MAX), step: '1', value: '2', 'aria-label': 'عدد العطور' });
     var perLabel = h('label', {}, ['عدد العطور في كل صف', perInput]);
     var pickedCount = h('div', { class: 'notice', 'data-picked-count': 'true', role: 'status' });
-    var perfumesBox = h('div', { class: 'groupField perfumesBox' }, [h('div', { class: 'groupHead', text: 'طريقة عرض العطور' }), h('div', { class: 'groupGrid' }, [h('label', {}, ['طريقة العرض', showHow]), perLabel]), pickedCount]);
+    var titleInput = h('input', { type: 'text', maxlength: '160', 'aria-label': 'عنوان فوق الصورة', placeholder: 'مثال: 4 عطور بسعر 1' });
+    var titleLabel = h('label', { hidden: true }, ['عنوان فوق الصورة (اختياري)', titleInput]);
+    var perfumesBox = h('div', { class: 'groupField perfumesBox' }, [h('div', { class: 'groupHead', text: 'طريقة عرض العطور' }), h('div', { class: 'groupGrid' }, [h('label', {}, ['طريقة العرض', showHow]), perLabel, titleLabel]), pickedCount]);
     /* «تعديل المحتوى» on a card that belongs to a group (owner, 11 Dec 2026): the group's own container can be edited too, how ALL its cards are laid out (rows, one strip, or full pages with dots); it is the group.update action, one undo step, and it is kept by the editor's «حفظ» like any change of the page */
     var grp = editing && edit.group && edit.group.id ? edit.group : null;
     var gShow = h('select', { 'aria-label': 'طريقة عرض المجموعة' }, [option('grid', 'شبكة (صفوف)'), option('strip', 'شريط واحد قابل للتمرير'), option('pager', 'صفحات كاملة بتمرير أفقي مع نقاط ترقيم'), option('focus', 'كاروسيل التركيز بجوانب مضبّبة'), option('hero', 'كاروسيل الكارت البطل'), option('center', 'صورة مركزية باسمها أسفلها')]);
@@ -493,6 +499,7 @@
       if (!many) return;
       var how = showHow.value, n = picks.length;
       perLabel.hidden = how === 'row';
+      titleLabel.hidden = how !== 'glass';
       perLabel.firstChild.textContent = how === 'strip' || how === 'glass' ? 'عدد العطور الظاهرة في الشريط' : 'عدد العطور في كل صف';
       pickedCount.textContent = 'عدد العطور المختارة: ' + n + (how === 'row' && n > PER_MAX ? ' — الصف الواحد يتسع لـ ' + PER_MAX + ' عطور فقط' : '') + (how === 'glass' ? ' — ' + GLASS_HELP : '');
     }
@@ -622,13 +629,13 @@
           catch (e) { if (n > 1) { go(i); throw new Error('كارت ' + (i + 1) + ': ' + e.message); } throw e; }
         }
       } catch (e) { fail(e.message); return; }
-      var shown = many ? displayChoice(showHow.value, perInput.value) : null;
+      var shown = many ? displayChoice(showHow.value, perInput.value, titleInput.value) : null;
       if (many && shown.layout === 'row' && picks.length > PER_MAX) { fail('الصف الواحد يتسع لـ ' + PER_MAX + ' عطور فقط. شيل ' + (picks.length - PER_MAX) + ' أو اختر «صفوف» أو «شريط أفقي».'); return; }
       /* a card opened for editing whose lists could not be read keeps the filters it had: they are not guessed from empty fields */
       if (editing && !optionsReady && original && !perfume && !many) bodies[0].filters = original.filters || {};
       save.disabled = cancel.disabled = true; save.textContent = editing ? 'جارٍ الحفظ…' : 'جارٍ الإنشاء…';
       var regroup = groupChanged() ? groupChoice() : null;
-      var job = editing ? updateCard(edit.ref, bodies[0]).then(function () { return many && edit.id ? showInPage('perfumes.layout', { id: edit.id, layout: shown.layout, per: shown.per }) : null; }).then(function () { return regroup ? showInPage('group.update', { id: grp.id, mode: regroup.mode, rows: regroup.rows }) : null; })
+      var job = editing ? updateCard(edit.ref, bodies[0]).then(function () { return many && edit.id ? showInPage('perfumes.layout', { id: edit.id, layout: shown.layout, per: shown.per, title: shown.title }) : null; }).then(function () { return regroup ? showInPage('group.update', { id: grp.id, mode: regroup.mode, rows: regroup.rows }) : null; })
         : n === 1 ? commit(kind, bodies[0], at, field && field.get(), shown)
           : commitGroup(kind, bodies, made, at, field && field.get(), showing());
       job.then(function () { closePanel(); toast(editing ? (regroup ? 'تم تعديل محتوى الكارت وطريقة عرض المجموعة. المحتوى ظاهر في الموقع الآن، وطريقة العرض تثبت بزر حفظ.' : 'تم تعديل محتوى الكارت، وهو ظاهر في الموقع الآن.') : n > 1 ? 'تم إنشاء ' + n + ' كروت. اضغط حفظ لنشرها.' : (perfume ? 'تم إنشاء إعلان العطر.' : many ? 'تم إنشاء كارت العطر.' : 'تم إنشاء كارت السيكشن.') + ' اضغط حفظ لنشره.'); })
@@ -652,7 +659,7 @@
         c.labels = f.labels; c.filters = {}; c.min = f.min; c.max = f.max; c.timer = timerFromServer(s.timer);
         if (optionsReady) FILTERS.forEach(function (x) { var o = Array.prototype.filter.call(controls[x[0]].options, function (op) { return x[0] === 'size' ? op.value === c.labels[x[0]] : op.textContent === c.labels[x[0]]; })[0]; if (o) c.filters[x[0]] = o.value; });
         editNote.textContent = 'التعديل على محتوى الكارت بيظهر في الموقع فورًا، من غير ما تضغط حفظ.' + (dropped ? ' ' + dropped + ' عطر لم يعد متاحًا في الكتالوج وسيُحذف من الكارت عند الحفظ.' : '');
-        if (many) { var back = displayChoice(edit.layout, edit.per); showHow.value = back.layout; perInput.value = String(back.per); }
+        if (many) { var back = displayChoice(edit.layout, edit.per); showHow.value = back.layout; perInput.value = String(back.per); titleInput.value = String((edit.title && (edit.title.ar || edit.title.en)) || ''); }
         loadCard(0); save.disabled = false; save.textContent = saveLabel();
       }).catch(function (e) { editNote.textContent = (e && e.message) || 'تعذر تحميل محتوى الكارت.'; });
     }
@@ -697,7 +704,7 @@
   root.elanLiveEditContent = function (el) {
     var card = el && el.sectionCard;
     if (!card || !card.ref) throw new Error('الكارت ده مش كارت سيكشن ولا كارت عطر.');
-    open(card.kind === 'perfume' ? 'perfume' : card.kind === 'perfumes' ? 'perfumes' : 'section', null, null, { ref: String(card.ref), id: card.id ? String(card.id) : '', layout: card.layout, per: card.per, group: card.group || null });
+    open(card.kind === 'perfume' ? 'perfume' : card.kind === 'perfumes' ? 'perfumes' : 'section', null, null, { ref: String(card.ref), id: card.id ? String(card.id) : '', layout: card.layout, per: card.per, title: card.title || null, group: card.group || null });
   };
   root.elanLiveCreatePanels = { open: open, close: closePanel, helpers: helpers };
 })(typeof window !== 'undefined' ? window : null);

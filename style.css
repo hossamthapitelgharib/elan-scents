@@ -1210,23 +1210,43 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
 .elan-pcards[data-elan-layout="row"] .grid.section-perfume-grid, .elan-pcards[data-elan-layout="strip"] .grid.section-perfume-grid { justify-content: flex-start; padding-inline: 0 !important; }
 .elan-block.elan-pcards.elan-unavail { display: none; }
 .elan-block.elan-pcards.elan-unavail-edit { opacity: .55; outline: 1.5px dashed #c8962a; outline-offset: -5px; }
-/* «بطاقات زجاجية على خلفية صورة» (owner, 15 Dec 2026, from the screenshots of a reference site; the layout idea only, our colours and our pictures): the picked perfumes in a strip on a frosted tray over a
-   picture or a video the owner puts behind them (a block's `image` / `video`, filling the frame: 100% 100%, no crop, like every picture the owner gives an element). The photo shows above the tray (--glass-top)
-   and around it; with no photo yet the panel is a soft grey-white, never beige. The frost belongs to the tray, which stays put while the cards move over it, so a swipe costs no blur; the cards on it are lighter
-   panels with no blur of their own. The cards are the platform's own (`.card.pf`), so price, cart, favourites and the click that opens the perfume are untouched. */
+/* «بطاقات زجاجية على خلفية صورة» (owner, 15 Dec 2026, from the screenshots of a reference site; the layout idea only, our colours and our pictures; made over on 27 Dec 2026 from his six screenshots:
+   «حاول تنفذهم»): the picked perfumes in a strip over a picture or a video the owner puts behind them (a block's `image` / `video`, filling the frame: 100% 100%, no crop, like every picture the owner gives an
+   element), **each card itself a pane of frosted glass** (a tinted translucent panel that blurs the picture behind it, white words on it) with the picture of the perfume in a white rounded frame at its top.
+   The strip is `per` whole cards and a sliver of the next one (--peek) at the edge, so a visitor sees there is more to swipe (no arrows, owner 23 Dec: «مفيش أسهم نهائي»); a card is still the platform's card width
+   (owner, 7 Dec: the number never narrows a card), so where the screen cannot hold `per` cards and the sliver (a phone with 2 or more), the strip is just full width and the next card is cut by the edge. A title the owner writes stands big and
+   white over the photo (.elan-glass-title). With no photo yet the panel is a soft grey-white, never beige.
+   **The cost, said plainly:** a blurred card is heavier than a flat one, and a swipe moves the cards over the picture. So the blur is on only while the block is on (or near) the screen (design-layer.js puts
+   `.elan-glass-live` on it from an IntersectionObserver; off-screen the cards are the same tint, flat), and a browser with no `backdrop-filter` gets a flatter, darker pane. The tint is dark enough, and the picture
+   behind it darkened a little by the glass itself, for white words to read on a light photo too (the browser test measures it on a white picture). The cards are the platform's own (`.card.pf`), so price, cart,
+   favourites and the click that opens the perfume are untouched. */
 .elan-block.elan-pcards.elan-glass {
-  --glass-top: clamp(96px, 30vw, 240px);
-  position: relative; isolation: isolate; width: auto; max-width: none; margin-inline: var(--cp, 16px); padding: var(--glass-top) 14px 18px;
+  --glass-top: clamp(96px, 30vw, 240px); --peek: clamp(26px, 8vw, 46px); --gpad: 14px;
+  position: relative; isolation: isolate; width: auto; max-width: none; margin-inline: var(--cp, 16px); padding: var(--glass-top) var(--gpad) 10px;
   border-radius: 24px; overflow: hidden; box-sizing: border-box; background: linear-gradient(135deg, #e9e8e5 0%, #f8f8f6 100%);
 }
 .elan-glass > .elan-glass-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; background-position: center; background-repeat: no-repeat; background-size: 100% 100%; object-fit: fill; }
-.elan-glass .elan-glass-tray {
-  position: relative; width: 100%; max-width: calc(var(--cols, 2) * var(--cw) + (var(--cols, 2) - 1) * var(--cg) + 28px); margin-inline: auto; box-sizing: border-box;
-  border-radius: 22px; border: 1px solid rgba(255, 255, 255, .6); background: rgba(255, 255, 255, .26); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+.elan-glass .elan-glass-title {
+  position: absolute; z-index: 1; inset-inline: var(--gpad); top: clamp(14px, 4vw, 30px); margin: 0; padding: 0; text-align: center; pointer-events: none; color: #fff; overflow-wrap: anywhere;
+  font: 700 clamp(22px, 6.4vw, 38px) / 1.3 'IBM Plex Sans Arabic', sans-serif; text-shadow: 0 1px 3px rgba(0, 0, 0, .5), 0 2px 18px rgba(0, 0, 0, .4);
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .elan-glass .elan-glass-tray { background: rgba(255, 255, 255, .72); } }
-.elan-pcards.elan-glass .elan-glass-tray > .grid.section-perfume-grid { width: 100%; max-width: none; margin: 0; padding: 12px 14px !important; box-sizing: border-box; }
-.elan-pcards.elan-glass .grid.section-perfume-grid > .card.pf { background: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .8); border-radius: 18px; box-shadow: 0 6px 18px rgba(20, 12, 4, .12); }
+.elan-glass .elan-glass-tray { position: relative; width: 100%; max-width: calc(var(--cols, 2) * var(--cw) + (var(--cols, 2) - 1) * var(--cg) + var(--peek)); margin-inline: auto; box-sizing: border-box; background: none; border: 0; }
+.elan-pcards.elan-glass .elan-glass-tray > .grid.section-perfume-grid { width: 100%; max-width: none; margin: 0; padding: 14px 0 !important; box-sizing: border-box; }
+/* the page-wide `.card:not(#_f):not(#_g)` (style.css, "Cards") fixes a white fill, a hairline, a radius and no shadow with two ids in it: the glass says its own with the same two ids (and !important where that rule does) */
+.elan-pcards.elan-glass .grid.section-perfume-grid > .card.pf:not(#_f):not(#_g) {
+  color: #fff; background-color: rgba(20, 24, 36, .64); border: 1px solid rgba(255, 255, 255, .34) !important; border-radius: 22px !important;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255, 255, 255, .28) !important;   /* the strip clips what leaves it, so the shadow stays inside the room the strip leaves above and below the cards */
+}
+.elan-glass.elan-glass-live .grid.section-perfume-grid > .card.pf:not(#_f):not(#_g) { background-color: rgba(20, 24, 36, .46); -webkit-backdrop-filter: blur(16px) saturate(1.35) brightness(.74); backdrop-filter: blur(16px) saturate(1.35) brightness(.74); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .elan-glass.elan-glass-live .grid.section-perfume-grid > .card.pf:not(#_f):not(#_g) { background-color: rgba(20, 24, 36, .78); } }
+.elan-glass .card.pf .pim { margin: 8px 8px 0; border-radius: 15px; }
+.elan-glass .card.pf .pbody { padding: 8px 12px 10px; }
+.elan-glass .card.pf h4, .elan-glass .card.pf .price { color: #fff; }
+.elan-glass .card.pf .pmeta, .elan-glass .card.pf .price small, .elan-glass .card.pf .st, .elan-glass .card.pf .prate i { color: rgba(255, 255, 255, .94); }
+.elan-glass .card.pf .prate, .elan-glass .card.pf .prate .pstar { color: #f0cf7a; }
+.elan-glass .card.pf .pmsg { color: rgba(255, 255, 255, .9); }
+.elan-glass .card.pf .pfoot { border-top-color: rgba(255, 255, 255, .24); }
+.elan-glass .card.pf .cartb.in { background: #c8962a; border-color: #c8962a; color: #fff; }
 /* «قريبًا» / «إصدارات مرتقب وصولها» (owner, 30 Nov 2026): the section exists only while at least one store announces a NEW perfume (one no store sells now and the platform never showed before). With none, a visitor
    does not see the section at all (no title, no empty strip); the editor shows it faded so the owner can still move and style it. */
 #main > section.elan-nodata { display: none; }

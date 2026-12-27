@@ -11,6 +11,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
+const { png } = require('./png.js');
 
 const pw = H.loadPlaywright();
 let browser, server;
@@ -328,5 +329,51 @@ test('taking the group out puts the cards back on the page: the box, the track a
     await page.waitForFunction(() => !document.querySelector('[data-elan-group-box]'), null, { timeout: 5000 });
     assert.equal(await page.locator('.elan-car-track, .elan-car-arrow').count(), 0, 'nothing of the carousel is left');
     assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+/* «الزجاجة خارجة من الإطار» (owner, 27 Dec 2026, from his screenshot of a reference site): in the `center` carousel a PNG with a transparent margin, the bottle drawn rising above the photo's frame, shows as it was
+   drawn. The card with a picture is only that picture: no white behind it, no ring or shadow round its box, no clipping; what is transparent in the PNG is the page. A card with no picture keeps its white panel.
+   The picture here is made up: transparent all over but a green frame (the lower two thirds) and a red bottle that starts well ABOVE the frame and goes down into it. */
+const BOTTLE_PNG = png(400, 500, (x, y) => {
+  if (x >= 160 && x < 240 && y >= 20 && y < 300) return [200, 30, 30, 255];      // the bottle, from 4% to 60% of the height
+  if (x >= 20 && x < 380 && y >= 150 && y < 480) return [0, 160, 80, 255];       // the frame, from 30% of the height down
+  return [0, 0, 0, 0];
+});
+test('a transparent PNG in the centre carousel shows as drawn: the bottle rises above its frame over the page, with no white box behind it (owner, 27 Dec)', async () => {
+  const { context } = await H.openContext(browser, server, H.WIDTHS[0]);
+  await withCatalog(context);
+  await context.route('**/storage/v1/object/public/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: BOTTLE_PNG }));
+  const page = await context.newPage();
+  try {
+    await page.goto(H.SITE + '/', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.ElanDesignLayer && ElanDesignLayer.current() !== null && typeof PERFUMES !== 'undefined' && PERFUMES.length === 3 && DATA_READY, null, { timeout: 15000 });
+    const bare = Object.assign(card('x-g', 'x-p3', 'perfume', 'g-c'), { image: undefined }); delete bare.image;
+    await page.evaluate((d) => ElanDesignLayer.set(d), CAR('center', { blocks: [card('x-e', 'x-p1', 'perfume', 'g-c'), card('x-f', 'x-p2', 'perfume', 'g-c'), bare] }));
+    await page.waitForSelector('[data-elan-group-box="g-c"] .elan-pager-dot', { state: 'attached', timeout: 8000 });
+    await page.locator('[data-elan-group-box="g-c"]').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => { const a = document.querySelector('[data-elan-group-box="g-c"] .elan-smartcard.is-active'); return a && /storage/.test(getComputedStyle(a).backgroundImage); }, null, { timeout: 10000 });
+    await H.quiet(page);
+    const f = await page.evaluate(() => {
+      const box = document.querySelector('[data-elan-group-box="g-c"]'), a = box.querySelector('.elan-smartcard.is-active'), cs = getComputedStyle(a), r = a.getBoundingClientRect();
+      const plain = Array.from(box.querySelectorAll('.elan-car-track > .elan-smartcard:not([data-elan-clone])')).filter((c) => c.classList.contains('elan-plain')).map((c) => getComputedStyle(c).backgroundColor);
+      return { bg: cs.backgroundColor, shadow: cs.boxShadow, overflow: cs.overflow, size: cs.backgroundSize, rect: { l: r.left, t: r.top, w: r.width, h: r.height }, plain, vw: innerWidth };
+    });
+    assert.equal(f.bg, 'rgba(0, 0, 0, 0)', 'no white behind the picture: ' + f.bg); assert.equal(f.shadow, 'none', 'no ring or shadow round the box'); assert.equal(f.overflow, 'visible', 'nothing is clipped');
+    assert.equal(f.size, '100% 100%', 'the picture fills the card, as every picture does');
+    assert.ok(f.plain.length >= 1 && f.plain.every((c) => c === 'rgb(255, 255, 255)'), 'a card with no picture keeps its white panel: ' + JSON.stringify(f.plain));
+    /* what is DRAWN: the page above the card, the transparent corner of the card, the bottle above the frame, the frame */
+    const clip = { x: Math.max(0, Math.floor(f.rect.l - 4)), y: Math.max(0, Math.floor(f.rect.t - 14)), width: Math.ceil(f.rect.w + 8), height: Math.ceil(f.rect.h + 20) };
+    const shot = (await page.screenshot({ clip })).toString('base64');
+    const px = await page.evaluate(async ({ b64, rect, clip: c }) => {
+      const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+      const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+      const sc = im.width / c.width, at = (fx, fy) => Array.from(x.getImageData(Math.round((rect.l - c.x + fx * rect.w) * sc), Math.round((rect.t - c.y + fy * rect.h) * sc), 1, 1).data).slice(0, 3);
+      return { above: at(0.5, -0.02), corner: at(0.05, 0.05), bottle: at(0.5, 0.12), frame: at(0.15, 0.7) };
+    }, { b64: shot, rect: f.rect, clip });
+    const near = (a, b, d) => a.every((v, i) => Math.abs(v - b[i]) <= (d || 6));
+    assert.ok(near(px.corner, px.above), 'the transparent corner of the card is the page itself (not white, not a box): corner ' + px.corner + ', page ' + px.above);
+    assert.ok(near(px.bottle, [200, 30, 30], 14), 'the bottle is drawn ABOVE the frame, over the page: ' + px.bottle);
+    assert.ok(near(px.frame, [0, 160, 80], 14), 'and the frame below it: ' + px.frame);
   } finally { await context.close(); }
 });

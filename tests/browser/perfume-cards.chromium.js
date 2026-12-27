@@ -10,6 +10,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
+const { png } = require('./png.js');
 
 const pw = H.loadPlaywright();
 let browser, server;
@@ -53,9 +54,10 @@ const withCatalog = async (context) => {
 };
 
 const block = (bid, ref, layout, per) => ({ id: bid, type: 'smart', ref, kind: 'perfumes', layout, per, style: { align: 'center', size: 'md' } });
-async function openHome(size, blocks) {
+async function openHome(size, blocks, prep) {
   const { context } = await H.openContext(browser, server, size);
   await withCatalog(context);
+  if (prep) await prep(context);
   const page = await context.newPage();
   const errors = []; H.watchErrors(page, errors);
   await page.goto(H.SITE + '/', { waitUntil: 'load' });
@@ -173,12 +175,12 @@ test('a block whose perfumes are not for sale is not on a visitor\'s page, and a
   } finally { await context.close(); }
 });
 
-/* «بطاقات زجاجية على خلفية صورة» (`glass`, owner 15 Dec 2026, the layout idea of another store's screenshots; our colours, our pictures): the picked perfumes' cards in a strip on a frosted tray over a picture or a video
-   the owner puts behind them. What is guarded, on the page, at the three widths:
-   - the picture fills the block's frame (no crop, no second blurred copy, no dark veil), the photo shows above and around the tray, and a block with no picture is a light grey-white panel, never beige and never hidden;
-   - the cards are still the platform's own cards at the platform's card width (a strip), and no card carries a blur of its own: the frost belongs to the tray, which stays put while the cards move (a swipe costs no blur);
-   - there are NO arrows (owner, 23 Dec 21:29: «مفيش أسهم نهائي»): the strip is swiped, and its last card can be reached;
-   - a video behind the cards is a muted looping video that fills the frame like a picture. */
+/* «بطاقات زجاجية على خلفية صورة» (`glass`, owner 15 Dec 2026, made over 27 Dec from his six screenshots; our colours, our pictures): the picked perfumes' cards in a strip over a picture or a video the owner puts
+   behind them, EACH CARD a pane of frosted glass. What is guarded, on the page, at the three widths:
+   - the picture fills the block's frame (no crop, no second blurred copy, no dark veil over the photo), the photo shows above the cards, and a block with no picture is a light grey-white panel, never beige and never hidden;
+   - the cards are still the platform's own cards at the platform's card width (a strip); each is frosted (a blur of its own, white words) while the block is near the screen, and the tray under them is only a holder (no frost);
+   - the strip shows `per` cards and a sliver of the next, and there are NO arrows (owner, 23 Dec 21:29: «مفيش أسهم نهائي»): it is swiped, and its last card can be reached;
+   - words stay readable on the worst photo (white), a title of the owner's stands over the photo, and a video behind the cards is a muted looping video that fills the frame like a picture. */
 const glassFacts = (page, bid) => page.evaluate((b) => {
   const root = document.querySelector('[data-elan-id="' + b + '"]'), rect = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };
   const bg = root.querySelector(':scope > .elan-glass-bg'), tray = root.querySelector(':scope > .elan-glass-tray'), grid = root.querySelector('.section-perfume-grid'), cs = (n) => getComputedStyle(n);
@@ -217,14 +219,18 @@ for (const size of H.WIDTHS) {
       assert.equal(f.bg.size, '100% 100%', 'it fills the frame');
       ['l', 'r', 't', 'b'].forEach((k) => assert.ok(Math.abs(f.bg.rect[k] - f.root[k]) <= 1, 'the picture covers the whole block (' + k + '): ' + JSON.stringify({ bg: f.bg.rect, root: f.root })));
       assert.equal(f.bg.filter, 'none', 'no blurred copy of the picture'); assert.equal(f.veil, false, 'no dark veil over it');
-      /* the photo shows above the tray and around it; the tray holds the cards */
-      assert.ok(f.tray.rect.t - f.root.t >= 80, 'the photo shows above the tray: ' + JSON.stringify({ tray: f.tray.rect, root: f.root }));
-      assert.ok(f.tray.rect.l - f.root.l >= 8 && f.root.r - f.tray.rect.r >= 8, 'and at its sides: ' + JSON.stringify({ tray: f.tray.rect, root: f.root }));
+      /* the photo shows above the cards and at their sides; the tray only holds them */
+      assert.ok(f.tray.rect.t - f.root.t >= 80, 'the photo shows above the cards: ' + JSON.stringify({ tray: f.tray.rect, root: f.root }));
+      assert.ok(f.tray.rect.l - f.root.l >= 8 && f.root.r - f.tray.rect.r >= 8, 'and at their sides: ' + JSON.stringify({ tray: f.tray.rect, root: f.root }));
       assert.ok(f.grid.l >= f.tray.rect.l && f.grid.r <= f.tray.rect.r, 'the cards are inside the tray');
-      /* the frost is the tray's alone: no card blurs, so a swipe costs none */
-      assert.notEqual(f.tray.backdrop, 'none', 'the tray is frosted: ' + f.tray.backdrop); assert.notEqual(f.tray.backdrop, '');
-      assert.deepEqual(f.cardBackdrops, ['none'], 'no card has a blur of its own'); assert.deepEqual(f.cardFilters, ['none']);
-      /* the cards are the platform's own at the platform's width */
+      /* the frost is each card's own (27 Dec: «كل كارت زجاج مصنفر»), on while the block is near the screen; the tray is no pane */
+      assert.ok(f.tray.backdrop === 'none' || f.tray.backdrop === '', 'the tray carries no frost: ' + f.tray.backdrop);
+      await page.evaluate(() => document.querySelector('[data-elan-id="x-gl"]').scrollIntoView({ block: 'center' }));
+      await page.waitForFunction(() => document.querySelector('[data-elan-id="x-gl"]').classList.contains('elan-glass-live'), null, { timeout: 5000 });
+      const live = await glassFacts(page, 'x-gl');
+      assert.equal(live.cardBackdrops.length, 1, 'every card has the same frost'); assert.match(live.cardBackdrops[0], /blur\(16px\)/, 'each card blurs the picture behind it: ' + live.cardBackdrops);
+      assert.deepEqual(live.cardFilters, ['none'], 'a card is not filtered itself');
+      /* the cards are the platform's own, never wider than the platform's card (and never narrowed: the number does not squeeze a card) */
       assert.ok(Math.abs(f.cardW - l.cw) <= 1.5, 'a card is the platform\'s card width (' + l.cw + '): ' + f.cardW);
       /* seven cards do not fit three at a time: the strip scrolls, and there is no arrow on it (owner, 23 Dec 21:29) */
       assert.equal(f.gridScrolls, true);
@@ -253,6 +259,95 @@ for (const size of H.WIDTHS) {
     } finally { await context.close(); }
   });
 }
+
+/* each glass card is a PANE (27 Dec 2026, the owner's six screenshots: «كل كارت زجاج مصنفر فوق الصورة»), measured on the page at the three widths:
+   - the card's own fill is a translucent tint (not the white the page's card rule gives every card) and it blurs what is behind it while the block is near the screen; far from the screen the block is flat (the blur
+     is the cost of a swipe on a weak phone, so it is switched on only where it can be seen);
+   - its words are readable on the WORST photo, a white one: measured on the drawn pixels, not guessed;
+   - with one card showing, a sliver of the next one is at the edge (a visitor sees there is more), and a title of the owner's stands over the photo, above the cards; without a title there is none. */
+const PHOTO = png(900, 600, (x, y) => { const t = x / 900, u = y / 600; return [Math.round(40 + 120 * t), Math.round(70 + 100 * (1 - u)), Math.round(120 + 100 * u), 255]; });
+const WHITE = png(900, 600, () => [255, 255, 255, 255]);
+const servePhotos = async (ctx) => {
+  await ctx.route('**/assets/gl-photo.png', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PHOTO }));
+  await ctx.route('**/assets/gl-white.png', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: WHITE }));
+};
+const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+for (const size of H.WIDTHS) {
+  test('at ' + size.width + 'px each glass card is a frosted pane that stays readable on a white photo, shows a sliver of the next card and a title over the photo (owner, 27 Dec)', async () => {
+    const { context, page, errors } = await openHome(size, [
+      Object.assign(block('x-pk', 'x-four01', 'glass', 1), { image: '/assets/gl-white.png', title: { ar: '٤ عطور بسعر ١' } }),
+      Object.assign(block('x-pt', 'x-seven1', 'glass', 2), { image: '/assets/gl-photo.png' })
+    ], servePhotos);
+    try {
+      await page.evaluate(() => document.querySelector('[data-elan-id="x-pk"]').scrollIntoView({ block: 'center' }));
+      await page.waitForFunction(() => document.querySelector('[data-elan-id="x-pk"]').classList.contains('elan-glass-live'), null, { timeout: 5000 });
+      await page.waitForFunction(() => /\/gl-white\.png/.test(getComputedStyle(document.querySelector('[data-elan-id="x-pk"] .elan-glass-bg')).backgroundImage), null, { timeout: 8000 });
+      await H.quiet(page);
+      const k = await page.evaluate(() => {
+        const root = document.querySelector('[data-elan-id="x-pk"]'), cs = (n) => getComputedStyle(n), rect = (n) => { const r = n.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
+        const card = root.querySelector('.card.pf'), grid = root.querySelector('.section-perfume-grid'), tray = root.querySelector('.elan-glass-tray'), title = root.querySelector('.elan-glass-title');
+        const second = root.querySelectorAll('.card.pf')[1], g = rect(grid), s = rect(second);
+        return {
+          cardBg: cs(card).backgroundColor, cardBlur: cs(card).backdropFilter, cardRadius: cs(card).borderTopLeftRadius, cardColor: cs(card).color,
+          tray: { bg: cs(tray).backgroundColor, border: cs(tray).borderTopWidth, blur: cs(tray).backdropFilter },
+          title: title && { text: title.textContent, color: cs(title).color, role: title.getAttribute('role'), r: rect(title), tag: title.tagName },
+          trayTop: rect(tray).t, rootTop: rect(root).t, sliver: Math.min(s.r, g.r) - Math.max(s.l, g.l), cards: root.querySelectorAll('.card.pf').length,
+          ink: { name: cs(card.querySelector('h4')).color, meta: cs(card.querySelector('.pmeta')).color, price: cs(card.querySelector('.price')).color },
+          other: { hasTitle: !!document.querySelector('[data-elan-id="x-pt"] .elan-glass-title') }
+        };
+      });
+      assert.equal(k.cards, 4);
+      /* a pane: the page's white card rule is beaten (it has two ids in it), the fill is a translucent tint and the picture behind is blurred */
+      const tint = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(k.cardBg);
+      assert.ok(tint && +tint[4] > 0.2 && +tint[4] < 0.8, 'the card is a translucent tint, not the page\'s white: ' + k.cardBg);
+      assert.match(k.cardBlur, /blur\(16px\)/, 'it blurs what is behind it: ' + k.cardBlur);
+      assert.equal(k.cardRadius, '22px', 'its corners are its own');
+      assert.equal(k.cardColor, 'rgb(255, 255, 255)', 'its words are white');
+      assert.ok(k.tray.blur === 'none' && k.tray.bg === 'rgba(0, 0, 0, 0)' && k.tray.border === '0px', 'the tray is only a holder: ' + JSON.stringify(k.tray));
+      /* the owner's title: his words, white, a heading, over the photo and above the cards */
+      assert.ok(k.title, 'the title is there'); assert.equal(k.title.text, '٤ عطور بسعر ١'); assert.equal(k.title.color, 'rgb(255, 255, 255)'); assert.equal(k.title.role, 'heading'); assert.equal(k.title.tag, 'DIV', 'not an h3: the page\'s section-title rules are not its');
+      assert.ok(k.title.r.t >= k.rootTop && k.title.r.b <= k.trayTop + 1, 'the title stands on the photo, above the cards: ' + JSON.stringify({ title: k.title.r, trayTop: k.trayTop, rootTop: k.rootTop }));
+      assert.equal(k.other.hasTitle, false, 'a block with no title has none');
+      /* one card shows and a sliver of the next is at the edge (between a corner of it and the whole of it) */
+      assert.ok(k.sliver >= 18 && k.sliver <= 52, 'a sliver of the second card shows at the edge: ' + k.sliver + 'px');
+      /* readable on the worst photo: the card's own drawn pixels (its text-free body), against the words' colours */
+      const png64 = (await page.locator('[data-elan-id="x-pk"] .card.pf .pbody').first().screenshot()).toString('base64');
+      const bgs = await page.evaluate(async (b64) => {
+        const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+        const d = x.getImageData(0, 0, im.width, im.height).data, px = []; for (let i = 0; i < d.length; i += 4 * 7) px.push([d[i], d[i + 1], d[i + 2]]);
+        px.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+        return px[Math.floor(px.length * 0.8)];   // the lighter end of the pane (text is lighter than the pane, so the 80th percentile of the pane's own pixels is its lightest plain part)
+      }, png64);
+      const over = (fg, a) => [0, 1, 2].map((i) => Math.round(fg[i] * a + bgs[i] * (1 - a)));
+      const rgba = (t) => { const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/.exec(t); return { c: [+m[1], +m[2], +m[3]], a: m[4] === undefined ? 1 : +m[4] }; };
+      const nm = rgba(k.ink.name), mt = rgba(k.ink.meta), pr = rgba(k.ink.price);
+      assert.ok(ratio(over(nm.c, nm.a), bgs) >= 4.5, 'the name reads on the pane over a white photo (' + ratio(over(nm.c, nm.a), bgs).toFixed(2) + ':1, pane ' + bgs + ')');
+      assert.ok(ratio(over(pr.c, pr.a), bgs) >= 4.5, 'the price reads (' + ratio(over(pr.c, pr.a), bgs).toFixed(2) + ':1)');
+      assert.ok(ratio(over(mt.c, mt.a), bgs) >= 4.5, 'the brand and size read (' + ratio(over(mt.c, mt.a), bgs).toFixed(2) + ':1)');
+      assert.deepEqual(errors.filter((e) => !/Failed to load resource|net::ERR/.test(String(e))), [], 'no page errors');
+    } finally { await context.close(); }
+  });
+}
+
+test('the frost of the glass cards is switched on only while the block is near the screen (owner, 27 Dec: a blurred card costs a swipe on a weak phone)', async () => {
+  const { context, page } = await openHome(H.WIDTHS[0], [Object.assign(block('x-far', 'x-four01', 'glass', 2), { image: '/assets/gl-photo.png' })], servePhotos);
+  try {
+    const facts = () => page.evaluate(() => { const root = document.querySelector('[data-elan-id="x-far"]'), c = getComputedStyle(root.querySelector('.card.pf')); return { live: root.classList.contains('elan-glass-live'), blur: c.backdropFilter, bg: c.backgroundColor }; });
+    await page.evaluate(() => { const root = document.querySelector('[data-elan-id="x-far"]'), sp = document.createElement('div'); sp.style.cssText = 'height:4000px'; root.parentNode.insertBefore(sp, root); window.scrollTo(0, 0); });
+    await page.waitForFunction(() => !document.querySelector('[data-elan-id="x-far"]').classList.contains('elan-glass-live'), null, { timeout: 5000 });
+    const far = await facts();
+    assert.equal(far.blur, 'none', 'far from the screen the card carries no blur: ' + JSON.stringify(far)); assert.match(far.bg, /rgba\(20, 24, 36, 0\.64\)/, 'it is the same tint, flat and a little denser: ' + far.bg);
+    await page.evaluate(() => document.querySelector('[data-elan-id="x-far"]').scrollIntoView({ block: 'center' }));
+    await page.waitForFunction(() => document.querySelector('[data-elan-id="x-far"]').classList.contains('elan-glass-live'), null, { timeout: 5000 });
+    assert.match((await facts()).blur, /blur\(16px\)/, 'on the screen the blur is on');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForFunction(() => !document.querySelector('[data-elan-id="x-far"]').classList.contains('elan-glass-live'), null, { timeout: 5000 });
+    assert.equal((await facts()).blur, 'none', 'and off again when it leaves');
+  } finally { await context.close(); }
+});
 
 test('a glass block opens a perfume page from its card, and the cart and heart work on it like on any perfume card', async () => {
   const { context, page } = await openHome(H.WIDTHS[1], [Object.assign(block('x-gl', 'x-four01', 'glass', 4), { image: '/assets/hero-poster.jpg' })]);
