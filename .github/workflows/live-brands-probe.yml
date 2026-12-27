@@ -1,0 +1,41 @@
+name: Live brands probe
+
+# Opens the real shop in a real Chromium on a phone-sized window (scripts/live-brands-probe.js) and prints what the brand cards cost a visitor:
+# each logo's file size and picture size, when it is asked for and answered, whether the page of all the brands has its logos, and what it asks for.
+# Run it by hand from the Actions tab (Run workflow). It only reads the public site and scrolls; it uses no secret.
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Site address to open
+        default: https://elan-scents.hossamthapitelgharib.workers.dev
+      mbps:
+        description: Network speed in megabits per second (0 = no limit)
+        default: '20'
+      cpu:
+        description: How many times slower the processor is (1 = not slowed)
+        default: '4'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Open the live site
+        env:
+          SITE_URL: ${{ github.event.inputs.url || 'https://elan-scents.hossamthapitelgharib.workers.dev' }}
+          MBPS: ${{ github.event.inputs.mbps || '20' }}
+          CPU: ${{ github.event.inputs.cpu || '4' }}
+        run: node scripts/live-brands-probe.js "$SITE_URL" "$MBPS" "$CPU"
