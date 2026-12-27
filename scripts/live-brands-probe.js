@@ -56,6 +56,8 @@ const kb = (n) => Math.round(n / 1024) + ' KB';
     say(String(c.i).padStart(2) + ' page ' + c.page + ' ' + c.name.padEnd(18) + ' ' + c.state.padEnd(4) + ' card ' + c.w + 'x' + c.h + ' picture ' + (dims[k] ? dims[k].join('x') : '-') + ' file ' + (hit ? kb(hit.size) + ' answered at ' + hit.at + ' ms' : 'not asked for (yet)') + ' ' + c.url);
   });
   const logos = pics.filter((p) => list1.some((c) => c.url && c.url.indexOf(p.path) === 0));
+  say('--- the biggest pictures asked for up to now (size, answered at, status)');
+  pics.slice().sort((a, b) => b.size - a.size).slice(0, 14).forEach((p) => say('   ' + kb(p.size).padStart(9) + '  at ' + String(p.at).padStart(6) + ' ms  ' + p.status + '  ' + p.path));
   say('logos asked for so far: ' + logos.length + ', ' + kb(logos.reduce((a, p) => a + p.size, 0)) + ' in all; every picture the page asked for so far: ' + pics.length + ', ' + kb(pics.reduce((a, p) => a + p.size, 0)));
 
   /* a scroll down to the brands the way a thumb does it, then a swipe to the second page of logos: are they there when the page turns? */
