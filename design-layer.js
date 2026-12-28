@@ -789,9 +789,15 @@
       list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); var z = String(20 - Math.min(19, Math.abs(i - now))); if (c.style.zIndex !== z) c.style.zIndex = z; });   // the nearer to the middle, the nearer to the eye: the sides are tucked BEHIND the one in front
       Array.prototype.forEach.call(track.children, function (c) { if (list.indexOf(c) === -1) c.classList.remove('is-active'); });
       box.setAttribute('data-elan-active', String(at));
-      /* a card the visitor is about to reach has its picture by then: the one in front and two each side (the clones ask for their original's, which may be a whole set away) */
-      for (var d = -2; d <= 2; d++) { var near = list[now + d], src = near && (near.__elanOf || near); if (src && src.__elanPic) showPicture(src); }
+      if (isNear) wake(list, now);
     }
+    /* a card the visitor is about to reach has its picture by then: the one in front and two each side (the clones ask for their original's, which may be a whole set away). Only once the carousel is
+       near the window though: paint() runs the moment the carousel is wired, and a carousel far down the page asked for its front cards (2–4 MB each) at open, the very thing the owner complained of on
+       20–21 Dec («تحميل الصور على الكروت تقيل في فتح المتصفح»); found on 27 Dec, when the saved design's pagers became carousels and a phone asked for 33 of its 52 pictures at open. */
+    function wake(list, now) { for (var d = -2; d <= 2; d++) { var nb = list[now + d], src = nb && (nb.__elanOf || nb); if (src && src.__elanPic) showPicture(src); } }
+    /* near = the watch of the page's pictures (watchPictures) has found the track within a screen or so of the window, the same moment it opens the track's own cards one by one */
+    var isNear = !lazyOn();
+    track.__elanOpen = function () { if (isNear) return; isNear = true; var L = cards(); if (L.length) wake(L, nearest(L)); };
     dots.__elanPaint = paint;
     /* One swipe is one card, however short the step between two cards is (owner, 2026-12-23: no arrows at the sides, so the swipe, the dots and a tap on a side card are the only ways). In focus the step is a
        third of a card (the sides are tucked behind the middle one) and the browser's own snap lets a quick flick run past the next stop, so a finger that goes down remembers where the track was, and the track
@@ -1219,6 +1225,7 @@
           var inner = group.filter(function (x) { return x !== t; });
           group.forEach(function (x) { if (x === t) showPicture(x); });   // the element itself
           if (inner.length) openStrip(t, inner);                         // a strip: its cards come one by one
+          if (t.__elanOpen) t.__elanOpen();                              // a carousel: its front card and the two each side as well (the loop's copies ask for the originals)
         });
       }, { rootMargin: '900px 700px' });
     }

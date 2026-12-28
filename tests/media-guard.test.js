@@ -587,6 +587,10 @@ test('ملاحظات المالك 20 – 21 ديسمبر 2026: ثقل فتح ا�
   assert.match(dl, /else n\.setAttribute\('style', was\); restorePicture\(n\); \}\); \}/, 'after a size window is closed');
   assert.match(dl, /delete el\.__elanMediaPic;\s*restorePicture\(el\);/, 'and after an edit is taken off');
   assert.equal((dl.match(/blockPicture\(root, b\.image\)/g) || []).length, 2, 'the cards of sections and perfumes, and the banners, use it');
+  /* 27 Dec 2026: a carousel (focus, hero, centre) far down the page asked for its front card and two each side the moment it was wired: a phone asked for 33 of the design's 52 pictures at open */
+  assert.match(dl, /var isNear = !lazyOn\(\);\s*track\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true;/, 'a carousel wakes its cards only once it is near the window (and always in the editor)');
+  assert.match(dl, /if \(isNear\) wake\(list, now\);/, 'paint() no longer asks for the front cards by itself');
+  assert.match(dl, /if \(t\.__elanOpen\) t\.__elanOpen\(\);/, 'the page\'s picture watch tells the carousel when it is near');
   for (const f of ['lazy-pictures', 'scroll-cost']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f + '.chromium.js')), f + ' browser test is there');
 });
 

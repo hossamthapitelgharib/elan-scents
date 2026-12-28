@@ -22,7 +22,12 @@ for (const size of H.WIDTHS) {
       await H.quiet(page);
       const before = await page.evaluate(() => {
         document.documentElement.style.scrollBehavior = 'auto';   // the page scrolls smoothly otherwise, and the place is read at once
-        window.scrollTo(0, Math.min(1200, document.documentElement.scrollHeight - innerHeight - 50));
+        /* a section of the page, whichever the owner's design leaves there, with its middle in the middle of the screen (a fixed scroll place landed between two sections once his groups of cards changed the page's height) */
+        const shown = Array.from(document.querySelectorAll('#main > section')).filter((s) => getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().height > 120);
+        const target = shown.find((s) => s.getBoundingClientRect().top + scrollY > 700) || shown[shown.length - 1];
+        if (!target) return null;
+        const tr = target.getBoundingClientRect();
+        window.scrollTo(0, Math.max(0, Math.min(tr.top + scrollY + tr.height / 2 - innerHeight / 2, document.documentElement.scrollHeight - innerHeight - 50)));
         const sec = Array.from(document.querySelectorAll('#main > section')).find((s) => { const r = s.getBoundingClientRect(); return r.top < innerHeight * 0.6 && r.bottom > innerHeight * 0.4 && getComputedStyle(s).display !== 'none'; });
         if (!sec) return null;
         sec.dataset.probe = '1';

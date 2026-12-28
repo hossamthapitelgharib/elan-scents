@@ -181,7 +181,9 @@ const artOf = () => { const el = document.querySelector('#offers .card.art .artb
    on screen, but in the two pagers of perfume cards the pages after the first stayed white and still waiting (data-elan-lazy-bg) ten seconds after a real swipe had brought them to the middle. */
 const PAGER_REFS = REFS.slice(0, 5);
 const PAGER_PICS = PAGER_REFS.map((r, i) => '/media/uploads/2026/' + String(i + 20).repeat(10).slice(0, 19) + 'p.png');
-async function pagerPage(context) {
+async function pagerPage(context, mode) {
+  mode = mode || 'pager';
+  const track = mode === 'pager' ? '.elan-pager-track' : '.elan-car-track';
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
   await context.route('**/rest/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -193,14 +195,18 @@ async function pagerPage(context) {
     if (table === 'editor_section_items') { const sid = (url.searchParams.get('section_id') || '').replace(/^eq\./, ''); const x = SECTIONS.filter((y) => y.id === sid)[0]; rows = x ? x.items.map((p) => ({ product_size_id: p })) : []; }
     return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(rows) });
   });
-  const design = { version: 1, blocks: PAGER_REFS.map((ref, i) => ({ id: 'x-p' + i, type: 'smart', ref, kind: 'perfume', image: PAGER_PICS[i], group: 'g-pager', style: { align: 'center', size: 'md' } })), order: ['brands'].concat(PAGER_REFS.map((r, i) => 'x-p' + i), ['master']), groups: { 'g-pager': { mode: 'pager', rows: 1 } } };
+  const design = { version: 1, blocks: PAGER_REFS.map((ref, i) => ({ id: 'x-p' + i, type: 'smart', ref, kind: 'perfume', image: PAGER_PICS[i], group: 'g-pager', style: { align: 'center', size: 'md' } })), order: ['brands'].concat(PAGER_REFS.map((r, i) => 'x-p' + i), ['master']), groups: { 'g-pager': { mode, rows: 1 } } };
   await context.route('**/design/home.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify(design) }));
   /* the pager is far down the page (as the owner's two are: 2000 and 8000 px down), so it comes near only when the visitor scrolls to it */
-  await context.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#brands{min-height:2600px!important}'; document.head.appendChild(st); }); });
+  await context.addInitScript(() => {
+    /* as soon as the document has its <html>: the page is wired before DOMContentLoaded when the design is at hand, and a carousel that looks near on a page not yet tall is what this checks against */
+    const put = () => { if (!document.documentElement) return false; const st = document.createElement('style'); st.textContent = '#brands{min-height:2600px!important}'; document.documentElement.appendChild(st); return true; };
+    if (!put()) { const mo = new MutationObserver(() => { if (put()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
+  });
   const page = await context.newPage();
   const seen = watchMedia(page);
   await page.goto(H.SITE + '/', { waitUntil: 'load' });
-  await page.waitForFunction(() => document.querySelectorAll('.elan-pager-track .elan-smartcard').length >= 5, null, { timeout: 15000 });
+  await page.waitForFunction((t) => document.querySelectorAll(t + ' .elan-smartcard').length >= 5, track, { timeout: 15000 });
   await H.quiet(page);
   return { page, seen };
 }
@@ -234,6 +240,26 @@ test('a pager page that a finger swipes to has its picture (not a white card lef
   for (const u of PAGER_PICS) assert.equal(seen.filter((x) => x === u).length, 1, 'asked for exactly once: ' + u);
   await context.close();
 });
+
+/* ---- a carousel far down the page keeps its pictures back, like a pager and a banner do ----
+   Found on 27 Dec 2026: the saved design's two pagers and its section cards had become carousels (focus, hero, centre), and a carousel's paint() asked for its front card and two each side the moment it
+   was wired, wherever it was on the page: a phone asked for 33 of the design's 52 pictures (2–4 MB each) at open, the owner's complaint of 20–21 Dec back again. */
+for (const mode of ['focus', 'hero', 'center']) {
+  test('a ' + mode + ' carousel far down the page asks for no picture at open, and each card has its picture, once, when the visitor gets there', async () => {
+    const { context } = await H.openContext(browser, server, PHONE);
+    const { page, seen } = await pagerPage(context, mode);
+    const track = '.elan-car-track';
+    assert.equal(await page.evaluate((t) => document.querySelectorAll(t).length, track), 1, 'the group is a carousel (' + mode + ')');
+    assert.deepEqual(seen.filter((u) => PAGER_PICS.includes(u)), [], 'the carousel is far down, so none of its pictures is asked for at open');
+    const farAtOpen = await page.evaluate((t) => document.querySelectorAll(t + ' [data-elan-lazy-bg]').length, track);
+    assert.ok(farAtOpen >= 5, 'its cards keep their picture back: ' + farAtOpen);
+    await page.evaluate((t) => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector(t).scrollIntoView({ block: 'center', behavior: 'instant' }); }, track);
+    await H.quiet(page);
+    for (let i = 0; i < 40 && !PAGER_PICS.every((u) => seen.includes(u)); i++) await page.waitForTimeout(100);
+    for (const u of PAGER_PICS) assert.equal(seen.filter((x) => x === u).length, 1, 'once the visitor is there it asked for ' + u + ', once, with the address the design gave it');
+    await context.close();
+  });
+}
 
 /* The owner's real design (design/home.json: rows, groups, 59 edits) on a made-up catalogue: a card of the design that has a picture must never end up with neither the picture nor the wait for it.
    The page puts an element's style back to a snapshot in several places (rows undone and built again, an edit taken off), and a snapshot taken while the picture was only waiting held `background-image:
@@ -273,8 +299,7 @@ test('no card of the saved design ends up white: it has its picture or is waitin
   await H.quiet(page);
   assert.deepEqual(await lost(), [], 'after the page was painted again none of them has lost its picture');
   /* every pager: a real swipe to each page, whose picture then comes */
-  const pagers = await page.evaluate(() => document.querySelectorAll('.elan-pager-track').length);
-  assert.ok(pagers >= 2, 'the design has its pagers of perfume cards: ' + pagers);
+  const pagers = await page.evaluate(() => document.querySelectorAll('.elan-pager-track').length);   // (as many as the owner's design has: from 27 Dec his groups are carousels and it has none, and he may choose them again; the pager of a made-up design is the test above)
   for (let i = 0; i < pagers; i++) {
     await page.evaluate((k) => { document.documentElement.style.scrollBehavior = 'auto'; const t = document.querySelectorAll('.elan-pager-track')[k]; scrollTo(0, t.getBoundingClientRect().top + scrollY - 150); }, i);
     await H.quiet(page);
