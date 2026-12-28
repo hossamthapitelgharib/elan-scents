@@ -4,6 +4,7 @@
   "order": [
     "brands",
     "x-hjmcq",
+    "x-k30b4",
     "offers",
     "x-nksj0",
     "x-fh2qz",
@@ -283,6 +284,19 @@
       "ref": "x-bbnm6",
       "kind": "perfume",
       "group": "g-spgiq"
+    },
+    {
+      "id": "x-k30b4",
+      "type": "smart",
+      "style": {
+        "align": "center",
+        "size": "md"
+      },
+      "ref": "x-3x2zm",
+      "kind": "perfumes",
+      "layout": "glass",
+      "per": 10,
+      "image": "/media/uploads/2026/5866fe42687b68f5162b.jpg"
     }
   ],
   "texts": {},
