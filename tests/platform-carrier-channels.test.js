@@ -73,6 +73,21 @@ test('the list never selects or returns a secret hash, even if the database sent
   assert.deepEqual(res.body.log[0], { id: 'l1', channelId, storeId, carrier: 'bosta', waybill: '48089608', reference: 'ELN-20261201-000001', stateCode: 45, status: 'delivered', codAmount: 1250.5, deliveryProven: true, outcome: 'applied', receivedAt: '2026-12-01T11:00:00Z' });
 });
 
+test('each channel says whether it is the merchant\'s notices or the platform\'s own reading, and asks the database for that column', async () => {
+  const { res, requests } = await run('platform_admin', 'GET', {}, {
+    channels: response([
+      { id: channelId, store_id: storeId, carrier: 'bosta', status: 'verified', source: 'webhook', stores: { name: 'متجر' } },
+      { id: '22222222-2222-4222-8222-222222222222', store_id: storeId, carrier: 'bosta-poll', status: 'verified', source: 'poll', stores: { name: 'متجر' } },
+      { id: '33333333-3333-4333-8333-333333333333', store_id: storeId, carrier: 'aramex', status: 'verified', source: 'something-else', stores: { name: 'متجر' } }
+    ]),
+    log: response([])
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.channels.map((c) => c.source), ['webhook', 'poll', 'webhook'], 'only the two known sources are ever passed on');
+  const asked = requests.find((item) => item.url.pathname === '/rest/v1/store_carrier_channels');
+  assert.ok(asked.url.searchParams.get('select').split(',').includes('source'));
+});
+
 test('the list can be limited to one store and refuses a store id that is not one', async () => {
   const { res, requests } = await run('platform_admin', 'GET', { query: { store: storeId } });
   assert.equal(res.status, 200);

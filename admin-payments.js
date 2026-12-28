@@ -181,7 +181,8 @@ const AdminPayments = (() => {
     return `<div class="activity-table-wrap"><table class="activity-table"><thead><tr><th>الوقت</th><th>المتجر</th><th>الحدث</th><th>رقم التتبع</th><th>المبلغ</th><th>ما حدث له</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
-  const carrierName = key => label(CARRIER_NAMES, key);
+  /* 'bosta-poll' is the platform's own reading of that carrier by the waybill (lib/shipment-tracker.js): its steps appear in the log below, it has no channel card. */
+  const carrierName = key => (/-poll$/.test(String(key || '')) ? `${label(CARRIER_NAMES, String(key).replace(/-poll$/, ''))} (تتبّع الخادم)` : label(CARRIER_NAMES, key));
   function carrierNoticeUrl(carrier) {
     const path = state.carrierNoticeUrls[carrier];
     return path ? `${location.origin}${path}` : '';
@@ -205,7 +206,8 @@ const AdminPayments = (() => {
       + `<div class="channel-actions">${actions.join('')}</div></article>`;
   }
 
-  function carriersMarkup(channels) {
+  function carriersMarkup(all) {
+    const channels = all.filter(channel => channel.source !== 'poll');
     if (!channels.length) return '<p class="empty-state">لا توجد قنوات شحن بعد. أنشئ قناة المتجر الأول من النموذج أعلاه.</p>';
     return `<div class="channel-grid">${channels.map(carrierMarkup).join('')}</div>`;
   }

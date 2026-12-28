@@ -44,6 +44,8 @@ const AdminAlerts = (() => {
     carrier_channel_test: { label: 'إشعار على قناة شحن لم تُفعَّل', sound: true, href: '#payments', tone: 'warn' },
     carrier_unmatched: { label: 'إشعار شحن بلا طلب مطابق', sound: true, href: '#payments', tone: 'warn' },
     carrier_exception: { label: 'شركة الشحن أبلغت عن مشكلة في شحنة', sound: true, href: '#payments', tone: 'warn' },
+    /* The server follows each shipment by its waybill on the carrier's own tracking (lib/shipment-tracker.js): a waybill the carrier does not know or cannot be read, a carrier the server cannot follow, a shipment still not delivered after three weeks. Told once each. */
+    carrier_tracking_problem: { label: 'مشكلة في متابعة شحنة', sound: true, href: '#payments', tone: 'warn' },
     /* Stage 4: the commissions the stores owe. A new claim and its twice-daily reminders are quiet (the store itself is told each time); a claim that became a debt is heard once a day until it is paid.
        A claim whose amount differs from the reconciled commission, and a carrier return that arrived after the claim or the window, need a person; a deducted whole-parcel return is only reported. */
     commission_claim: { label: 'صدرت مطالبة عمولة على متجر', sound: false, href: '#claims', tone: 'info' },

@@ -45,6 +45,8 @@ function channelView(row) {
     storeName: text(store.name, 200),
     carrier: text(row.carrier, 40),
     status: text(row.status, 20),
+    // 'webhook' = the merchant's carrier notices; 'poll' = the platform's own reading of the carrier (lib/shipment-tracker.js), which has no secret and no switch
+    source: row.source === 'poll' ? 'poll' : 'webhook',
     verifiedAt: row.verified_at || null,
     lastEventAt: row.last_event_at || null,
     createdAt: row.created_at || null,
@@ -97,7 +99,7 @@ module.exports = async function platformCarrierChannels(req, res) {
       if (store !== undefined && store !== '' && !UUID.test(String(store))) return reply(res, 400, { ok: false, error: 'invalid_store_id' });
       const scope = store ? `&store_id=eq.${encodeURIComponent(store)}` : '';
       const [channels, log] = await Promise.all([
-        fetch(`${context.supabaseUrl}/rest/v1/store_carrier_channels?select=id,store_id,carrier,status,verified_at,last_event_at,created_at,notes,stores(name)&order=created_at.desc&limit=500${scope}`, { headers: headers(context) }),
+        fetch(`${context.supabaseUrl}/rest/v1/store_carrier_channels?select=id,store_id,carrier,status,source,verified_at,last_event_at,created_at,notes,stores(name)&order=created_at.desc&limit=500${scope}`, { headers: headers(context) }),
         fetch(`${context.supabaseUrl}/rest/v1/carrier_notice_log?select=id,channel_id,store_id,carrier,waybill,reference,state_code,status,cod_amount,delivery_proven,outcome,received_at&order=received_at.desc&limit=${LOG_LIMIT}${scope}`, { headers: headers(context) })
       ]);
       const channelRows = await readJson(channels);

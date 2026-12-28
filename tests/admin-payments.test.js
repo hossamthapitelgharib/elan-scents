@@ -216,6 +216,17 @@ test('a hostile row cannot reach the page as a live tag, and no secret or hash i
   assert.equal(markup.includes(hash), false);
 });
 
+test('the platform\'s own reading of a carrier (by the waybill) has no channel card, but its steps are in the log under a name that says so', () => {
+  const { page } = load();
+  const poll = carrierChannel({ id: 'p1', carrier: 'bosta-poll', source: 'poll', status: 'verified' });
+  const hook = carrierChannel({ id: 'k1' });
+  const cards = page.carriersMarkup([poll, hook]);
+  assert.equal((cards.match(/<article/g) || []).length, 1, 'only the merchant\'s channel is a card: the reading has no secret and no switch');
+  assert.match(page.carriersMarkup([poll]), /لا توجد قنوات شحن بعد/, 'a reading alone is not a channel');
+  const log = page.carrierLogMarkup([carrierRow({ channelId: 'p1', carrier: 'bosta-poll', outcome: 'applied' })], [poll, hook]);
+  assert.match(log, /Bosta[^<]*\(تتبّع الخادم\)|بوسطة[^<]*\(تتبّع الخادم\)/, 'the log names it as the server\'s own tracking');
+});
+
 test('the carrier lists say so when empty, and the log names each notice\'s fate and the shipping state in words', () => {
   const { page } = load();
   assert.match(page.carriersMarkup([]), /لا توجد قنوات شحن بعد/);
