@@ -96,6 +96,8 @@ const kb = (n) => Math.round(n / 1024) + ' KB';
   await page.tap('#mb');
   await page.waitForSelector('#menu [data-go="sec|brands"]', { timeout: 8000 }).catch(() => say('no «sec|brands» in the menu: ' + 'items ' + 'unknown'));
   say('menu open after ' + (Date.now() - menuT) + ' ms');
+  /* the panel slides in: a tap at the place the entry has while it is still sliding lands off the screen (28 Dec: the first probe tapped at x=507 on a 393px phone and reported «0 cards»); wait until it stands still */
+  await page.waitForFunction(() => new Promise((ok) => { const e = document.querySelector('#menu [data-go="sec|brands"]'); if (!e) return ok(true); const a = e.getBoundingClientRect().left; requestAnimationFrame(() => setTimeout(() => ok(Math.abs(e.getBoundingClientRect().left - a) < 0.5 && getComputedStyle(document.getElementById('menu')).transform === 'none'), 120)); }), null, { timeout: 5000, polling: 150 }).catch(() => say('the menu did not stand still within 5 s'));
   const item = await page.evaluate(() => { const e = document.querySelector('#menu [data-go="sec|brands"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   if (!item) {
     const all = await page.evaluate(() => Array.from(document.querySelectorAll('#menu [data-go]')).map((e) => e.getAttribute('data-go')));
