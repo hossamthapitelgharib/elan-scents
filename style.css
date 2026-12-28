@@ -1256,6 +1256,8 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
    and a long word or link breaks instead of widening the page. Nothing of ours is added to it or taken out. */
 .pd .pdt { white-space: pre-line; overflow-wrap: anywhere; }
 .pd .pdlead { white-space: pre-line; overflow-wrap: anywhere; }
+/* Each line of it runs the way most of its words do (owner, 28 Dec 2026), see lineDir() in app-core.js: a block of its own, so that its direction also decides where it starts and where its full stop falls. */
+.pd .pdln { display: block; }
 
 /* ---------- Notes and Occasions: the picture is shown as it was uploaded (owner, 2026-12-06) ----------
    «The pictures on the notes and occasions cards are much darker than the originals, there was a fog on them»: the fade that made the white name readable

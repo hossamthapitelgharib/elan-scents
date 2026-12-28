@@ -169,7 +169,7 @@ test('product page (owner, 21 Dec): icons in the order notes, occasions, categor
   assert.match(html, /id="pdp-notes" hidden><div class="tgs"><span class="tg">عنبري<\/span><span class="tg">عود<\/span><\/div>/);
   assert.match(html, /id="pdp-occ" hidden><div class="tgs"><span class="tg">هدية<\/span><span class="tg">نهاري<\/span><\/div>/);
   assert.match(html, /id="pdp-cats" hidden><div class="tgs"><span class="tg">نسائي<\/span><\/div>/, 'the category is the one the cards and the filters use (the perfume\'s gender)');
-  assert.ok(html.includes('<p class="pdt" dir="auto">Top notes: Rose\nBase: Oud</p>'), 'the store\'s own words, with its own lines');
+  assert.ok(html.includes('<p class="pdt" dir="auto"><span class="pdln" dir="ltr">Top notes: Rose\n</span><span class="pdln" dir="ltr">Base: Oud</span></p>'), 'the store\'s own words, with its own lines (each line runs the way most of its words do)');
 });
 
 test('product page: a part with nothing to open has no icon, the category stays (a perfume always has one), the words of the page follow the language', () => {

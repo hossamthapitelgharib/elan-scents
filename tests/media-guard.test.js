@@ -615,7 +615,10 @@ test('ملاحظات المالك 20 ديسمبر 2026 (صفحة العطر): أ
   assert.match(core, /ks=\[nts\?\['notes',l\.nts,[^\]]*\]:null,occs\?\['occ',l\.ocs,[^\]]*\]:null,cats\?\['cats',l\.cats3,[^\]]*\]:null,txt\?\['desc',l\.desc,txt\]:null\]\.filter\(Boolean\)/, 'the icons come in the owner\'s order: notes, occasions, categories, the store\'s description');
   assert.match(core, /<button type="button" class="pdik" data-pdk="/, 'each icon is a button that opens its own pane');
   assert.match(core, /aria-expanded="false" aria-controls="pdp-/, 'every pane starts closed');
-  assert.match(core, /\(desc\?'<p class="pdt" dir="auto">'\+desc\+'<\/p>':''\)/, 'the store\'s description goes in untouched, in its own direction (descPane)');
+  assert.match(core, /\(desc\?'<p class="pdt" dir="auto">'\+dirLines\(desc\)\+'<\/p>':''\)/, 'the store\'s description goes in untouched, each line in its own direction (descPane, owner 28 Dec: the paragraph\'s first letter no longer decides for every line)');
+  assert.match(core, /function lineDir\(s\)\{[^}]*a>e\?'rtl':e>a\?'ltr':'auto'\}/, 'a line runs the way most of its words do: an Arabic sentence with English names from the right, an English title from the left');
+  assert.match(read('style.css'), /\.pd \.pdln\s*\{\s*display:\s*block/, 'a line of the description is a box of its own, so its direction also decides where it starts');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'product-description-direction.chromium.js')), 'product-description-direction browser test is there');
   assert.match(core, /txt=descPane\(p\.sd,p\.desc,p\.comp,l\)/, 'the page hands the store\'s three texts to descPane as they are');
   assert.doesNotMatch(core, /<dl class="pdl">/, 'the old list of rows is gone');
   assert.match(core, /function nmOf\(k,id\)\{[^}]*CATALOG_KEYED_LABELS\[lang\]/, 'the name of a note, an occasion and a category is read in the language the page has now, not the one it had when the data came');

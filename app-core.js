@@ -190,7 +190,13 @@ return[['bundles',u.bundles,nb],['offers',u.offersW,no]].map(function(c){var cnt
 function flagged(id){return PERFUMES.map(function(p){return{p:p,b:platformEligibleOffer(p)}}).filter(function(x){return x.b&&(x.b.flags||[]).indexOf(id)>-1}).sort(function(a,b){return(id==='new'?(b.p.ts||0)-(a.p.ts||0):0)||((b.b||{}).price||0)-((a.b||{}).price||0)||(b.p.rel||0)-(a.p.rel||0)})}
 function sectionEmpty(id){return id==='soon'?!(DATA_READY&&ANNOUNCEMENTS.length):id==='new'?!(DATA_READY&&flagged('new').length):false}
 /* The words of the store about a perfume (what is inside the «الوصف» icon): each part arrives already escaped, and what the store wrote is all there is (owner, 2026-12-20). */
-function descPane(sd,desc,comp,l){return (sd?'<p class="pdlead" dir="auto">'+sd+'</p>':'')+(desc?'<p class="pdt" dir="auto">'+desc+'</p>':'')+(comp?'<h4 class="pdh">'+l.comp+'</h4><p class="pdt" dir="auto">'+comp+'</p>':'')}
+/* Which way a line of the store's words runs (owner, 2026-12-28: «a translated sentence with English names in it does not sit right»): the whole description was ONE paragraph with dir="auto",
+   so its first letter decided for every line, and a description that opens with an English title (CLUB DE NUIT… / DECISION 42…) ran left to right under all of its Arabic sentences, with the
+   English names pushing the words out of order and the full stops on the wrong side. Each line now runs the way MOST OF ITS WORDS do (an Arabic sentence with an English name in it from the right,
+   an English title from the left; a tie or no letters at all is left to its first letter). The words, the line breaks and the paragraph are the store's, untouched: each line only gets a box of its own. */
+function lineDir(s){s=String(s).replace(/&#?\w+;/g,' ');var a=(s.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]+/g)||[]).length,e=(s.match(/[A-Za-z]+/g)||[]).length;return a>e?'rtl':e>a?'ltr':'auto'}
+function dirLines(t){var L=String(t).split(/\r\n|\r|\n/);return L.map(function(x,i){return '<span class="pdln" dir="'+lineDir(x)+'">'+x+(i<L.length-1?'\n':'')+'</span>'}).join('')}
+function descPane(sd,desc,comp,l){return (sd?'<p class="pdlead" dir="auto">'+dirLines(sd)+'</p>':'')+(desc?'<p class="pdt" dir="auto">'+dirLines(desc)+'</p>':'')+(comp?'<h4 class="pdh">'+l.comp+'</h4><p class="pdt" dir="auto">'+dirLines(comp)+'</p>':'')}
 /* The store's description in the language of the page (owner, 2026-12-20/22): the store's own words stay on the page and are replaced by their translation when
    it arrives (the model and the cache are on the server, /api/translate-description; nothing is translated or stored here). A text already in the page language is not asked for. */
 var TRANS={};
