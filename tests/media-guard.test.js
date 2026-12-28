@@ -591,6 +591,8 @@ test('ملاحظات المالك 20 – 21 ديسمبر 2026: ثقل فتح ا�
   assert.match(dl, /var isNear = !lazyOn\(\);\s*track\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true;/, 'a carousel wakes its cards only once it is near the window (and always in the editor)');
   assert.match(dl, /if \(isNear\) wake\(list, now\);/, 'paint() no longer asks for the front cards by itself');
   assert.match(dl, /if \(t\.__elanOpen\) t\.__elanOpen\(\);/, 'the page\'s picture watch tells the carousel when it is near');
+  /* 28 Dec 2026: the strips of Notes and Occasions (loopStrip) woke their middle card and two each side the moment they were wired: ten pictures at open, a screen and a half below the window */
+  assert.match(dl, /var isNear = !lazyOn\(\);\s*strip\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true; wake\(\); \};\s*function wake\(\) \{ if \(!isNear\) return;/, 'a looping strip wakes its cards only once it is near the window (and always in the editor)');
   for (const f of ['lazy-pictures', 'scroll-cost']) assert.ok(fs.existsSync(path.join(__dirname, 'browser', f + '.chromium.js')), f + ' browser test is there');
 });
 

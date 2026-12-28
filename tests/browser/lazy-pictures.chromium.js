@@ -261,6 +261,62 @@ for (const mode of ['focus', 'hero', 'center']) {
   });
 }
 
+/* ---- the strips of Notes and Occasions keep their pictures back while they are far down the page ----
+   Found on 28 Dec 2026, a step after the carousels: loopStrip (design-layer.js) puts the strip on its real first card the moment it is wired and woke that card and two each side whatever
+   the strip's place on the page, so a phone asked for ten pictures (2–4 MB each) of Notes and Occasions, a screen and a half below the window, at open. The strip is woken by the page's picture
+   watch (strip.__elanOpen) once it is near, like a carousel. A made-up design gives the cards of both strips a picture; #brands is pushed tall so that they are far down however the real page is. */
+test('the strips of Notes and Occasions ask for no picture at open while they are far down, and the card in the middle has its picture, once, when the visitor gets there', async () => {
+  const { context } = await H.openContext(browser, server, PHONE);
+  await context.addInitScript(() => {
+    const put = () => { if (!document.documentElement) return false; const st = document.createElement('style'); st.textContent = '#brands{min-height:2600px!important}'; document.documentElement.appendChild(st); return true; };
+    if (!put()) { const mo = new MutationObserver(() => { if (put()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
+  });
+  /* the pictures answer like the real ones (a picture the browser keeps, as /media/ says: cache a year): the harness's own answer is a 404, which is never kept, and a copy of a card
+     (the loop's) asking for the same address would count as a second request that the real site never makes */
+  const dot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await context.route('**/media/uploads/2026/*s.png', (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'cache-control': 'public, max-age=31536000, immutable' }, body: dot }));
+  const first = await context.newPage();
+  await first.goto(H.SITE + '/', { waitUntil: 'load' });
+  await first.waitForFunction(() => window.ElanDesignLayer && document.querySelectorAll('#notes .strip .card, #occ .strip .card').length >= 6, null, { timeout: 15000 });
+  await H.quiet(first);
+  const ids = await first.evaluate(() => {
+    const L = ElanDesignLayer, out = [];
+    Array.from(document.querySelectorAll('#notes .strip .card:not([data-elan-clone]), #occ .strip .card:not([data-elan-clone])')).forEach((c) => { const e = L.elements().find((x) => x.el === c); if (e) out.push(e.id); });
+    return out;
+  });
+  await first.close();
+  assert.ok(ids.length >= 6, 'both strips have their cards: ' + ids.length);
+  const PICS = ids.map((x, i) => '/media/uploads/2026/' + String(i + 30).repeat(10).slice(0, 19) + 's.png');
+  const design = { version: 1, edits: { all: {} } };
+  ids.forEach((x, i) => { design.edits.all[x] = { style: { media: PICS[i] } }; });
+  await context.route('**/design/home.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify(design) }));
+  const page = await context.newPage();
+  const seen = watchMedia(page);
+  await page.goto(H.SITE + '/', { waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelectorAll('#notes .strip .card[data-elan-clone]').length >= 2 && document.querySelectorAll('#occ .strip .card[data-elan-clone]').length >= 2, null, { timeout: 15000 });
+  await H.quiet(page);
+  const far = await page.evaluate(() => ['notes', 'occ'].map((s) => Math.round(document.querySelector('#' + s + ' .strip').getBoundingClientRect().top + scrollY)));
+  assert.ok(far.every((y) => y > 844 + 900 + 200), 'both strips are well below the window and its margin: ' + far);
+  assert.deepEqual(seen.filter((u) => PICS.includes(u)), [], 'the strips are far down, so none of their pictures is asked for at open');
+  assert.ok(await page.evaluate(() => document.querySelectorAll('#notes .strip [data-elan-lazy-bg], #occ .strip [data-elan-lazy-bg]').length) >= 6, 'their cards keep their picture back');
+  for (const sec of ['notes', 'occ']) {
+    await page.evaluate((s) => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#' + s + ' .strip').scrollIntoView({ block: 'center', behavior: 'instant' }); }, sec);
+    await H.quiet(page);
+    const mid = await page.evaluate((s) => {
+      const strip = document.querySelector('#' + s + ' .strip'), sr = strip.getBoundingClientRect(), mx = sr.left + sr.width / 2;
+      let best = null, bd = 1e9; Array.from(strip.children).filter((c) => c.classList.contains('card')).forEach((c) => { const r = c.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mx); if (d < bd) { bd = d; best = c; } });
+      const o = best.__elanOf || best, bg = getComputedStyle(o).backgroundImage;
+      return { copy: best.hasAttribute('data-elan-clone'), bg };
+    }, sec);
+    assert.ok(!mid.copy, 'the strip stands on a real card');
+    const got = PICS.filter((u) => seen.includes(u));
+    assert.ok(got.length >= 1, 'the strip of #' + sec + ' is near now: the card in the middle (and its neighbours) have asked for their picture');
+    assert.ok(/\/media\/uploads\//.test(mid.bg), 'the card in the middle of #' + sec + ' shows its picture: ' + mid.bg);
+  }
+  for (const u of PICS) assert.ok(seen.filter((x) => x === u).length <= 1, u + ' is asked for at most once');
+  await context.close();
+});
+
 /* The owner's real design (design/home.json: rows, groups, 59 edits) on a made-up catalogue: a card of the design that has a picture must never end up with neither the picture nor the wait for it.
    The page puts an element's style back to a snapshot in several places (rows undone and built again, an edit taken off), and a snapshot taken while the picture was only waiting held `background-image:
    none`: put back over a picture that had come, and the wait forgotten, the card stayed white for good (owner, 26 Dec 2026: «صور كروت السكاشن وإعلان العطر لا تظهر»). */

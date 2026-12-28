@@ -888,7 +888,12 @@
       list.forEach(function (n, i) { var d = Math.abs(middle(n.getBoundingClientRect()) - c); if (d < bd) { bd = d; best = i; } });
       return best;
     }
-    function wake() { var L = cards(), now = nearest(L); for (var d = -2; d <= 2; d++) if (L[now + d]) wakeCard(L[now + d]); }
+    /* the cards around the middle one have their pictures by the time the visitor reaches them: but only once the strip is near the window. place() runs the moment the strip is wired, wherever it
+       stands on the page, and a strip far down asked for its middle card and two each side (2–4 MB each) at open, the owner's complaint of 20–21 Dec (found 28 Dec: Notes and Occasions, ten
+       pictures at open, a screen and a half away from the window). The page's picture watch (watchPictures) says when the strip is near, the same moment it opens the strip's cards one by one. */
+    var isNear = !lazyOn();
+    strip.__elanOpen = function () { if (isNear) return; isNear = true; wake(); };
+    function wake() { if (!isNear) return; var L = cards(), now = nearest(L); for (var d = -2; d <= 2; d++) if (L[now + d]) wakeCard(L[now + d]); }
     function settle() {
       if (touching) { clearTimeout(settleT); settleT = setTimeout(settle, 160); return; }
       var L = cards(), m = per(); if (L.length < 3 * m) return;
