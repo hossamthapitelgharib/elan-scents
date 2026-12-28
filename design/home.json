@@ -512,7 +512,8 @@
       "card:w4e29p": {
         "style": {
           "media": "/media/uploads/2026/5da5aa967433bb5c74cc.jpg"
-        }
+        },
+        "archived": true
       },
       "card:12k701n": {
         "style": {
@@ -661,6 +662,11 @@
           "color": "#c62828",
           "fontFamily": "Amiri",
           "fontSize": 24
+        }
+      },
+      "card:1n6108k": {
+        "style": {
+          "media": "/media/uploads/2026/e3cabbbf8e23f7e504f9.jpg"
         }
       }
     },
