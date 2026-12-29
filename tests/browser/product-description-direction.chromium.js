@@ -96,7 +96,6 @@ async function open(answer) {
 const goTo = async (page, key) => {
   await page.evaluate((pid) => go('prod|' + PERFUMES.filter((x) => x.pid === pid)[0].id), P[key]);
   await page.waitForSelector('#view .pd', { timeout: 10000 });
-  await page.click('#view .pdik[data-pdk="desc"]');
   await page.waitForSelector('#pdp-desc .pdt .pdln', { timeout: 10000 });
 };
 /* For every line that has words: its computed direction, and on which side of the pane its LAST visual line (the whole row of it, English and Arabic pieces together) starts (the first line of a paragraph can be full and touch both sides). */
@@ -157,8 +156,7 @@ test('the Arabic that comes from the translation is laid out the same way', asyn
   try {
     await page.evaluate((pid) => go('prod|' + PERFUMES.filter((x) => x.pid === pid)[0].id), P.EN);
     await page.waitForSelector('#view .pd', { timeout: 10000 });
-    await page.click('#view .pdik[data-pdk="desc"]');
-    await page.waitForFunction((t) => document.getElementById('pdp-desc') && document.getElementById('pdp-desc').textContent === t, CLUB, { timeout: 10000 });
+      await page.waitForFunction((t) => document.getElementById('pdp-desc') && document.getElementById('pdp-desc').textContent === t, CLUB, { timeout: 10000 });
     const L = await lines(page);
     assert.equal(L.find((x) => x.text.startsWith('CLUB DE NUIT')).dir, 'ltr');
     assert.equal(L.find((x) => x.text.startsWith('Decision 42 بشخصية')).dir, 'rtl');

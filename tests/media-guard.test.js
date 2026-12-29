@@ -613,8 +613,8 @@ test('ملاحظات المالك 20 ديسمبر 2026: «الترتيب» بد�
 test('ملاحظات المالك 20 ديسمبر 2026 (صفحة العطر): أيقونات تفتح كل منها ما يخصه بترتيب النوتات فالمناسبات فالفئات فوصف المتجر بكلامه وحده، وأسماؤها تتبع لغة الصفحة', () => {
   const core = read('app-core.js'), css = read('style-3.css');
   assert.match(core, /ks=\[nts\?\['notes',l\.nts,[^\]]*\]:null,occs\?\['occ',l\.ocs,[^\]]*\]:null,cats\?\['cats',l\.cats3,[^\]]*\]:null,txt\?\['desc',l\.desc,txt\]:null\]\.filter\(Boolean\)/, 'the icons come in the owner\'s order: notes, occasions, categories, the store\'s description');
-  assert.match(core, /<button type="button" class="pdik" data-pdk="/, 'each icon is a button that opens its own pane');
-  assert.match(core, /aria-expanded="false" aria-controls="pdp-/, 'every pane starts closed');
+  assert.match(core, /bar=ks\.length\?'<div class="pdx">'\+ks\.map\(function\(k\)\{return '<section class="pds" id="pds-'\+k\[0\]\+'"><h4 class="pdsh"><span class="pdsi">'\+ic\[k\[0\]\]\+'<\/span><span>'\+k\[1\]\+'<\/span><\/h4><div class="pdpane" id="pdp-'\+k\[0\]\+'">'\+k\[2\]\+'<\/div><\/section>'\}\)/, 'each part is a section with its small heading and its pane, all in sight (owner, 28 Dec: no buttons)');
+  assert.doesNotMatch(core, /data-pdk|class="pdik"|aria-expanded="false" aria-controls="pdp-|\.pdic \[data-pdk\]/, 'the row of icon buttons and its click handler are gone');
   assert.match(core, /\(desc\?'<p class="pdt" dir="auto">'\+dirLines\(desc\)\+'<\/p>':''\)/, 'the store\'s description goes in untouched, each line in its own direction (descPane, owner 28 Dec: the paragraph\'s first letter no longer decides for every line)');
   assert.match(core, /function lineDir\(s\)\{[^}]*a>e\?'rtl':e>a\?'ltr':'auto'\}/, 'a line runs the way most of its words do: an Arabic sentence with English names from the right, an English title from the left');
   assert.match(read('style.css'), /\.pd \.pdln\s*\{\s*display:\s*block/, 'a line of the description is a box of its own, so its direction also decides where it starts');
@@ -622,8 +622,9 @@ test('ملاحظات المالك 20 ديسمبر 2026 (صفحة العطر): أ
   assert.match(core, /txt=descPane\(p\.sd,p\.desc,p\.comp,l\)/, 'the page hands the store\'s three texts to descPane as they are');
   assert.doesNotMatch(core, /<dl class="pdl">/, 'the old list of rows is gone');
   assert.match(core, /function nmOf\(k,id\)\{[^}]*CATALOG_KEYED_LABELS\[lang\]/, 'the name of a note, an occasion and a category is read in the language the page has now, not the one it had when the data came');
-  assert.match(css, /\.pdpane\[hidden\]\{display:none\}/, 'a closed pane takes no room');
-  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'product-page-icons.chromium.js')), 'product-page-icons browser test is there');
+  assert.match(css, /\.pds\{padding:[^}]*border-top:1px solid #efe6d2\}/, 'a hairline between the parts, no boxes');
+  assert.doesNotMatch(css, /\.pdik\b|\.pdpane\[hidden\]/, 'no style of the old icon buttons is left');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'product-page-parts.chromium.js')), 'product-page-parts browser test is there');
 });
 
 test('ملاحظات المالك 22 ديسمبر 2026: الصور المدمجة القديمة لكروت الفئات والمناسبات والنوتات محذوفة نهائيًا، وزر الرجوع يتبع تسلسل الدخول خطوة خطوة', () => {

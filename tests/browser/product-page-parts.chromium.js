@@ -1,12 +1,11 @@
 'use strict';
-/* Owner, 2026-12-20: «مواصفات الصفحات الداخلية لكارت العطر عايز إعادة تنسيق وترتيب، ويكون المكتوب طبقًا لكلام المتاجر بدون أي إضافات من عندنا، والتنسيق شكله شيك ومرتب وجميل وعبارة عن أيكونات أضغط عليها يفتح ما يخصه من وصف
-   طبقًا لما حدده المتاجر، وخلي الترتيب في الأول النوتات إن وجدت ويليها المناسبات إن وجدت ويليها الفئات ويليها باقي وصف المتاجر، ويكون كله باللغة العربية، لكن في حالة اختياري للغة إنجليزي من الهيدر هنحول إنجليزي».
+/* Owner, 2026-12-20 (what the page holds and in which order) and 2026-12-28 («انت عامل ٣ زراير… أنا مش عايز أزرار، لكن المتاح من كتالوج المتاجر يظهر بطريقة شيك وعصرية وبسيطة وبنفس الترتيب»: no buttons, the same parts in the same order, all in sight).
    Measured here in real Chromium, on the real product page (go('prod|…')), at three widths:
-   (1) the icons come in the owner's order: notes, occasions, categories, the store's description; an icon with nothing to open is not drawn (a perfume with no notes has no notes icon), the categories icon is always there;
-   (2) every pane starts closed; pressing an icon opens its pane (and only it), pressing the open one closes it, the label of the icon says what it opens, in the language of the page;
-   (3) the store's description is in its pane exactly as the store wrote it (line breaks kept, nothing cut, nothing of ours added), and the page writes nothing of its own around it;
-   (4) the page has no sideways scroll at any width and the icons are in one row, each one big enough to press;
-   (5) the language button of the header turns the labels of the icons to English and back. */
+   (1) the parts come in the owner's order, one under the other: notes, occasions, categories, the store's description; a part with nothing in it is not drawn (a perfume with no notes has no notes part), the categories part is always there;
+   (2) nothing has to be pressed: every part is open and in sight at once, and there is no button, no toggle and no hidden pane on the page for them;
+   (3) the store's description is in its pane exactly as the store wrote it (line breaks kept, nothing cut, nothing of ours inside it: the small heading of the part is outside the pane);
+   (4) the page has no sideways scroll at any width;
+   (5) the language button of the header turns the words of the parts to English and back. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
@@ -61,82 +60,67 @@ async function openProduct(size, key) {
   await H.quiet(page);
   return { context, page };
 }
-const icons = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#view .pdic .pdik')).map((b) => {
-  const r = b.getBoundingClientRect(), pane = document.getElementById(b.getAttribute('aria-controls'));
-  return { k: b.dataset.pdk, label: b.querySelector('.pdil').textContent.trim(), open: b.getAttribute('aria-expanded') === 'true', paneHidden: pane ? pane.hidden : null, paneShown: pane ? getComputedStyle(pane).display !== 'none' : null, t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+const parts = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#view .pdx .pds')).map((sec) => {
+  const r = sec.getBoundingClientRect(), pane = sec.querySelector('.pdpane');
+  return { k: sec.id.replace('pds-', ''), label: sec.querySelector('.pdsh span:last-child').textContent.trim(), shown: r.height > 40 && getComputedStyle(pane).display !== 'none' && !pane.hidden, t: Math.round(r.top), w: Math.round(r.width) };
 }));
+const noControls = (page) => page.evaluate(() => document.querySelectorAll('#view .pdx button, #view .pdx [data-pdk], #view .pdx [aria-expanded], #view .pdx [hidden], #view .pdic').length);
 
 for (const size of H.WIDTHS) {
-  test('at ' + size.width + 'px the icons come in the owner\'s order, start closed, open one pane at a time, hold the store\'s words as written, and the page does not scroll sideways', async () => {
+  test('at ' + size.width + 'px the parts are in the owner\'s order, all in sight with nothing to press, hold the store\'s words as written, and the page does not scroll sideways', async () => {
     const { context, page } = await openProduct(size, 'A');
     try {
-      let s = await icons(page);
+      const s = await parts(page);
       assert.deepEqual(s.map((x) => x.k), ['notes', 'occ', 'cats', 'desc'], 'notes, then occasions, then categories, then the store\'s description');
       assert.deepEqual(s.map((x) => x.label), ['النوتات', 'المناسبات', 'الفئات', 'الوصف']);
-      assert.ok(s.every((x) => !x.open && x.paneHidden === true && x.paneShown === false), 'every pane starts closed');
-      assert.ok(new Set(s.map((x) => x.t)).size === 1, 'the icons are in one row: ' + JSON.stringify(s.map((x) => x.t)));
-      assert.ok(s.every((x) => x.w >= 56 && x.h >= 56), 'each icon is big enough to press with a finger: ' + JSON.stringify(s.map((x) => [x.w, x.h])));
+      assert.ok(s.every((x) => x.shown), 'every part is in sight without pressing anything: ' + JSON.stringify(s));
+      assert.ok(s.every((x, i) => i === 0 || x.t > s[i - 1].t), 'one under the other, in that order: ' + JSON.stringify(s.map((x) => x.t)));
+      assert.equal(await noControls(page), 0, 'no button, no toggle, no hidden pane for the parts');
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(sideways <= 0, 'no sideways scroll: ' + sideways);
 
-      await page.click('#view .pdik[data-pdk="notes"]');
-      s = await icons(page);
-      assert.deepEqual(s.map((x) => x.open), [true, false, false, false], 'pressing the notes icon opens only its pane');
-      assert.deepEqual(s.map((x) => x.paneShown), [true, false, false, false]);
       const notesText = await page.evaluate(() => Array.from(document.querySelectorAll('#pdp-notes .tg')).map((e) => e.textContent.trim()).sort());
-      assert.deepEqual(notesText, ['عنبري', 'عود'].sort(), 'the notes pane holds the perfume\'s notes, in Arabic, and nothing else');
-
-      await page.click('#view .pdik[data-pdk="occ"]');
-      s = await icons(page);
-      assert.deepEqual(s.map((x) => x.open), [false, true, false, false], 'opening another one closes the first');
+      assert.deepEqual(notesText, ['عنبري', 'عود'].sort(), 'the notes part holds the perfume\'s notes, in Arabic, and nothing else');
       assert.equal(await page.evaluate(() => document.getElementById('pdp-occ').textContent.trim()), 'هدية');
-
-      await page.click('#view .pdik[data-pdk="cats"]');
       assert.equal(await page.evaluate(() => document.getElementById('pdp-cats').textContent.trim()), 'رجالي', 'the category is the perfume\'s own (men)');
+      const tags = await page.evaluate(() => { const e = document.querySelector('#pdp-notes .tg'), c = getComputedStyle(e); return { h: Math.round(e.getBoundingClientRect().height), fs: parseFloat(c.fontSize), radius: c.borderTopLeftRadius }; });
+      assert.ok(tags.fs >= 13 && tags.h >= 28, 'a tag is easy to read: ' + JSON.stringify(tags));
 
-      await page.click('#view .pdik[data-pdk="desc"]');
-      s = await icons(page);
-      assert.deepEqual(s.map((x) => x.open), [false, false, false, true]);
-      const d = await page.evaluate(() => { const p = document.querySelector('#pdp-desc .pdt'); return { text: p.textContent, ws: getComputedStyle(p).whiteSpace, all: document.getElementById('pdp-desc').textContent }; });
+      const d = await page.evaluate(() => { const p = document.querySelector('#pdp-desc .pdt'); return { text: p.textContent, ws: getComputedStyle(p).whiteSpace, all: document.getElementById('pdp-desc').textContent, size: parseFloat(getComputedStyle(p).fontSize) }; });
       assert.equal(d.text, DESC, 'the description is the store\'s, character for character');
-      assert.equal(d.all, DESC, 'nothing of ours is written in the description pane (no heading, no label)');
+      assert.equal(d.all, DESC, 'nothing of ours is written inside the description pane (the heading of the part is outside it)');
       assert.ok(/pre/.test(d.ws), 'line breaks are kept: ' + d.ws);
-
-      await page.click('#view .pdik[data-pdk="desc"]');
-      s = await icons(page);
-      assert.ok(s.every((x) => !x.open && x.paneShown === false), 'pressing the open icon closes it');
-      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, 'no sideways scroll with a pane open either');
+      assert.ok(d.size >= 14, 'the store\'s words are easy to read: ' + d.size);
     } finally { await context.close(); }
   });
 }
 
-test('a perfume with no notes, no occasions and no description has the categories icon only, and no pane of ours says anything else', async () => {
+test('a perfume with no notes, no occasions and no description has the categories part only, and nothing of ours says anything else', async () => {
   const { context, page } = await openProduct(H.WIDTHS[0], 'B');
   try {
-    const s = await icons(page);
+    const s = await parts(page);
     assert.deepEqual(s.map((x) => x.k), ['cats'], JSON.stringify(s));
-    await page.click('#view .pdik[data-pdk="cats"]');
+    assert.ok(s[0].shown);
     assert.equal(await page.evaluate(() => document.getElementById('pdp-cats').textContent.trim()), 'نسائي');
     assert.equal(await page.evaluate(() => document.querySelectorAll('#view .pd .pdt, #view .pd .pdlead').length), 0, 'no text block when the store wrote nothing');
   } finally { await context.close(); }
 });
 
-test('the language button of the header turns the labels of the icons to English and back, the open pane stays closed or open as it was', async () => {
+test('the language button of the header turns the words of the parts to English and back', async () => {
   const { context, page } = await openProduct(H.WIDTHS[0], 'A');
   try {
     await page.click('#lg');
     await page.waitForFunction(() => document.documentElement.lang === 'en');
-    await page.waitForSelector('#view .pdic .pdik');
-    let s = await icons(page);
+    await page.waitForSelector('#view .pdx .pds');
+    let s = await parts(page);
     assert.deepEqual(s.map((x) => x.label), ['Notes', 'Occasions', 'Categories', 'Description'], 'English labels');
-    await page.click('#view .pdik[data-pdk="cats"]');
     assert.equal(await page.evaluate(() => document.getElementById('pdp-cats').textContent.trim()), 'Men', 'the category name follows the language too');
-    await page.click('#view .pdik[data-pdk="notes"]');
     const notes = await page.evaluate(() => Array.from(document.querySelectorAll('#pdp-notes .tg')).map((e) => e.textContent.trim()).sort());
     assert.deepEqual(notes, ['Amber', 'Oud'], 'the notes follow the language too');
+    assert.ok((await parts(page)).every((x) => x.shown), 'all in sight on the English page as well');
     await page.click('#lg');
     await page.waitForFunction(() => document.documentElement.lang === 'ar');
-    s = await icons(page);
+    s = await parts(page);
     assert.deepEqual(s.map((x) => x.label), ['النوتات', 'المناسبات', 'الفئات', 'الوصف'], 'back to Arabic');
   } finally { await context.close(); }
 });

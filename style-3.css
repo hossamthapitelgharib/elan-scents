@@ -232,19 +232,17 @@ button[data-n]:not([data-n="0"]){position:relative}button[data-n]:not([data-n="0
 .pdadd:hover{background:#3d3220}.pdadd svg{width:19px;height:19px;color:#e6c46a}
 .pdlead{margin:0;font-size:14px;line-height:1.9;color:#4a3f2b;text-align:start}
 .pdsold{display:block;font-size:12px;color:#85775c}.pdsold b{font-weight:600;color:#4a3f2b}
-/* The icons of the perfume page: a row of round gold-ringed signs with their words under them; the one pressed opens its part below the row. */
-.pdic{display:grid;gap:12px}
-.pdtabs{display:flex;justify-content:center;gap:10px}
-.pdik{flex:1 1 0;min-width:0;max-width:118px;display:grid;justify-items:center;align-content:start;gap:7px;padding:12px 4px 10px;border:1px solid #eadfc6;border-radius:16px;background:#fff;color:#4a3f2b;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s,background-color .2s}
-.pdii{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1.5px solid #c8962a;color:#a37e2c;transition:background-color .2s,color .2s}
-.pdii svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
-.pdil{font-size:12.5px;font-weight:600;line-height:1.3}
-.pdik.on{border-color:#c8962a;background:rgba(200,150,42,.08)}.pdik.on .pdii{background:#c8962a;color:#fff}
-.pdik:focus-visible{outline:2px solid #c8962a;outline-offset:2px}
-@media (hover:hover){.pdik:hover{border-color:#c8962a}}
-.pdpane{display:grid;gap:10px;padding:14px;border:1px solid #eadfc6;border-radius:14px;background:#fff}
-.pdpane[hidden]{display:none}
-.pdpane .tg{font-size:13px;padding:5px 14px}
+/* What the stores say about a perfume, all in sight under the price (owner, 2026-12-28: no buttons, «chic, modern and simple»): one part after the other, each under a small gold sign and its word,
+   the notes, occasions and categories as soft gold-tinted tags, the store's words as plain text; a hairline between the parts and room around them, no boxes. */
+.pdx{display:grid;margin-top:6px}
+.pds{padding:20px 0 18px;border-top:1px solid #efe6d2}
+.pdsh{display:flex;align-items:center;gap:9px;margin:0 0 12px;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.3;color:#a37e2c}
+[dir=ltr] .pdsh{font-size:11.5px;letter-spacing:1.4px;text-transform:uppercase}
+.pdsi{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;border:1.3px solid #c8962a;color:#a37e2c}
+.pdsi svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.pdpane{display:grid;gap:10px}
+.pdpane .tgs{display:flex;flex-wrap:wrap;gap:8px}
+.pdpane .tg{font-size:13.5px;line-height:1.4;padding:6px 15px;border:1px solid rgba(200,150,42,.32);border-radius:999px;background:rgba(200,150,42,.07);color:#5a4a28}
 .pdh{font-family:inherit;font-size:13px;font-weight:600;color:#a37e2c;margin:6px 0 0}[dir=ltr] .pdh{font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
 .pdt{line-height:1.9;font-size:14px;color:#4a3f2b;text-align:start!important;margin:0!important}
 .pdrel{text-align:center;margin:26px 0 0}
