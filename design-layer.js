@@ -63,38 +63,37 @@
        **Measured on the owner's screenshots (2026-12-23, a phone 1189px wide; the owner asked «هل اللي انت نفذتهم همه دول»: the first build was from the names alone and the morning one moved away from them).**
        In those pictures the three DO share the idea (a big card in the middle, smaller ones at its sides): what tells them apart is HOW BIG the middle is, HOW SMALL the sides are, whether they are blurred and
        how far they go behind it. Each mode is four numbers, as a fraction of the middle card's width fw (the rest of the page does not know them):
-         focus  — fw 58% of the screen, 3:2; the sides .86, BLURRED (7px), stacked BEHIND the middle one (box step -.61 fw: only .32 fw of each shows, as in the picture); the name at the bottom, centred, on every card.
-         hero   — fw 74%, 4:5; the sides .78, SHARP, a short step apart (-.06 fw leaves 44px between the pictures, 110px of each side card shows at the screen's edge); the name at the bottom right of every card (no button).
-         center — fw 53%, 16:9; the sides .55 and BLURRED (9px), at the very edges of the screen (-.12 fw, cut by the edge); the name UNDER the picture.
-       The variables: --fw the card's width, --car-small the sides' scale, --car-blur their blur, --car-fade their opacity, --car-gap the step between two boxes as a fraction of fw (negative = tucked behind:
+         focus  — the sides .86, BLURRED (7px) and dimmed (brightness .78), stacked BEHIND the middle one (box step -.61 fw: only a sliver of each shows, as in the picture);
+         hero   — the sides .78, SHARP, a short step apart (-.06 fw leaves 44px between the pictures, 110px of each side card shows at the screen's edge);
+         center — the sides the SAME size as the middle one, sharp, a small gap apart (+.04 fw).
+       **28 Dec 2026 (owner, after trying the three on his phone): the middle card is 74% of the screen (min 480px) in ALL THREE** («كبّر الكارت… نفس مقاس التصميم الثاني»; focus was 58% and center 53%), **the dimming of focus is
+       .78 not .5** («التعتيم غامق قوي قوي»), **center's sides are neither blurred nor faded** («ألغى التعتيم»: the 9px blur over a dark poster was what read as a dark smudge), and **in all three the name of the card in front is
+       UNDER its picture** (see the rule below). The shape of each card is its own saved size, else the group's ratio, else CAROUSEL_SHAPE.
+       The variables: --fw the card's width, --car-small the sides' scale, --car-filter their filter (blur and dimming; none when sharp), --car-fade their opacity, --car-gap the step between two boxes as a fraction of fw (negative = tucked behind:
        `gap` cannot be negative, so it is the margin of every card but the first, and the first and last card still reach the middle of the track). wireCarousel sets the z-index by the distance from the middle one. */
     '.elan-car{position:relative;max-width:none;padding-inline:0}',
-    '.elan-group-focus{--fw:min(520px,58vw);--car-small:.86 .86;--car-blur:7px;--car-dim:.5;--car-fade:1;--car-gap:-.61}',
-    '.elan-group-hero{--fw:min(480px,74vw);--car-small:.78 .78;--car-blur:0px;--car-fade:1;--car-gap:-.06}',
-    '.elan-group-center{--fw:min(420px,53vw);--car-small:1 1;--car-blur:9px;--car-fade:.9;--car-gap:.04}',
-    '.elan-car-track{display:flex;flex-wrap:nowrap;align-items:center;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:14px;padding-inline:calc((100% - var(--fw)) / 2)}',
+    '.elan-group-focus{--fw:min(480px,74vw);--car-small:.86 .86;--car-filter:blur(7px) brightness(.78);--car-fade:1;--car-gap:-.61}',
+    '.elan-group-hero{--fw:min(480px,74vw);--car-small:.78 .78;--car-filter:none;--car-fade:1;--car-gap:-.06}',
+    '.elan-group-center{--fw:min(480px,74vw);--car-small:1 1;--car-filter:none;--car-fade:1;--car-gap:.04}',
+    '.elan-car-track{display:flex;flex-wrap:nowrap;align-items:center;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:14px 62px;padding-inline:calc((100% - var(--fw)) / 2)}',
     '.elan-car-track::-webkit-scrollbar{display:none}',
-    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:var(--car-fade,.82);filter:blur(var(--car-blur)) brightness(var(--car-dim,1));transition:scale .3s ease,opacity .3s ease,filter .3s ease}',
+    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:var(--car-fade,1);filter:var(--car-filter,none);transition:scale .3s ease,opacity .3s ease,filter .3s ease}',
     '.elan-car-track>*+*{margin-inline-start:calc(var(--fw) * var(--car-gap,.05))!important}',
     '.elan-car-track>.is-active{scale:1;opacity:1;filter:none}',
     '.elan-car-track.elan-car-jump>*{transition:none!important}',
     'html.elan-editing .elan-car-track>*{filter:none}',
     '.elan-car .elan-pager-dots{padding-top:2px}',
-    /* the name, as in the screenshots: plain white words on the picture with a soft shadow (no pill, and no dark veil over the picture, owner 2026-12-02). focus: at the bottom, centred, on EVERY card (the blurred ones carry theirs,
-       blurred); hero: at the bottom right (the start of a right-to-left page) of EVERY card, and NO button (owner 2026-12-23 21:29: «اجعل الاسم أسفل كل كارت واحذف زر تسوق الآن»); center: under the picture, in the page's brown */
-    '.elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4,:is(.elan-group-focus,.elan-group-hero) .elan-car-track>.elan-smartcard:not(.elan-plain)>h4{position:static;width:auto;height:auto;max-width:100%;margin:0;padding:0 16px;overflow:visible;clip:auto;white-space:normal;background:none;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55),0 2px 14px rgba(0,0,0,.45);font:700 20px/1.4 "IBM Plex Sans Arabic",sans-serif;text-align:center}',
-    '.elan-group-focus .elan-car-track>.elan-smartcard:not(.elan-plain){justify-content:flex-end;padding-bottom:20px}',
-    '.elan-group-hero .elan-car-track>.elan-smartcard:not(.elan-plain){justify-content:flex-end;align-items:flex-start;padding:0 20px 22px}',
-    '.elan-group-hero .elan-car-track>.elan-smartcard:not(.elan-plain)>h4{padding:0;text-align:start;font-size:22px}',
-    /* center: the name is under the picture, not on it, so the card lets it out (the picture itself still has its rounded corners) */
-    '.elan-group-center .elan-car-track{padding-bottom:62px}',
-    '.elan-group-center .elan-car-track>.elan-block.elan-smartcard{overflow:visible;border-radius:18px}',
+    /* the name of the card in front is written UNDER its picture, in the page's brown, in the three carousels (owner, 28 Dec 2026: «اسم الكارت مش مكتوب أسفل الكارت»; in focus and hero it was on the
+       picture and covered the poster's own printed words, 23 Dec had put it «at the bottom of the card» and he meant under it, as center always had). One line (a name that does not fit is cut with …: a second line
+       would run past the room the track leaves below the cards and the track would scroll up and down); the cards at the sides carry no name: they are mostly behind the one in front or at the screen's edge.
+       The card lets its name out of its frame (the picture still has its rounded corners), and the track has 62px below the cards for it */
+    '.elan-car-track>.elan-block.elan-smartcard{overflow:visible;border-radius:18px}',
+    '.elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:absolute;top:calc(100% + 16px);inset-inline:0;width:auto;height:auto;max-width:90%;margin:0 auto;padding:0;overflow:hidden;clip:auto;clip-path:none;text-overflow:ellipsis;white-space:nowrap;background:none;color:#3a2a10;text-shadow:none;font:700 22px/1.4 "IBM Plex Sans Arabic",sans-serif;text-align:center}',
     /* «الزجاجة خارجة من الإطار» (owner, 2026-12-27, from his screenshot of a reference site): a PNG with a transparent margin, the bottle drawn rising above the rounded frame of the photo, shows as it was drawn: the card
        with a picture is only that picture (no white behind it, no ring or shadow round the box, no clipping), so what is transparent in the PNG is the page. The card takes the PNG's own shape («نفس شكل الصورة»
        in the dimensions window); the card without a picture keeps its white panel */
     '.elan-group-center .elan-car-track>.elan-block.elan-smartcard:not(.elan-plain):not(.elan-empty-edit){background-color:transparent;box-shadow:none}',
-    '.elan-group-center .elan-car-track>.elan-smartcard>.elan-bgvideo{border-radius:inherit}',
-    '.elan-group-center .elan-car-track>.elan-smartcard.is-active:not(.elan-plain)>h4{position:absolute;top:calc(100% + 16px);inset-inline:0;width:auto;margin-inline:auto;max-width:90%;padding:0;color:#3a2a10;text-shadow:none;font-size:22px}',
+    '.elan-car-track>.elan-smartcard>.elan-bgvideo{border-radius:inherit}',
     '@media (prefers-reduced-motion:reduce){.elan-car-track>*{transition:none}}',
     '.elan-float{position:relative;height:0;max-width:none;margin:0;padding:0;overflow:visible;z-index:100}',
     '.elan-float p{position:absolute;top:0;inset-inline-start:16px;width:320px;min-height:90px;max-width:calc(100% - 32px);margin:0;padding:8px;box-sizing:border-box}'
@@ -751,9 +750,10 @@
     try { track.scrollTo({ left: track.scrollLeft + by, behavior: 'instant' }); } catch (_) { track.scrollLeft += by; }
     requestAnimationFrame(function () { requestAnimationFrame(function () { track.classList.remove('elan-car-jump'); }); });
   }
+  var FRONT_OF = {};   // group id → index of the card that was in front, for the life of the page (a page painted again builds its carousels anew)
   function wireCarousel(track, dots, box) {
     var raf = 0, rtl = getComputedStyle(track).direction === 'rtl', gest = null, gestTimer = 0;
-    var looped = false, touching = false, settleT = 0, userMoved = false, twins = [];
+    var looped = false, touching = false, settleT = 0, userMoved = false, twins = [], keep = null, gid = box.getAttribute('data-elan-group-box') || '', settledOnce = false;
     function cards() { return Array.prototype.filter.call(track.children, shown); }
     function per() { var n = cards().length; return looped ? Math.max(1, Math.round(n / 3)) : n; }
     function middle(r) { return r.left + r.width / 2; }
@@ -786,9 +786,12 @@
       }
       dots.hidden = n < 2;
       Array.prototype.forEach.call(dots.children, function (d, i) { d.setAttribute('aria-current', i === at ? 'true' : 'false'); });
+      if (!track.clientWidth) return;   // hidden (the home is under an inner page): every card measures 0 and the first would be "nearest"; whoever was in front stays in front, and recentre() puts it back when the track is shown
       list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); var z = String(20 - Math.min(19, Math.abs(i - now))); if (c.style.zIndex !== z) c.style.zIndex = z; });   // the nearer to the middle, the nearer to the eye: the sides are tucked BEHIND the one in front
       Array.prototype.forEach.call(track.children, function (c) { if (list.indexOf(c) === -1) c.classList.remove('is-active'); });
       box.setAttribute('data-elan-active', String(at));
+      var front = list[now];
+      if (front && (userMoved || settledOnce)) { keep = front.__elanOf || front; if (gid) FRONT_OF[gid] = real.indexOf(keep); }   // before the first placing the track shows its start, which says nothing about who was in front
       if (isNear) wake(list, now);
     }
     /* a card the visitor is about to reach has its picture by then: the one in front and two each side (the clones ask for their original's, which may be a whole set away). Only once the carousel is
@@ -800,25 +803,39 @@
     track.__elanOpen = function () { if (isNear) return; isNear = true; var L = cards(); if (L.length) wake(L, nearest(L)); };
     dots.__elanPaint = paint;
     /* One swipe is one card, however short the step between two cards is (owner, 2026-12-23: no arrows at the sides, so the swipe, the dots and a tap on a side card are the only ways). In focus the step is a
-       third of a card (the sides are tucked behind the middle one) and the browser's own snap lets a quick flick run past the next stop, so a finger that goes down remembers where the track was, and the track
-       is held at one step from there until it settles (the snap then finishes the move). A wheel, a key or a dot has no finger down and is not held. */
+       third of a card (the sides are tucked behind the middle one) and a drag of the finger, or a flick the browser's own snap lets run on, can go past more than one card.
+       **The track is NOT held back while the finger is down** (owner, 28 Dec 2026, on his phone: «مع السحب الكروت غير متزنة وبتعمل ذبذبة وتقيلة جدا»): the first build of this clamped scrollLeft inside the scroll event, so
+       every frame the finger pulled the track past the limit and the page pulled it back, and the two fought (the browser scrolls on its own thread, the page answers a frame later: the cards shook, and the page
+       did the work of two scrolls). Now the finger drags the track freely, and when it goes up (rein) the track is sent to the one card the swipe was for: the card it began on, or the neighbour on the side it was dragged
+       towards, if it was dragged more than an eighth of a step. A scroll that went on by itself (a flick) and ended further than that is brought back one card from where it began once it is still (restOnOne), as a net. A wheel, a key or a dot has no finger down and is not held. */
     track.addEventListener('touchstart', function () {
-      touching = true; userMoved = true; clearTimeout(settleT);
+      touching = true; userMoved = true; clearTimeout(settleT); clearTimeout(gestTimer);
       var list = cards(); if (list.length < 2) { gest = null; return; }
       var at = nearest(list), other = list[at + 1] || list[at - 1];
-      gest = { base: track.scrollLeft, step: Math.abs(middle(other.getBoundingClientRect()) - middle(list[at].getBoundingClientRect())) };
-      clearTimeout(gestTimer);
+      gest = { at: at, step: Math.abs(middle(other.getBoundingClientRect()) - middle(list[at].getBoundingClientRect())) };
     }, { passive: true });
-    function lift() { touching = false; if (looped) { clearTimeout(settleT); settleT = setTimeout(settle, 160); } }
+    function rein() {
+      var g = gest, list = cards(), from = g && list[g.at]; if (!from) return;
+      var off = middle(from.getBoundingClientRect()) - middle(track.getBoundingClientRect()), to = g.at, here = middle(from.getBoundingClientRect());
+      if (Math.abs(off) > g.step * .125) {   // the card has gone to the right of the middle: the card for the middle is the one that stood on its left, and the other way round
+        [list[g.at - 1], list[g.at + 1]].forEach(function (n) { if (!n) return; var d = middle(n.getBoundingClientRect()) - here; if ((off > 0 && d < 0) || (off < 0 && d > 0)) to = list.indexOf(n); });
+      }
+      goTo(to);
+    }
+    function restOnOne() {   // the track is still: a scroll that ran past one card from where the swipe began is brought back to the next one
+      var g = gest; gest = null; clearTimeout(gestTimer);
+      if (!g || touching) return false;
+      var L = cards(), now = nearest(L);
+      if (Math.abs(now - g.at) <= 1) return false;
+      goTo(g.at + (now > g.at ? 1 : -1)); return true;
+    }
+    function lift() { touching = false; if (gest) { rein(); clearTimeout(gestTimer); gestTimer = setTimeout(restOnOne, 400); } if (looped) { clearTimeout(settleT); settleT = setTimeout(settle, 160); } }
     track.addEventListener('touchend', lift, { passive: true }); track.addEventListener('touchcancel', lift, { passive: true });
     track.addEventListener('wheel', function () { userMoved = true; }, { passive: true });
     track.addEventListener('scroll', function () {
       if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); });
       if (looped) { clearTimeout(settleT); settleT = setTimeout(settle, 140); }
-      if (!gest) return;
-      var d = track.scrollLeft - gest.base;
-      if (Math.abs(d) > gest.step + 1) track.scrollLeft = gest.base + (d > 0 ? gest.step : -gest.step);
-      clearTimeout(gestTimer); gestTimer = setTimeout(function () { gest = null; }, 350);
+      if (gest) { clearTimeout(gestTimer); gestTimer = setTimeout(restOnOne, 200); }
     }, { passive: true });
     track.addEventListener('click', function (e) {
       if (window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing')) return;
@@ -836,23 +853,30 @@
     function settle() {
       if (!looped) return;
       if (touching) { clearTimeout(settleT); settleT = setTimeout(settle, 160); return; }
-      gest = null; clearTimeout(gestTimer);   // the track has been still for a moment: the held swipe is over
+      if (restOnOne()) return;   // the track has been still for a moment: the swipe is over (and if it ran past one card it is brought back one)
       var L = cards(), m = per(); if (L.length < 3 * m) return;
       var now = nearest(L), to = now < m ? now + m : now >= 2 * m ? now - m : -1;
       if (to < 0) return;
       jump(middle(L[to].getBoundingClientRect()) - middle(track.getBoundingClientRect()));
       paint();
     }
+    /* The card the visitor is on is the one that stays in the middle whenever the track is laid out again (owner, 28 Dec 2026: «بالضغط على الكارت وبعدها الخروج والرجوع بتكون الكروت كلها مقاس واحد متساوي ونفس الكارت
+       لا يقبل الضغط والفتح»): a page opened over the home takes the home out of the layout (display:none), a hidden track forgets where it was scrolled to and shows from its start when it is back, with nothing to say
+       which card is in front (no scroll happened, so nothing repainted): the cards looked alike and the one in the middle was not `.is-active`, so a tap on it only «brought it to the middle». The track tells us when
+       it is laid out (ResizeObserver, 0 wide → wide); the card remembered by paint() is put back in the middle (its copy in the middle set of the three) and repainted. */
     function place() {
-      if (!looped || userMoved) return;
+      if (!looped || touching) return;
       var L = cards(), m = per();
       if (!track.clientWidth || L.length < 3 * m || !L[m].getBoundingClientRect().width) return;
-      var by = middle(L[m].getBoundingClientRect()) - middle(track.getBoundingClientRect());
+      var k = keep ? real.indexOf(keep) : -1, target = L[m + Math.max(0, k)] || L[m], c = middle(track.getBoundingClientRect());   // always the copy in the MIDDLE set: a card on each side of it, before and after
+      var by = middle(target.getBoundingClientRect()) - c;
       if (Math.abs(by) > 1) jump(by);
+      settledOnce = true;
       paint();
     }
     var edit = !!(window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing'));
     var real = Array.prototype.slice.call(track.children);
+    if (gid && FRONT_OF[gid] != null && real[FRONT_OF[gid]]) keep = real[FRONT_OF[gid]];   // a page painted again (the catalogue finishing a reload under an open page) builds the box anew: the card that was in front is in front again
     if (!edit && real.length >= 2 && typeof MutationObserver === 'function') {
       twins = makeTwins(track, real);
       looped = true;
@@ -1358,7 +1382,7 @@
       if (r.width <= 0 || !nat.w || !nat.h) return;
       /* a card of «صورة مركزية باسمها أسفلها» writes its name UNDER the picture, outside its own frame: clipping it (what a card the owner gave a size is clipped with, to keep the picture inside its corners)
          made the name vanish on the owner's phone (24 Dec, his three screenshots). Its picture follows the corners by itself (the background clips to the radius, the video inherits it). */
-      if (!(el.parentNode && el.parentNode.classList && el.parentNode.classList.contains('elan-car-track') && el.closest('.elan-group-center'))) imp(el, 'overflow', 'hidden');
+      if (!(el.parentNode && el.parentNode.classList && el.parentNode.classList.contains('elan-car-track'))) imp(el, 'overflow', 'hidden');
       if (n && n.parentNode && n.parentNode !== el) imp(n.parentNode, 'height', '100%');
     });
   }
