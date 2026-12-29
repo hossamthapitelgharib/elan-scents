@@ -339,9 +339,11 @@ test('no card of the saved design ends up white: it has its picture or is waitin
   });
   const page = await context.newPage();
   await page.goto(H.SITE + '/', { waitUntil: 'load' });
-  await page.waitForFunction((n) => document.querySelectorAll('.elan-smartcard').length >= n, smart.length, { timeout: 15000 });
+  await page.waitForFunction((n) => document.querySelectorAll('.elan-smartcard').length >= n, smart.filter((b) => b.kind !== 'perfumes').length, { timeout: 15000 });
+  await page.waitForFunction((ids) => ids.every((x) => document.querySelector('[data-elan-id="' + x + '"]')), smart.filter((b) => b.kind === 'perfumes').map((b) => b.id), { timeout: 15000 });
   await H.quiet(page);
-  const lost = () => page.evaluate((want) => want.filter((b) => { const c = document.querySelector('.elan-smartcard[data-elan-id="' + b.id + '"]'); return !c || !(/url\(/.test(c.style.backgroundImage || '') || c.getAttribute('data-elan-lazy-bg')); }).map((b) => b.id), smart.map((b) => ({ id: b.id })));
+  /* where a card keeps its picture: on the card itself, except the glass cards of «إنشاء كارت عطر», whose picture lies behind the cards on a layer of its own (.elan-glass-bg) — the owner made one on 29 Dec 2026 and the design now has it */
+  const lost = () => page.evaluate((want) => want.filter((b) => { const c = document.querySelector('.elan-smartcard[data-elan-id="' + b.id + '"], .elan-smart[data-elan-id="' + b.id + '"]'); if (!c) return true; const o = c.querySelector(':scope > .elan-glass-bg') || c; return !(/url\(/.test(o.style.backgroundImage || '') || o.getAttribute('data-elan-lazy-bg')); }).map((b) => b.id), smart.map((b) => ({ id: b.id })));
   assert.deepEqual(await lost(), [], 'at open every card with a picture has it or is waiting for it');
   /* down the whole page and back, a screen at a time, the way a visitor reads it */
   const total = await page.evaluate(() => document.documentElement.scrollHeight);
