@@ -149,7 +149,7 @@ test('product page carries what the card dropped, plus buying controls and the h
   const html = h.run("prodView({sid:'p1'},LB[lang],T())");
   for (const part of ['Club de Nuit Iconic', 'Armaf', '105 مل', 'class="rating"', 'Afnan Egypt', 'يُباع لدى', 'وصف قصير للعطر', 'وصف كامل للعطر', 'برغموت وعود', 'السعر شامل الضريبة', 'أقصى كمية متاحة: 12']) assert.ok(html.includes(part), part);
   assert.match(html, /data-fav="p1"/);
-  assert.match(html, /<input id="qty" type="number" min="1" value="1" max="12">/);
+  assert.match(html, /<button type="button" class="qb" data-qstep="-1" aria-label="[^"]+" disabled>\u2212<\/button><input id="qty" type="number" min="1" value="1" max="12"><button type="button" class="qb" data-qstep="1" aria-label="[^"]+">\+<\/button>/, 'the quantity: − , the number, +');
   assert.match(html, /<button class="btn pdadd" data-add="p1" data-q="qty">/);
   assert.doesNotMatch(html, /<dl/, 'the old list of rows is gone: the store is a line of the buy box now');
   assert.match(html, /<small class="pdsold">يُباع لدى <b>Afnan Egypt<\/b><\/small>/);
@@ -163,7 +163,7 @@ test('product page (owner, 28 Dec): the parts in the order notes, occasions, cat
   h.run(LABELS);
   const html = h.run("prodView({sid:'p1'},LB[lang],T())");
   assert.deepEqual(tabsOf(html), ['notes', 'occ', 'cats', 'desc']);
-  assert.deepEqual([...html.matchAll(/<h4 class="pdsh"><span class="pdsi">.*?<\/span><span>([^<]+)<\/span>/g)].map((m) => m[1]), ['النوتات', 'المناسبات', 'الفئات', 'الوصف']);
+  assert.deepEqual([...html.matchAll(/<h4 class="pdsh"><span class="pdsi">.*?<\/span><span>([^<]+)<\/span>/g)].map((m) => m[1]), ['العائلة العطرية', 'المناسبات', 'الفئات', 'الوصف']);
   assert.doesNotMatch(html, /<button type="button" class="pdik"|data-pdk=|aria-expanded=|class="pdic"| hidden>/, 'no button, no toggle and no hidden pane for the parts: everything is in sight');
   assert.equal((html.match(/class="pdpane" id="pdp-\w+">/g) || []).length, 4, 'four parts, each open');
   assert.match(html, /id="pdp-notes"><div class="tgs"><span class="tg">عنبري<\/span><span class="tg">عود<\/span><\/div>/);
@@ -180,7 +180,7 @@ test('product page: a part with nothing to open has no icon, the category stays 
   const en = harness({ lang: 'en', perfumes: [sample({ gender: 'men', occs: ['gift'], notes: ['amber'], desc: 'Fresh and woody' })] });
   en.run("CATALOG_TAXONOMY_LABELS = { cats: { men: 'Men' }, occ: { gift: 'Gift' }, notes: { amber: 'Amber' } }");
   const html = en.run("prodView({sid:'p1'},LB[lang],T())");
-  assert.deepEqual([...html.matchAll(/<h4 class="pdsh"><span class="pdsi">.*?<\/span><span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Notes', 'Occasions', 'Categories', 'Description']);
+  assert.deepEqual([...html.matchAll(/<h4 class="pdsh"><span class="pdsi">.*?<\/span><span>([^<]+)<\/span>/g)].map((m) => m[1]), ['Fragrance family', 'Occasions', 'Categories', 'Description']);
 });
 
 test('product page: no store means no store line and no empty box', () => {
@@ -337,7 +337,8 @@ test('product page CSS keeps Arabic letters joined (no letter-spacing on Arabic 
   const page = css.slice(css.indexOf('.pd{max-width'), css.indexOf('.pdrel{'));
   const plain = page.replace(/\[dir=ltr\][^}]*\}/g, '');
   assert.doesNotMatch(plain, /letter-spacing/);
-  assert.match(css, /\.pdadd\{[^}]*background:#2b2418/);
+  assert.match(css, /\.pdadd\{[^}]*background:var\(--btn-gold\)[^}]*color:#fff/, 'the add-to-cart button is the gold of .btn (owner, 29 Dec: the dark one fitted nothing)');
+  assert.doesNotMatch(css, /\.pdadd\{[^}]*#2b2418/);
 });
 
 test('page and cards are pure white from below the hero to the footer, so white product photos blend in', () => {

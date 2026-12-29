@@ -72,7 +72,7 @@ for (const size of H.WIDTHS) {
     try {
       const s = await parts(page);
       assert.deepEqual(s.map((x) => x.k), ['notes', 'occ', 'cats', 'desc'], 'notes, then occasions, then categories, then the store\'s description');
-      assert.deepEqual(s.map((x) => x.label), ['النوتات', 'المناسبات', 'الفئات', 'الوصف']);
+      assert.deepEqual(s.map((x) => x.label), ['العائلة العطرية', 'المناسبات', 'الفئات', 'الوصف']);
       assert.ok(s.every((x) => x.shown), 'every part is in sight without pressing anything: ' + JSON.stringify(s));
       assert.ok(s.every((x, i) => i === 0 || x.t > s[i - 1].t), 'one under the other, in that order: ' + JSON.stringify(s.map((x) => x.t)));
       assert.equal(await noControls(page), 0, 'no button, no toggle, no hidden pane for the parts');
@@ -113,7 +113,7 @@ test('the language button of the header turns the words of the parts to English 
     await page.waitForFunction(() => document.documentElement.lang === 'en');
     await page.waitForSelector('#view .pdx .pds');
     let s = await parts(page);
-    assert.deepEqual(s.map((x) => x.label), ['Notes', 'Occasions', 'Categories', 'Description'], 'English labels');
+    assert.deepEqual(s.map((x) => x.label), ['Fragrance family', 'Occasions', 'Categories', 'Description'], 'English labels');
     assert.equal(await page.evaluate(() => document.getElementById('pdp-cats').textContent.trim()), 'Men', 'the category name follows the language too');
     const notes = await page.evaluate(() => Array.from(document.querySelectorAll('#pdp-notes .tg')).map((e) => e.textContent.trim()).sort());
     assert.deepEqual(notes, ['Amber', 'Oud'], 'the notes follow the language too');
@@ -121,6 +121,6 @@ test('the language button of the header turns the words of the parts to English 
     await page.click('#lg');
     await page.waitForFunction(() => document.documentElement.lang === 'ar');
     s = await parts(page);
-    assert.deepEqual(s.map((x) => x.label), ['النوتات', 'المناسبات', 'الفئات', 'الوصف'], 'back to Arabic');
+    assert.deepEqual(s.map((x) => x.label), ['العائلة العطرية', 'المناسبات', 'الفئات', 'الوصف'], 'back to Arabic');
   } finally { await context.close(); }
 });

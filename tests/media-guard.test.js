@@ -129,7 +129,7 @@ test('the page behind the open menu or a sheet is not clipped away, the menu pag
   assert.match(css, /#menu \{ background: #fff !important; \}/, 'the menu page is pure white');
   const app = read('app.js'), core = read('app-core.js');
   assert.match(app, /window\.ElanPageLock=\{hold:function\(\)\{lockBodyScroll\(true\)\},release:function\(\)\{syncBodyScroll\(\)\}\};/, 'app.js (a closure) offers the page lock to the store script');
-  assert.equal((core.match(/ElanPageLock\.hold\(\)/g) || []).length, 5, 'the five sheets freeze the page through it, so the place the visitor was at is remembered');
+  assert.equal((core.match(/ElanPageLock\.hold\(\)/g) || []).length, 6, 'the sheets freeze the page through it (cart, favourites, account, notices, the new password, and from 29 Dec the picture of a perfume opened bigger), so the place the visitor was at is remembered');
   assert.match(core, /function closeSheet\(\)\{[^\n]*ElanPageLock\.release\(\)/, 'and closing a sheet gives it back through it (taking the class off by hand threw him to the top, and the menu closed with Escape too)');
   assert.match(app, /root\.style\.scrollBehavior='auto';\s*window\.scrollTo\(0,y\);/, 'the place is put back at once, not scrolled back smoothly from the top');
 });
@@ -612,7 +612,7 @@ test('ملاحظات المالك 20 ديسمبر 2026: «الترتيب» بد�
 
 test('ملاحظات المالك 20 ديسمبر 2026 (صفحة العطر): أيقونات تفتح كل منها ما يخصه بترتيب النوتات فالمناسبات فالفئات فوصف المتجر بكلامه وحده، وأسماؤها تتبع لغة الصفحة', () => {
   const core = read('app-core.js'), css = read('style-3.css');
-  assert.match(core, /ks=\[nts\?\['notes',l\.nts,[^\]]*\]:null,occs\?\['occ',l\.ocs,[^\]]*\]:null,cats\?\['cats',l\.cats3,[^\]]*\]:null,txt\?\['desc',l\.desc,txt\]:null\]\.filter\(Boolean\)/, 'the icons come in the owner\'s order: notes, occasions, categories, the store\'s description');
+  assert.match(core, /ks=\[nts\?\['notes',l\.fam,[^\]]*\]:null,occs\?\['occ',l\.ocs,[^\]]*\]:null,cats\?\['cats',l\.cats3,[^\]]*\]:null,txt\?\['desc',l\.desc,txt\]:null\]\.filter\(Boolean\)/, 'the icons come in the owner\'s order: notes, occasions, categories, the store\'s description');
   assert.match(core, /bar=ks\.length\?'<div class="pdx">'\+ks\.map\(function\(k\)\{return '<section class="pds" id="pds-'\+k\[0\]\+'"><h4 class="pdsh"><span class="pdsi">'\+ic\[k\[0\]\]\+'<\/span><span>'\+k\[1\]\+'<\/span><\/h4><div class="pdpane" id="pdp-'\+k\[0\]\+'">'\+k\[2\]\+'<\/div><\/section>'\}\)/, 'each part is a section with its small heading and its pane, all in sight (owner, 28 Dec: no buttons)');
   assert.doesNotMatch(core, /data-pdk|class="pdik"|aria-expanded="false" aria-controls="pdp-|\.pdic \[data-pdk\]/, 'the row of icon buttons and its click handler are gone');
   assert.match(core, /\(desc\?'<p class="pdt" dir="auto">'\+dirLines\(desc\)\+'<\/p>':''\)/, 'the store\'s description goes in untouched, each line in its own direction (descPane, owner 28 Dec: the paragraph\'s first letter no longer decides for every line)');
@@ -625,6 +625,18 @@ test('ملاحظات المالك 20 ديسمبر 2026 (صفحة العطر): أ
   assert.match(css, /\.pds\{padding:[^}]*border-top:1px solid #efe6d2\}/, 'a hairline between the parts, no boxes');
   assert.doesNotMatch(css, /\.pdik\b|\.pdpane\[hidden\]/, 'no style of the old icon buttons is left');
   assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'product-page-parts.chromium.js')), 'product-page-parts browser test is there');
+});
+
+test('ملاحظات المالك 29 ديسمبر 2026 (صفحة العطر): «العائلة العطرية» بدل «النوتات»، وزر السلة بذهبي المنصة، وزرّا + و− للكمية، وصورة العطر تُكبَّر منفصلة وتُغلق بعلامة X', () => {
+  const core = read('app-core.js'), css = read('style-3.css');
+  assert.match(core, /fam:'العائلة العطرية'/, 'the first part is called the fragrance family');
+  assert.match(core, /fam:'Fragrance family'/, 'and the same in English');
+  assert.match(css, /\.pdadd\{[^}]*background:var\(--btn-gold\)[^}]*color:#fff/, 'the add-to-cart button is the gold of the platform\'s .btn, not the dark brown');
+  assert.match(core, /data-qstep="-1"[^>]*disabled>\\u2212<\/button><input id="qty"[^>]*><button type="button" class="qb" data-qstep="1"/, 'the quantity has its − and its +, the number between them');
+  assert.match(core, /function openZoom\(id\)\{[^}]*s\.dataset\.kind='zoom'[^}]*ElanPageLock\.hold\(\)/, 'the picture opens in the sheet (the page behind keeps its place, the back button and Escape close it)');
+  assert.match(core, /<img src="'\+sizedImg\(p\.img,900\)\+'" alt="" data-zoom="'\+p\.id\+'"/, 'the picture of the page is the thing to press');
+  assert.match(css, /#sheet\[data-kind="zoom"\] \.sheet-close\{position:fixed!important/, 'the X stays in the corner when the picture is taken to twice its size and moved about');
+  assert.ok(fs.existsSync(path.join(__dirname, 'browser', 'product-page-buy.chromium.js')), 'product-page-buy browser test is there');
 });
 
 test('ملاحظات المالك 22 ديسمبر 2026: الصور المدمجة القديمة لكروت الفئات والمناسبات والنوتات محذوفة نهائيًا، وزر الرجوع يتبع تسلسل الدخول خطوة خطوة', () => {
