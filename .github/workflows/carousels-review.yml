@@ -41,7 +41,7 @@ jobs:
       - name: Show the result in the run summary
         if: always()
         run: |
-          { echo '### Carousels review'; echo '```'; grep -E '^(CHECK|carousels on|cards:|NO CAROUSEL|Review finished|requests that failed|page errors)' carousels.log || echo 'no result line (the script stopped early)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Carousels review'; echo '```'; grep -E '^(CHECK|carousels on|cards:|NO CAROUSEL|Review finished|requests that failed|page errors|  glass|  notes|  cats|  occasions|-----)' carousels.log || echo 'no result line (the script stopped early)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v7

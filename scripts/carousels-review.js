@@ -122,11 +122,15 @@ async function main() {
     check(m.arrows === 0, mode + ': no arrows at the sides');
     check(m.dots && m.dots.length === m.cards.filter((c) => !c.empty).length, mode + ': a dot for every visible card (' + (m.dots ? m.dots.length : 0) + ')');
     check(m.cards.filter((c) => c.pic).every((c) => !c.waiting || m.cards.indexOf(c) !== m.activeIndex), mode + ': the card in front has its picture');
-    check(m.cards.every((c) => c.empty || c.nameShown || mode === 'center' || c.plain), mode + ': every visible card shows its name (center: only the one in front)');
+    check(front.nameShown || front.plain, mode + ': the card in front shows its name under the picture');
+    check(m.cards.every((c, i) => i === m.activeIndex || c.empty || !c.nameShown), mode + ': the cards at the sides show no name');
+    const nameSeen = await page.evaluate((g) => { const c = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track > .is-active'), h = c && c.querySelector(':scope > h4'); if (!h) return null; const b = h.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), cs = getComputedStyle(h); return { seen: !!hit && (hit === h || h.contains(hit)), color: cs.color, clipped: getComputedStyle(c).overflow }; }, gid);
+    log(`  name of the front card: ${JSON.stringify(nameSeen)}`);
+    check(!nameSeen || nameSeen.seen, mode + ': the name of the card in front is really on top (nothing covers it, the card does not clip it) [overflow ' + (nameSeen && nameSeen.clipped) + ']');
     const sides = m.cards.filter((c, i) => i !== m.activeIndex && !c.empty);
     if (mode === 'focus') check(sides.length === 0 || sides.every((c) => c.blurPx > 0), 'focus: the sides are blurred');
     if (mode === 'hero') check(sides.length === 0 || sides.every((c) => c.blurPx === 0), 'hero: the sides are sharp');
-    if (mode === 'center') check(sides.length === 0 || sides.every((c) => c.blurPx > 0), 'center: the sides are blurred');
+    if (mode === 'center') check(sides.length === 0 || sides.every((c) => c.blurPx === 0 && c.dim === '1'), 'center: the sides are sharp and not dimmed (owner 28 Dec)');
     await shootCar(page, gid, `${mode}-1-rest`);
     /* real swipes: the finger moves right = the next card in this right-to-left page */
     const y = await page.evaluate((g) => { const r = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track').getBoundingClientRect(); return r.top + r.height / 2; }, gid);
@@ -150,6 +154,51 @@ async function main() {
     check(back.every((s) => s === 1), `${mode}: each swipe back moved exactly one card (steps ${back.join(',')})`);
     m = await page.evaluate(readCar, gid);
     check(!m.activeIsCopy, mode + ': it rests on a real card, never on a copy');
+  }
+
+  /* The rest of the owner's designs, shot as a visitor sees them: the glass perfume card (kind perfumes, layout glass) and the strips of Categories, Notes and Occasions. */
+  async function shootEl(name, selector) {
+    const ok = await page.evaluate((q) => { const e = document.querySelector(q); if (!e) return false; document.documentElement.style.scrollBehavior = 'auto'; const r = e.getBoundingClientRect(); scrollTo(0, r.top + scrollY - Math.max(80, (innerHeight - Math.min(r.height, innerHeight - 160)) / 2)); return true; }, selector);
+    if (!ok) { log('NOTE nothing to shoot for ' + name + ' (' + selector + ')'); return false; }
+    await page.waitForTimeout(1800);
+    try {
+      fs.mkdirSync(SHOTS, { recursive: true });
+      const r = await page.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return { top: b.top, height: b.height }; }, selector);
+      const top = Math.max(0, r.top - 16), clip = { x: 0, y: top, width: PHONE.width, height: Math.max(40, Math.min(r.height + 32, PHONE.height - top)) };
+      const buffer = await page.screenshot({ type: 'jpeg', quality: 72, clip, animations: 'disabled', timeout: 20000 });
+      fs.writeFileSync(path.join(SHOTS, name + '.jpg'), buffer);
+      const text = buffer.toString('base64'), size = 3000, total = Math.ceil(text.length / size);
+      for (let i = 0; i < total; i++) log(`IMG|${name}|${i}|${total}|${text.slice(i * size, (i + 1) * size)}`);
+      log(`shot ${name}: ${Math.round(buffer.length / 1024)} KB`);
+    } catch (error) { log('NOTE no screenshot for ' + name + ': ' + String(error.message).slice(0, 120)); }
+    return true;
+  }
+  log('\n----- the glass perfume card -----');
+  const glassId = await page.evaluate(() => { const b = document.querySelector('.elan-block.elan-glass'); return b ? b.getAttribute('data-elan-id') : null; });
+  if (!glassId) log('NOTE no glass card on the page');
+  else {
+    const q = '.elan-block.elan-glass[data-elan-id="' + glassId + '"]';
+    await shootEl('glass-1-rest', q);
+    const g = await page.evaluate((qq) => {
+      const b = document.querySelector(qq), br = b.getBoundingClientRect(), bg = b.querySelector(':scope > .elan-glass-bg'), grid = b.querySelector('.grid.section-perfume-grid'), cards = Array.from(b.querySelectorAll('.card.pf')), title = b.querySelector('.elan-glass-title');
+      const m = bg && /url\("?([^")]+)"?\)/.exec(bg.style.backgroundImage || getComputedStyle(bg).backgroundImage || '');
+      const c0 = cards[0], cs = c0 && getComputedStyle(c0), im = c0 && c0.querySelector('.pim img'), ib = im && im.getBoundingClientRect();
+      return { live: b.classList.contains('elan-glass-live'), block: [Math.round(br.width), Math.round(br.height)], bgPic: m ? m[1] : null, bgBox: bg ? [Math.round(bg.getBoundingClientRect().width), Math.round(bg.getBoundingClientRect().height)] : null, title: title ? title.textContent : null, cards: cards.length, card0: c0 ? [Math.round(c0.getBoundingClientRect().width), Math.round(c0.getBoundingClientRect().height)] : null, cardBg: cs && cs.backgroundColor, cardBlur: cs && (cs.backdropFilter || cs.webkitBackdropFilter), h4: c0 && getComputedStyle(c0.querySelector('h4')).color, img: ib ? [Math.round(ib.width), Math.round(ib.height), im.currentSrc.slice(-30)] : null, gridScroll: grid ? [Math.round(grid.scrollLeft), grid.scrollWidth, grid.clientWidth] : null, track: grid ? Math.round(grid.getBoundingClientRect().width) : null };
+    }, q);
+    log('  glass: ' + JSON.stringify(g));
+    if (g.bgPic) { const nat = await page.evaluate((u) => new Promise((res) => { const im = new Image(); im.onload = () => res([im.naturalWidth, im.naturalHeight]); im.onerror = () => res(null); im.src = u; }), g.bgPic); log('  glass background picture ' + JSON.stringify(nat) + ' drawn in ' + JSON.stringify(g.bgBox) + (nat && g.bgBox ? ', stretched x' + ((g.bgBox[0] / g.bgBox[1]) / (nat[0] / nat[1])).toFixed(2) : '')); }
+    const gy = await page.evaluate((qq) => { const gr = document.querySelector(qq + ' .grid.section-perfume-grid').getBoundingClientRect(); return gr.top + gr.height / 2; }, q);
+    const before = await page.evaluate((qq) => Math.round(document.querySelector(qq + ' .grid.section-perfume-grid').scrollLeft), q);
+    await swipe(page, cdp, 130, gy, 160); await page.waitForTimeout(900);
+    const after = await page.evaluate((qq) => Math.round(document.querySelector(qq + ' .grid.section-perfume-grid').scrollLeft), q);
+    log('  glass: one finger swipe moved the strip from ' + before + ' to ' + after);
+    await shootEl('glass-2-after-swipe', q);
+  }
+  for (const [name, sel] of [['cats', '#cats'], ['notes', '#notes'], ['occasions', '#occ']]) {
+    log('\n----- ' + name + ' -----');
+    const info = await page.evaluate((q) => { const sct = document.querySelector(q); if (!sct) return null; const cards = Array.from(sct.querySelectorAll('.card:not([data-elan-clone])')).map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), /url\(/.test(c.style.backgroundImage || '') || !!c.querySelector('.artbg[style*=url]')]; }); const sn = sct.querySelector('.strip-name'); const sr = sn && sn.getBoundingClientRect(), st = sct.querySelector('.strip'), str = st && st.getBoundingClientRect(); return { cards, name: sn ? { text: sn.textContent, color: getComputedStyle(sn).color, top: Math.round(sr.top), strip: str ? [Math.round(str.top), Math.round(str.bottom)] : null } : null, dots: sct.querySelectorAll('.elan-pager-dots').length }; }, sel);
+    log('  ' + name + ': ' + JSON.stringify(info));
+    if (info) await shootEl(name, sel);
   }
   if (errors.length) log('page errors: ' + errors.slice(0, 5).join(' | '));
   log(`requests that failed or answered 4xx/5xx: ${bad.length}${bad.length ? ' e.g. ' + bad.slice(0, 5).join(' | ') : ''}`);
