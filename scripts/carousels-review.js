@@ -123,7 +123,7 @@ async function main() {
     check(m.dots && m.dots.length === m.cards.filter((c) => !c.empty).length, mode + ': a dot for every visible card (' + (m.dots ? m.dots.length : 0) + ')');
     check(m.cards.filter((c) => c.pic).every((c) => !c.waiting || m.cards.indexOf(c) !== m.activeIndex), mode + ': the card in front has its picture');
     check(front.nameShown || front.plain, mode + ': the card in front shows its name under the picture');
-    check(m.cards.every((c, i) => i === m.activeIndex || c.empty || !c.nameShown), mode + ': the cards at the sides show no name');
+    check(m.cards.every((c, i) => i === m.activeIndex || c.empty || c.plain || !c.nameShown), mode + ': the cards at the sides show no name (a plain white card writes its name inside)');
     const nameSeen = await page.evaluate((g) => { const c = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track > .is-active'), h = c && c.querySelector(':scope > h4'); if (!h) return null; const b = h.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), cs = getComputedStyle(h); return { seen: !!hit && (hit === h || h.contains(hit)), color: cs.color, clipped: getComputedStyle(c).overflow }; }, gid);
     log(`  name of the front card: ${JSON.stringify(nameSeen)}`);
     check(!nameSeen || nameSeen.seen, mode + ': the name of the card in front is really on top (nothing covers it, the card does not clip it) [overflow ' + (nameSeen && nameSeen.clipped) + ']');
@@ -200,6 +200,26 @@ async function main() {
     log('  ' + name + ': ' + JSON.stringify(info));
     if (info) await shootEl(name, sel);
   }
+
+  /* How heavy is each of them to turn, on a phone slower than this runner? The CPU is slowed 4x and real finger swipes are made while every frame's length is written down (a frame longer than 50 ms is a stutter
+     the finger feels). The strip of Notes is the yardstick (the owner finds it fast), so the numbers are read against it. Software drawing on a runner without a GPU is not a phone: only the comparison counts. */
+  log('\n----- how heavy to turn (CPU 4x slower) -----');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const heavy = [];
+  const targets = [['notes strip', '#notes .strip'], ['occasions strip', '#occ .strip'], ['focus', '[data-elan-group-box="g-32e02"] > .elan-car-track'], ['hero', '[data-elan-group-box="g-tyg7t"] > .elan-car-track'], ['center', '[data-elan-group-box="g-spgiq"] > .elan-car-track'], ['glass strip', '.elan-block.elan-glass .grid.section-perfume-grid']];
+  for (const [label, sel] of targets) {
+    const there = await page.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; document.documentElement.style.scrollBehavior = 'auto'; const r = e.getBoundingClientRect(); scrollTo(0, r.top + scrollY - Math.max(90, (innerHeight - r.height) / 2)); return true; }, sel);
+    if (!there) { log('  ' + label + ': not on the page'); continue; }
+    await page.waitForTimeout(1500);
+    const yy = await page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + Math.min(r.height / 2, 200); }, sel);
+    await page.evaluate(() => { window.__fr = []; let last = performance.now(); const f = (t) => { window.__fr.push(t - last); last = t; window.__raf = requestAnimationFrame(f); }; window.__raf = requestAnimationFrame(f); });
+    for (let k = 0; k < 4; k++) { await swipe(page, cdp, k % 2 ? 260 : 130, yy, k % 2 ? -120 : 120); await page.waitForTimeout(550); }
+    const fr = await page.evaluate(() => { cancelAnimationFrame(window.__raf); return window.__fr.slice(2); });
+    const sorted = fr.slice().sort((a, b) => a - b), at = (p) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] || 0);
+    heavy.push({ label, frames: fr.length, p50: at(0.5), p95: at(0.95), worst: Math.round(sorted[sorted.length - 1] || 0), over50: fr.filter((x) => x > 50).length, over100: fr.filter((x) => x > 100).length });
+    log('  ' + label + ': ' + JSON.stringify(heavy[heavy.length - 1]));
+  }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   if (errors.length) log('page errors: ' + errors.slice(0, 5).join(' | '));
   log(`requests that failed or answered 4xx/5xx: ${bad.length}${bad.length ? ' e.g. ' + bad.slice(0, 5).join(' | ') : ''}`);
   await ctx.close(); await browser.close();

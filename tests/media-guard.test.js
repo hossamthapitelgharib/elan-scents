@@ -726,6 +726,7 @@ test('ملاحظات المالك 28 ديسمبر 2026 (الكاروسيلات �
   assert.match(layer, /\.elan-car-track>\.elan-smartcard\.is-active:not\(\.elan-plain\)>h4\{position:absolute;top:calc\(100% \+ 16px\)/, 'the name is written under the picture of the card in front');
   assert.match(layer, /\.elan-car-track\{[^}]*padding-block:14px 62px/, 'and the track keeps room for it (the track scrolls sideways, so it would be clipped otherwise)');
   assert.match(layer, /\.elan-car-track>\.elan-block\.elan-smartcard\{overflow:visible/, 'a card of a carousel is not clipped');
+  assert.match(layer, /if \(car\) list\.forEach\(function \(el\) \{ el\.style\.removeProperty\('overflow'\); \}\);/, 'a size the owner gave the card (fitMedia writes overflow:hidden inline) does not clip the name under the picture, in focus and hero as well as in center (28 Dec: on his phone the name was cut)');
   /* a swipe is not fought */
   assert.ok(!/track\.scrollLeft\s*=\s*(?:gest|clampTo|lo|hi)/.test(fn.slice(fn.indexOf("addEventListener('scroll'"), fn.indexOf("addEventListener('scroll'") + 700)), 'the scroll handler does not write scrollLeft while a finger is down (the page pulled the card back every frame: the jitter)');
   assert.match(fn, /function rein\(\)/, 'a swipe is settled once, when the finger lifts');

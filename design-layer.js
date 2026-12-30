@@ -969,7 +969,7 @@
       if (pager || car) { host = document.createElement('div'); host.className = car ? 'elan-car-track' : 'elan-pager-track'; box.appendChild(host); }
       main.insertBefore(box, list[0]);
       var moved = list.map(function (el) { var ph = document.createComment('elan-group'); main.replaceChild(ph, el); host.appendChild(el); return { el: el, ph: ph }; });
-      if (def.mode === 'center') list.forEach(function (el) { el.style.removeProperty('overflow'); });   /* a size the owner gave the card clipped it (fitMedia); the name under the picture must show */
+      if (car) list.forEach(function (el) { el.style.removeProperty('overflow'); });   /* a size the owner gave the card clipped it (fitMedia); the name under the picture must show, in all three (28 Dec: it was only done for center, so focus and hero lost their name on the owner's phone, whose cards have sizes) */
       if (pager || car) { var dots = document.createElement('div'); dots.className = 'elan-pager-dots'; box.appendChild(dots); if (car) wireCarousel(host, dots, box); else wirePager(host, dots); }
       rowUndo.push(function () { moved.forEach(function (m) { if (!m.ph.parentNode) return; if (box.contains(m.el)) m.ph.parentNode.replaceChild(m.el, m.ph); else m.ph.parentNode.removeChild(m.ph); }); if (box.parentNode) box.parentNode.removeChild(box); });
       list.forEach(function (el) {

@@ -193,8 +193,8 @@ test('the name (owner 28 Dec: «اسم الكارت مش مكتوب أسفل ا�
   }
 });
 
-test('center: a card the owner gave a size still shows its name under the picture (it was clipped away on the owner\'s phone, 24 Dec)', async () => {
-  const { context, page, errors } = await openCar(H.WIDTHS[0], 'center', { edits: { all: { 'x-e': { w: 340, h: 510 }, 'x-f': { w: 340, h: 510 }, 'x-g': { w: 340, h: 510 } } } });
+for (const mode of MODES) test(mode + ': a card the owner gave a size still shows its name under the picture (it was clipped away on the owner\'s phone: center 24 Dec, then focus and hero 30 Dec, when the live site showed no name under them)', async () => {
+  const { context, page, errors } = await openCar(H.WIDTHS[0], mode, { edits: { all: { 'x-e': { w: 340, h: 510 }, 'x-f': { w: 340, h: 510 }, 'x-g': { w: 340, h: 510 } } } });
   try {
     await page.waitForFunction(() => { const c = document.querySelector('[data-elan-group-box="g-c"] .is-active'); return c && c.getBoundingClientRect().height / c.getBoundingClientRect().width > 1.4; }, null, { timeout: 5000 });
     await H.quiet(page);
