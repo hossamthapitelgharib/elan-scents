@@ -1,0 +1,34 @@
+name: Store feed brand
+
+# Reads, from a GitHub runner (the Claude sandbox cannot reach the stores), every product a trial store lists under a brand: through the store's own sections and
+# through its text. Prints one line per product with the verdict of the bundle rule. It reads no secret, writes nothing and never fails the run. Run it by hand from
+# the Actions tab.
+
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Store slug (emarati-scents or afnan-egypt)
+        default: emarati-scents
+      words:
+        description: Comma-separated words that name the brand
+        default: ibraq,qurashi
+
+permissions:
+  contents: read
+
+jobs:
+  brand:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Read the store's pages for the brand
+        shell: bash
+        env:
+          STORE: ${{ github.event.inputs.store }}
+          WORDS: ${{ github.event.inputs.words }}
+        run: node scripts/store-feed-brand.js "${STORE:-emarati-scents}" "${WORDS:-ibraq,qurashi}" 2>&1 | tee store-feed-brand.log
