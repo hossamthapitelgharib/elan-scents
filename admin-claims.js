@@ -12,7 +12,7 @@ const AdminClaims = (() => {
     overdue: { label: 'مديونية', tone: 'bad' },
     paid: { label: 'مسدَّدة', tone: 'ok' }
   };
-  const FREEZE = { second_notice_missing: 'لم يصل إشعار المتجر الثاني', claim_unpaid: 'مديونية غير مسددة' };
+  const FREEZE = { second_notice_missing: 'لم يصل إشعار المتجر الثاني', claim_unpaid: 'مديونية غير مسددة', return_unanswered: 'لم يرد على طلب ارتجاع خلال 3 أيام' };
   const BASIS = { return_window_ended: 'انتهت مهلة الارتجاع', platform_data: 'من بيانات المنصة (لم يصل إشعار المتجر الثاني)' };
   const SEND = {
     responded: 'وصلت المتجر', not_connected: 'المتجر غير مربوط (الرسالة في لوحتك فقط)', integration_disabled: 'ربط المتجر متوقف',

@@ -1,10 +1,11 @@
-// The mail of a refused return request (lib/return-mails.js + the returnRejected template): one mail to the customer with the store's reason, sent only when the shop's mailbox is set,
-// reported to the database only when it really left, and never for an acceptance or a completion. The database side is tested live in tests/return-requests.test.sql.
+// The two mails of a return request (lib/return-mails.js + the returnRejected and returnAccepted templates): a refusal (with the store's reason) and an acceptance, each sent only when
+// the shop's mailbox is set and reported to the database only when it really left; a completion that follows an acceptance sends nothing more. The database side is tested live in
+// tests/return-requests.test.sql.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runReturnRejectionMails, mailConfig } = require('../lib/return-mails');
+const { runReturnRejectionMails, runReturnAcceptanceMails, mailConfig } = require('../lib/return-mails');
 const templates = require('../lib/mail-templates');
 
 const root = path.resolve(__dirname, '..');
@@ -24,6 +25,8 @@ function database(jobs, { failNote = false } = {}) {
     calls.push({ name, body: JSON.parse(options.body) });
     if (name === 'claim_return_rejection_mails') return json(jobs);
     if (name === 'note_return_rejection_mail') return failNote ? new Response('boom', { status: 500 }) : json(null);
+    if (name === 'claim_return_acceptance_mails') return json(jobs);
+    if (name === 'note_return_acceptance_mail') return failNote ? new Response('boom', { status: 500 }) : json(null);
     throw new Error(`unexpected rpc ${name}`);
   };
   return { calls, fetchImpl };
@@ -86,7 +89,7 @@ test('without the shop\'s mailbox settings nothing is claimed (so no try is spen
   assert.deepEqual(await runReturnRejectionMails(context, { fetchImpl: quiet.fetchImpl, env: ENV }), { claimed: 0, mailed: 0, mailFailed: 0 });
 });
 
-test('the database claims only refusals (an acceptance or a completion sends no mail), at most six times, ten minutes apart', () => {
+test('the database claims a refusal only for a refusal, at most six times, ten minutes apart (the acceptance has its own claim)', () => {
   const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261223193854_stage4_return_requests.sql'), 'utf8');
   const claim = sql.slice(sql.indexOf('function public.claim_return_rejection_mails'), sql.indexOf('function public.note_return_rejection_mail'));
   assert.match(claim, /q\.status = 'rejected' and q\.customer_mailed_at is null and q\.mail_attempts < 6/);
@@ -94,4 +97,59 @@ test('the database claims only refusals (an acceptance or a completion sends no 
   assert.doesNotMatch(claim, /'accepted'|'completed'/);
   const only = fs.readFileSync(path.join(root, 'lib', 'merchant-dispatcher.js'), 'utf8');
   assert.match(only, /runReturnRejectionMails\(context, options\)/);
+});
+
+const ACCEPTED = { ...JOB, reason: undefined };
+
+test('the acceptance mail names the return, the order, the store and the chosen products, says what will come next, promises no refund, escapes everything and keeps the numbers left-to-right', () => {
+  const mail = templates.returnAccepted({ ...ACCEPTED, storeName: '<b>Store</b>' });
+  assert.match(mail.subject, /^قُبل طلب الارتجاع 12-20261210-RET-AFNAN-000007-0003$/);
+  assert.match(mail.text, /قبل طلب الارتجاع رقم 12-20261210-RET-AFNAN-000007-0003 للطلب رقم 12-20261205-ELAN-AFNAN-000123-0045/);
+  assert.match(mail.text, /Test Perfume \(100ml\) × 1/);
+  assert.match(mail.text, /فور أن يُتمّ المتجر عملية الارتجاع/);
+  assert.doesNotMatch(mail.html, /<b>Store<\/b>/);
+  assert.match(mail.html, /&lt;b&gt;Store&lt;\/b&gt;/);
+  assert.match(mail.html, /<b dir="ltr">12-20261210-RET-AFNAN-000007-0003<\/b>/);
+  assert.match(mail.html, /<b dir="ltr">12-20261205-ELAN-AFNAN-000123-0045<\/b>/);
+  assert.doesNotMatch(mail.text, /سبب الرفض|رُفض|لم يقبل/);
+  assert.doesNotMatch(mail.text, /استرداد|سنُعيد|سنعيد|المبلغ|refund/i, 'no promise about money');
+  assert.doesNotMatch(templates.returnAccepted({ ...ACCEPTED, lines: [] }).text, /المنتجات في طلب الارتجاع/, 'a whole-order request lists no products');
+});
+
+test('an acceptance is mailed to the customer once, and the database is told only after the mail left', async () => {
+  const db = database([ACCEPTED]);
+  const sent = [];
+  const out = await runReturnAcceptanceMails(context, { fetchImpl: db.fetchImpl, env: ENV, sendMail: async (message) => { sent.push(message); } });
+  assert.deepEqual(out, { claimed: 1, mailed: 1, mailFailed: 0 });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'customer@example.invalid');
+  assert.match(sent[0].subject, /^قُبل طلب الارتجاع/);
+  assert.deepEqual(db.calls.map((c) => c.name), ['claim_return_acceptance_mails', 'note_return_acceptance_mail']);
+  assert.deepEqual(db.calls[1].body, { p_return_id: RETURN_ID, p_sent: true });
+  const failing = database([ACCEPTED]);
+  const log = console.error; console.error = () => {};
+  try {
+    assert.deepEqual(await runReturnAcceptanceMails(context, { fetchImpl: failing.fetchImpl, env: ENV, sendMail: async () => { throw Object.assign(new Error('smtp down'), { code: 'ECONNECTION' }); } }), { claimed: 1, mailed: 0, mailFailed: 1 });
+    assert.deepEqual(failing.calls.map((c) => c.name), ['claim_return_acceptance_mails'], 'no report for a mail that did not leave');
+    const bad = database([{ ...ACCEPTED, email: 'not-an-address' }]);
+    assert.deepEqual(await runReturnAcceptanceMails(context, { fetchImpl: bad.fetchImpl, env: ENV, sendMail: async () => { throw new Error('must not be tried'); } }), { claimed: 1, mailed: 0, mailFailed: 1 });
+  } finally { console.error = log; }
+  const none = database([ACCEPTED]);
+  assert.deepEqual(await runReturnAcceptanceMails(context, { fetchImpl: none.fetchImpl, env: {} }), { claimed: 0, mailed: 0, mailFailed: 0 }, 'without the mailbox settings nothing is claimed');
+  assert.equal(none.calls.length, 0);
+});
+
+test('the database claims an acceptance (or a completion that came without one) once, at most six times, ten minutes apart; a completion that follows an acceptance sends nothing more', () => {
+  const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261230094440_stage4_return_response_deadline.sql'), 'utf8');
+  const claim = sql.slice(sql.indexOf('function public.claim_return_acceptance_mails'), sql.indexOf('function public.note_return_acceptance_mail'));
+  assert.match(claim, /q\.status in \('accepted', 'completed'\) and q\.accept_mail_next_at is not null and q\.accept_mailed_at is null and q\.accept_mail_attempts < 6/);
+  assert.match(claim, /interval '10 minutes'/);
+  assert.doesNotMatch(claim, /'rejected'/);
+  // Accepting sets the mail due; completing sets it due only when the request had not been accepted first (a direct completion), and never touches a mail already due.
+  assert.match(sql, /set status = 'accepted', decided_at = now\(\), accept_mail_next_at = now\(\) where id = v_ret\.id;/);
+  assert.match(sql, /accept_mail_next_at = case when v_ret\.status = 'requested' then now\(\) else accept_mail_next_at end/);
+  // Requests that were already accepted or completed when this shipped are marked as mailed: the customer is not mailed about an old decision.
+  assert.match(sql, /set accept_mailed_at = now\(\) where status in \('accepted', 'completed'\)/);
+  const cron = fs.readFileSync(path.join(root, 'lib', 'merchant-dispatcher.js'), 'utf8');
+  assert.match(cron, /runReturnAcceptanceMails\(context, options\)/);
 });

@@ -62,7 +62,8 @@ const AdminAlerts = (() => {
     return_rejected: { label: 'المتجر رفض طلب ارتجاع', sound: true, href: '#messages', tone: 'warn' },
     return_completed: { label: 'أتمّ المتجر ارتجاعًا', sound: false, href: '#claims', tone: 'info' },
     return_delivery_failed: { label: 'تعذّر إيصال طلب ارتجاع إلى المتجر', sound: true, href: '#messages', tone: 'warn' },
-    return_undecided: { label: 'طلب ارتجاع بلا رد من المتجر', sound: true, href: '#messages', tone: 'warn' },
+    return_undecided: { label: 'ارتجاع قبله المتجر ولم يُبلَّغ بإتمامه', sound: true, href: '#messages', tone: 'warn' },
+    return_unanswered: { label: 'جُمِّد متجر لأنه لم يرد على طلب ارتجاع', sound: true, href: '#claims', tone: 'warn' },
     notice_missing_no_claim: { label: 'طلب بلا إشعار ثانٍ ولا عمولة عليه', sound: true, href: '#payments', tone: 'warn' },
     customer_registered: { label: 'عميل جديد', sound: false, href: '#customers', tone: 'info' }
   };

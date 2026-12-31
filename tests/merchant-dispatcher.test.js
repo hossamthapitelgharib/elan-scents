@@ -497,7 +497,11 @@ function returnRequest(overrides = {}) {
 test('a return request is the database\'s frozen request with its send number, signed under its own event with the return and send as the webhook id, and holds no secret, no contact detail and no payment detail', async () => {
   const message = dispatcher.buildMessage({ ...returnRequest(), kind: 'return_request' });
   assert.equal(message.event, 'return_request');
-  assert.deepEqual(JSON.parse(message.body), { ...RETURN_PAYLOAD, type: 'elan_return_request', version: 1, send: { no: 3 } });
+  assert.deepEqual(JSON.parse(message.body), { ...RETURN_PAYLOAD, type: 'elan_return_request', version: 1, send: { no: 3, resend: false } });
+  // The twice-a-day send inside the merchant's three days says it is a resend (the deadline itself is payload.respondBy, written by the database).
+  const again = dispatcher.buildMessage({ ...returnRequest({ sendNo: 5, resend: true, payload: { ...RETURN_PAYLOAD, respondBy: '2026-12-31T10:00:00.000Z' } }), kind: 'return_request' });
+  assert.deepEqual(JSON.parse(again.body).send, { no: 5, resend: true });
+  assert.equal(JSON.parse(again.body).respondBy, '2026-12-31T10:00:00.000Z');
   assert.doesNotMatch(message.body, new RegExp(SECRET), 'the signing secret never travels in the body');
   assert.doesNotMatch(message.body, /returnUrls|phone|email|secret|password|webhook|bankAccount/i);
   const store = merchant({}, { status: 200 });
