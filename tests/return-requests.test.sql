@@ -1,12 +1,14 @@
--- Real-database test for supabase/migrations/20261223193854_stage4_return_requests.sql (the customer's return request, owner 21-22 December 2026).
--- Run AFTER the migration (or with its text first, in the same transaction), as the project owner. Everything is rolled back; nothing is left in Supabase.
+-- Real-database test for supabase/migrations/20261223193854_stage4_return_requests.sql (the customer's return request, owner 21-22 December 2026) and for
+-- supabase/migrations/<version>_stage4_return_response_deadline.sql (the merchant's three days to answer, owner 26 December 2026).
+-- Run AFTER the migrations (or with their text first, in the same transaction), as the project owner. Everything is rolled back; nothing is left in Supabase.
 -- Synthetic users only (@example.invalid); the store's integration row, the payment channel and the orders live and die inside the transaction.
 -- (An assert never mixes a call that changes something with a subselect that reads it: Postgres evaluates the subselect first. Inside one transaction now() does not move,
 -- so the clock is moved by changing the dates the rows carry.)
 -- Order of the story: structure and grants; seven orders; what may be asked and what is refused; the number (its own counters, never the tracking number's); two requests on one
 -- order (a chosen product, then the rest); the claim waits while they are open; the send to the merchant and its retry; the merchant's notices (accept, reject with a reason, complete)
--- and the commission that leaves the claim; the e-mail of a refusal; the two things the admin must hear (undelivered for a day, undecided for three days); the platform's own claim
--- waiting for the return window and for an open return; a return completed after a claim.
+-- and the commission that leaves the claim; the e-mail of a refusal; the two things the admin must hear (undelivered for a day, accepted and not completed for three days); the
+-- platform's own claim waiting for the return window and for an open return; a return completed after a claim; the merchant's three days (the clock, the send twice a day, the
+-- freeze of a silent store, the freeze lifted by the answer and only that one, the e-mail of an acceptance).
 begin;
 
 select public.platform_set_bank_account('Test Bank', 'Test Holder', '0000-0000-TEST', null, null, null, null, null); -- the platform bank account (synthetic): a claim cannot be issued without one
@@ -62,7 +64,7 @@ declare
   v_x uuid; v_o uuid; v_un uuid; v_nopr uuid; v_e uuid; v_w uuid; v_m uuid;
   t_x text; t_e text; t_w text; t_m text; n1 text; n2 text; r1 jsonb; r2 jsonb; r3 jsonb; rn1 text; rn2 text; v_res jsonb; v_out jsonb; v_el jsonb; v_cust integer;
   v_orders_before bigint; v_orders_after bigint; v_pl_before bigint; v_st_before bigint; v_row public.order_return_requests;
-  c_before numeric; c_after numeric; v_claim public.commission_claims; v_n integer; m_ids uuid[] := array[]::uuid[]; v_ret jsonb; v_id uuid; v_k integer;
+  c_before numeric; c_after numeric; v_claim public.commission_claims; v_n integer; m_ids uuid[] := array[]::uuid[]; v_ret jsonb; v_id uuid; v_k integer; v_slot text; v_sends integer; rm3 text; rm4 text;
 begin
   select sp.store_id into v_store from public.store_products sp join public.stores s on s.id = sp.store_id
    where s.status = 'active' group by sp.store_id order by sp.store_id limit 1;
@@ -98,7 +100,8 @@ begin
                       where has_table_privilege('service_role', 'public.' || t, p)), 'the server reads them, and only the database functions write';
   assert not exists (select 1 from unnest(array['public.customer_return_options(uuid, uuid)', 'public.request_order_return(uuid, uuid, text, jsonb, text, text)', 'public.merchant_return_decision(uuid, jsonb)',
                                                  'public.claim_return_request_sends(integer)', 'public.finish_return_request_send(uuid, integer, jsonb)', 'public.claim_return_rejection_mails(integer)',
-                                                 'public.note_return_rejection_mail(uuid, boolean)', 'private.allocate_return_number(uuid, uuid)', 'private.return_remaining(uuid)', 'private.return_eligibility(uuid)',
+                                                 'public.note_return_rejection_mail(uuid, boolean)', 'public.claim_return_acceptance_mails(integer)', 'public.note_return_acceptance_mail(uuid, boolean)', 'private.lift_return_freeze(uuid, text)',
+                                                 'private.return_response_window()', 'private.allocate_return_number(uuid, uuid)', 'private.return_remaining(uuid)', 'private.return_eligibility(uuid)',
                                                  'private.claim_deferral(uuid)', 'private.order_blocks_claim(uuid)']) f,
                             unnest(array['anon', 'authenticated']) r where has_function_privilege(r, f::regprocedure, 'execute')), 'no browser token runs any of them';
   assert has_function_privilege('service_role', 'public.request_order_return(uuid, uuid, text, jsonb, text, text)', 'execute')
@@ -296,7 +299,8 @@ begin
   update public.order_return_requests set mail_next_at = now() - interval '1 minute' where return_number = rn2;
   assert not exists (select 1 from jsonb_array_elements(public.claim_return_rejection_mails(10)) e where e ->> 'returnNumber' = rn2), 'a mail that left is never sent again';
 
-  -- 9. A request that is never delivered, and one that is never answered: the admin hears each once (and the second one daily).
+  -- 9. A request that is never delivered (the admin hears once), and a request the merchant ACCEPTED and did not complete (the admin hears, then daily). A delivered request the merchant
+  --    has not answered is not "undecided": it has its three days (section 13), and no such alert.
   alter table public.order_return_requests disable trigger order_return_requests_guard;
   for i in 1 .. 5 loop
     v_ret := public.request_order_return(v_m, v_u[7], 'items', jsonb_build_array(jsonb_build_object('platformOrderNumber', (select platform_order_number from public.store_order_request_items where request_id = v_m limit 1), 'quantity', 1)), null, 'ret-m-idem-' || i);
@@ -308,19 +312,24 @@ begin
   perform pg_temp.expect(format($q$select public.request_order_return(%L, %L, 'whole_order', null, null, null)$q$, v_m, v_u[7]), 'Too many return requests');
   perform public.claim_return_request_sends(50);
   perform public.finish_return_request_send(m_ids[1], 1, '{"outcome":"responded"}'::jsonb);
+  perform public.finish_return_request_send(m_ids[3], 1, '{"outcome":"responded"}'::jsonb);
+  perform pg_temp.notice(v_store, t_m, (select return_number from public.order_return_requests where id = m_ids[1]), 'accept', null, 'ev-m1-accept');
   alter table public.order_return_requests disable trigger order_return_requests_guard;
   update public.order_return_requests set created_at = now() - interval '25 hours' where id = m_ids[2];
-  update public.order_return_requests set created_at = now() - interval '4 days' where id = m_ids[1];
+  update public.order_return_requests set created_at = now() - interval '4 days' where id = m_ids[3];
+  update public.order_return_requests set decided_at = now() - interval '4 days' where id = m_ids[1];
   alter table public.order_return_requests enable trigger order_return_requests_guard;
   perform public.claim_return_request_sends(50);
   assert (select count(*) from public.notifications where type = 'return_delivery_failed' and recipient_role = 'platform_admin' and request_id = v_m) = 1
-     and (select count(*) from public.notifications where type = 'return_undecided' and recipient_role = 'platform_admin' and request_id = v_m) = 1, 'one alert for the request nobody delivered, one for the delivered request nobody answered';
+     and (select count(*) from public.notifications where type = 'return_undecided' and recipient_role = 'platform_admin' and request_id = v_m) = 1, 'one alert for the request nobody delivered, one for the accepted request nobody completed';
   assert exists (select 1 from public.notifications where type = 'return_undecided' and request_id = v_m and body like '%' || (select return_number from public.order_return_requests where id = m_ids[1]) || '%' and body like '%' || t_m || '%'), 'the alert names the return and the order';
+  assert not exists (select 1 from public.notifications where type = 'return_undecided' and request_id = v_m and body like '%' || (select return_number from public.order_return_requests where id = m_ids[3]) || '%'),
+     'a delivered request that is still inside its three days is not "undecided"';
   perform public.claim_return_request_sends(50);
   assert (select count(*) from public.notifications where type = 'return_delivery_failed' and request_id = v_m) = 1 and (select count(*) from public.notifications where type = 'return_undecided' and request_id = v_m) = 1, 'not again the same day';
   update public.order_return_requests set undecided_alerted_at = now() - interval '2 days' where id = m_ids[1];
   perform public.claim_return_request_sends(50);
-  assert (select count(*) from public.notifications where type = 'return_undecided' and request_id = v_m) = 2, 'the unanswered request is called out again the next day';
+  assert (select count(*) from public.notifications where type = 'return_undecided' and request_id = v_m) = 2, 'the accepted request is called out again the next day';
 
   -- 10. The record can not be rewritten: the number, the order and the customer stay; a decided request is not reopened.
   perform pg_temp.expect(format($q$update public.order_return_requests set return_number = 'X' where return_number = %L$q$, rn1), 'keeps its number');
@@ -355,6 +364,98 @@ begin
   v_res := pg_temp.notice(v_store, t_w, r3 ->> 'returnNumber', 'complete', null, 'ev-w-complete');
   assert v_res ->> 'outcome' = 'completed_after_claim' and v_res ->> 'status' = 'completed' and not exists (select 1 from public.store_order_item_adjustments where request_id = v_w), 'completed after the claim: nothing is deducted';
   assert exists (select 1 from public.notifications where type = 'claim_return_late' and recipient_role = 'platform_admin' and request_id = v_w and body like '%' || (r3 ->> 'returnNumber') || '%'), 'the admin is told';
+
+  -- 13. The merchant's three days to answer (owner, 26 December): the clock, the send twice a day, the freeze of a silent store, the answer that lifts it, the mail of an acceptance.
+  -- 13a. The clock starts when the request first REACHES the merchant (the first send it answered), not when the customer filed it.
+  assert (select respond_by_at from public.order_return_requests where id = m_ids[3]) = now() + interval '3 days', 'the three days run from the first send the merchant answered';
+  assert (select respond_by_at from public.order_return_requests where id = m_ids[5]) is null and (select respond_by_at from public.order_return_requests where id = m_ids[2]) is null, 'a request that never reached the merchant has no clock';
+  assert (private.return_payload(m_ids[5]) ->> 'respondBy')::timestamptz > now() + interval '2 days 23 hours', 'and the first message already tells the merchant by when to answer';
+
+  -- 13b. Inside the three days the request goes again once for each slot (09:00 and 21:00 Cairo), until the merchant answers; a failed resend waits for the next slot.
+  update public.order_return_requests set respond_by_at = now() + interval '2 days' where id = m_ids[3];
+  v_slot := private.commission_claim_send_slot();
+  assert (select last_slot_key from public.order_return_requests where id = m_ids[3]) = v_slot, 'the slot of the first send is noted';
+  v_out := public.claim_return_request_sends(50);
+  assert not exists (select 1 from jsonb_array_elements(v_out) e where e ->> 'returnId' = m_ids[3]::text), 'in the slot of the first send nothing goes again';
+  assert not exists (select 1 from jsonb_array_elements(v_out) e where e ->> 'returnId' in (m_ids[1]::text, m_ids[2]::text)), 'an accepted request, and one that never arrived, are not resent as reminders';
+  update public.order_return_requests set last_slot_key = '2000-01-01T21' where id = m_ids[3];
+  v_out := public.claim_return_request_sends(50);
+  select e into v_el from jsonb_array_elements(v_out) e where e ->> 'returnId' = m_ids[3]::text;
+  assert v_el is not null and (v_el ->> 'resend')::boolean and (v_el ->> 'sendNo')::integer = 2 and v_el ->> 'endpoint' = 'https://merchant.example.invalid/elan/orders'
+     and (v_el -> 'payload' ->> 'respondBy')::timestamptz = (select respond_by_at from public.order_return_requests where id = m_ids[3]), 'in a new slot the request goes again, numbered, with the exact moment to answer by';
+  assert (select last_slot_key from public.order_return_requests where id = m_ids[3]) = v_slot, 'and the slot is noted';
+  assert not exists (select 1 from jsonb_array_elements(public.claim_return_request_sends(50)) e where e ->> 'returnId' = m_ids[3]::text), 'once for each slot';
+  v_res := public.finish_return_request_send(m_ids[3], 2, '{"outcome":"responded"}'::jsonb);
+  assert (v_res ->> 'ok')::boolean and (select respond_by_at from public.order_return_requests where id = m_ids[3]) = now() + interval '2 days', 'an answered resend leaves the clock where it was';
+  update public.order_return_requests set last_slot_key = '2000-01-01T21' where id = m_ids[3];
+  v_out := public.claim_return_request_sends(50);
+  select (e ->> 'sendNo')::integer into v_k from jsonb_array_elements(v_out) e where e ->> 'returnId' = m_ids[3]::text;
+  assert v_k = 3, 'the next slot, the next number';
+  v_res := public.finish_return_request_send(m_ids[3], v_k, '{"outcome":"failed","failureKind":"timeout"}'::jsonb);
+  assert not (v_res ->> 'ok')::boolean and (select last_send_outcome from public.order_return_requests where id = m_ids[3]) = 'timeout'
+     and (select delivered_to_merchant_at from public.order_return_requests where id = m_ids[3]) is not null, 'a failed resend does not undo the delivery';
+  assert not exists (select 1 from jsonb_array_elements(public.claim_return_request_sends(50)) e where e ->> 'returnId' = m_ids[3]::text), 'and it is not tried again before the next slot';
+  assert (select count(*) from public.store_freezes where reason = 'return_unanswered') = 0, 'nothing is frozen while the three days run';
+
+  -- 13c. The three days end with no answer: the store is frozen (one freeze for each unanswered request), the admin is told, nothing is sent again.
+  assert private.lift_store_freeze(v_store, 'second_notice_missing', v_e, 'test: the notice came'), 'the notice came: the last freeze of the store is lifted';
+  assert (select status from public.stores where id = v_store) = 'active' and not exists (select 1 from public.store_freezes where store_id = v_store and lifted_at is null), 'the store is clean and active before its three days run out';
+  perform public.finish_return_request_send(m_ids[4], 1, '{"outcome":"responded"}'::jsonb);
+  update public.order_return_requests set respond_by_at = now() - interval '1 minute' where id in (m_ids[3], m_ids[4]);
+  select return_number into rm3 from public.order_return_requests where id = m_ids[3];
+  select return_number into rm4 from public.order_return_requests where id = m_ids[4];
+  v_out := public.claim_return_request_sends(50);
+  assert not exists (select 1 from jsonb_array_elements(v_out) e where e ->> 'returnId' in (m_ids[3]::text, m_ids[4]::text)), 'after the three days nothing is sent again';
+  assert (select count(*) from public.store_freezes where reason = 'return_unanswered' and store_id = v_store and request_id = v_m and return_id in (m_ids[3], m_ids[4]) and lifted_at is null) = 2, 'each unanswered request freezes the store once';
+  assert (select status from public.stores where id = v_store) = 'inactive', 'the store is out of the display';
+  assert (select count(*) from public.notifications where type = 'return_unanswered' and recipient_role = 'platform_admin' and request_id = v_m) = 2
+     and exists (select 1 from public.notifications where type = 'return_unanswered' and recipient_role = 'platform_admin' and request_id = v_m and body like '%' || rm3 || '%' and body like '%' || t_m || '%'), 'the admin is told, for each request, with its number and its order';
+  assert (select count(*) from public.notifications where type = 'store_frozen' and recipient_role = 'platform_admin' and request_id = v_m) = 1 and (select detail ->> 'returnNumber' from public.store_freezes where return_id = m_ids[3]) = rm3,
+     'the first freeze tells the admin the store is frozen, and the freeze records the request';
+  perform public.claim_return_request_sends(50);
+  assert (select count(*) from public.store_freezes where reason = 'return_unanswered' and request_id = v_m) = 2 and (select count(*) from public.notifications where type = 'return_unanswered' and request_id = v_m) = 2, 'not frozen or told twice';
+
+  -- 13d. The merchant's answer lifts the freeze its own silence caused, and only that one.
+  v_res := pg_temp.notice(v_store, t_m, rm3, 'reject', 'لا نقبل ارتجاع هذا المنتج', 'ev-m3-reject');
+  assert v_res ->> 'outcome' = 'rejected', 'the merchant rejects, with its reason';
+  assert (select count(*) from public.store_freezes where return_id = m_ids[3] and lifted_at is not null and lift_basis like '%' || rm3 || '%') = 1
+     and (select count(*) from public.store_freezes where return_id = m_ids[4] and lifted_at is null) = 1 and (select status from public.stores where id = v_store) = 'inactive',
+     'its answer lifts its own freeze; the other unanswered request still keeps the store frozen';
+  perform pg_temp.expect(format($q$update public.store_freezes set lifted_at = now(), lift_basis = 'by hand' where return_id = %L$q$, m_ids[3]), 'A lifted store freeze never changes');
+  assert not private.lift_return_freeze(m_ids[2], 'nothing to lift'), 'a request with no freeze lifts nothing';
+  v_res := pg_temp.notice(v_store, t_m, rm4, 'accept', null, 'ev-m4-accept');
+  assert v_res ->> 'outcome' = 'accepted' and not exists (select 1 from public.store_freezes where return_id in (m_ids[3], m_ids[4]) and lifted_at is null) and (select status from public.stores where id = v_store) = 'active',
+     'the last answer opens the store again';
+
+  -- 13e. A store that another debt keeps frozen stays frozen when the request is answered.
+  perform private.freeze_store(v_store, 'claim_unpaid', v_e, '{}'::jsonb);
+  perform public.finish_return_request_send(m_ids[5], 1, '{"outcome":"responded"}'::jsonb);
+  update public.order_return_requests set respond_by_at = now() - interval '1 minute' where id = m_ids[5];
+  perform public.claim_return_request_sends(50);
+  assert exists (select 1 from public.store_freezes where return_id = m_ids[5] and lifted_at is null), 'a store frozen for another reason is frozen for this one too';
+  perform pg_temp.notice(v_store, t_m, (select return_number from public.order_return_requests where id = m_ids[5]), 'reject', 'خارج سياسة الارتجاع', 'ev-m5-reject');
+  assert not exists (select 1 from public.store_freezes where return_id = m_ids[5] and lifted_at is null) and (select status from public.stores where id = v_store) = 'inactive'
+     and exists (select 1 from public.store_freezes where store_id = v_store and reason = 'claim_unpaid' and lifted_at is null), 'the answer does not open a store another debt keeps frozen';
+  assert private.lift_store_freeze(v_store, 'claim_unpaid', v_e, 'test: paid'), 'the debt is paid: the last freeze is lifted';
+  assert (select status from public.stores where id = v_store) = 'active', 'and the store opens when the last reason is gone';
+
+  -- 13f. The customer's e-mail of an acceptance (the same shape as a refusal's): the explicit acceptance and a completion the merchant sent straight away, never a refusal.
+  assert (select accept_mail_next_at from public.order_return_requests where return_number = rn2) is null and (select accept_mail_next_at from public.order_return_requests where return_number = rm3) is null, 'a refusal queues no acceptance mail';
+  v_out := public.claim_return_acceptance_mails(20);
+  select e into v_el from jsonb_array_elements(v_out) e where e ->> 'returnNumber' = rm4;
+  assert v_el is not null and v_el ->> 'trackingNumber' = t_m and v_el ->> 'email' like '%@example.invalid' and v_el ->> 'storeName' is not null and jsonb_array_length(v_el -> 'lines') = 1,
+     'the acceptance to mail: the return number, the order, the address and the products';
+  assert exists (select 1 from jsonb_array_elements(v_out) e where e ->> 'returnNumber' = rn1) and exists (select 1 from jsonb_array_elements(v_out) e where e ->> 'returnNumber' = r3 ->> 'returnNumber'),
+     'an acceptance that was completed afterwards, and a completion sent straight away, are mailed too';
+  assert not exists (select 1 from jsonb_array_elements(v_out) e where e ->> 'returnNumber' in (rn2, rm3)), 'a refused request is not mailed as accepted';
+  assert not exists (select 1 from jsonb_array_elements(public.claim_return_acceptance_mails(20)) e where e ->> 'returnNumber' = rm4), 'not again in the same minute';
+  update public.order_return_requests set accept_mail_next_at = now() - interval '1 minute' where return_number = rm4;
+  assert exists (select 1 from jsonb_array_elements(public.claim_return_acceptance_mails(20)) e where e ->> 'returnNumber' = rm4), 'a mail that did not leave is tried again';
+  perform public.note_return_acceptance_mail(m_ids[4], false);
+  assert (select accept_mailed_at from public.order_return_requests where id = m_ids[4]) is null, 'a failed mail is not written down as sent';
+  perform public.note_return_acceptance_mail(m_ids[4], true);
+  update public.order_return_requests set accept_mail_next_at = now() - interval '1 minute' where return_number = rm4;
+  assert not exists (select 1 from jsonb_array_elements(public.claim_return_acceptance_mails(20)) e where e ->> 'returnNumber' = rm4), 'a mail that left is never sent again';
 end
 $$;
 
