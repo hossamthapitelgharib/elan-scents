@@ -63,7 +63,7 @@ async function swipe(page, cdp, x, y, dx) {
 
 /* What the carousel shows now (runs in the page). `real` skips the copies the loop adds on each side. */
 const readCar = (gid) => {
-  const box = document.querySelector('[data-elan-group-box="' + gid + '"]'), track = box.querySelector(':scope > .elan-car-track'), dotsEl = box.querySelector(':scope > .elan-pager-dots'), t = track.getBoundingClientRect();
+  const box = document.querySelector('[data-elan-group-box="' + gid + '"]'), track = box.querySelector(':scope > .elan-car-track'), dotsEl = box.querySelector(':scope > .elan-pager-dots'), t = box.getBoundingClientRect();
   const kids = Array.from(track.children), real = kids.filter((c) => !c.hasAttribute('data-elan-clone'));
   const active = kids.find((c) => c.classList.contains('is-active'));
   const info = (c) => {
@@ -71,13 +71,13 @@ const readCar = (gid) => {
     return { id: c.getAttribute('data-elan-id'), mid: Math.round(r.left + r.width / 2 - (t.left + t.width / 2)), w: Math.round(r.width), h: Math.round(r.height), plain: c.classList.contains('elan-plain'), empty: c.classList.contains('elan-empty'), pic: m ? m[1] : null, waiting: !!c.getAttribute('data-elan-lazy-bg'), blurPx: parseFloat((cs.filter.match(/blur\(([\d.]+)px/) || [])[1]) || 0, dim: (cs.filter.match(/brightness\(([\d.]+)\)/) || [])[1] || '1', op: +cs.opacity, scale: cs.scale, bgColor: cs.backgroundColor, name: h ? h.textContent : '', nameShown: !!(hb && hb.width > 20 && hb.height > 8), nameAt: hb ? { x: +((hb.left + hb.width / 2 - r.left) / r.width).toFixed(2), y: +((hb.top + hb.height / 2 - r.top) / r.height).toFixed(2) } : null, text: (c.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80) };
   };
   const a = active ? (active.__elanOf || active) : null;
-  return { vw: innerWidth, boxTop: Math.round(box.getBoundingClientRect().top + scrollY), boxH: Math.round(box.getBoundingClientRect().height), trackW: Math.round(t.width), cards: real.map(info), activeIndex: a ? real.indexOf(a) : -1, activeIsCopy: !!(active && active.hasAttribute('data-elan-clone')), dots: dotsEl ? Array.from(dotsEl.children).map((d) => d.getAttribute('aria-current')) : null, arrows: box.querySelectorAll('.elan-car-arrow').length, scrollLeft: Math.round(track.scrollLeft) };
+  return { vw: innerWidth, boxTop: Math.round(box.getBoundingClientRect().top + scrollY), boxH: Math.round(box.getBoundingClientRect().height), trackW: Math.round(t.width), cards: real.map(info), activeIndex: a ? real.indexOf(a) : -1, activeIsCopy: !!(active && active.hasAttribute('data-elan-clone')), dots: dotsEl ? Array.from(dotsEl.children).map((d) => d.getAttribute('aria-current')) : null, arrows: box.querySelectorAll('.elan-car-arrow').length, scrollLeft: Math.round(track.scrollLeft), trackLeft: Math.round(track.getBoundingClientRect().left) };
 };
 const settle = async (page, gid) => {
   let last = null, since = Date.now(), t0 = Date.now();
   for (;;) {
     await page.waitForTimeout(80);
-    const s = await page.evaluate((g) => { const tr = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track'), a = tr.querySelector('.is-active'); return Math.round(tr.scrollLeft) + ':' + (a && a.hasAttribute('data-elan-clone') ? 'copy' : 'real'); }, gid);
+    const s = await page.evaluate((g) => { const tr = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track'), a = tr.querySelector('.is-active'); return Math.round(tr.getBoundingClientRect().left) + ':' + (a && a.hasAttribute('data-elan-clone') ? 'copy' : 'real'); }, gid);
     if (s !== last) { last = s; since = Date.now(); } else if (Date.now() - since >= 450 && !/copy$/.test(s)) return;
     if (Date.now() - t0 > 8000) return;
   }
@@ -133,7 +133,7 @@ async function main() {
     if (mode === 'center') check(sides.length === 0 || sides.every((c) => c.blurPx === 0 && c.dim === '1'), 'center: the sides are sharp and not dimmed (owner 28 Dec)');
     await shootCar(page, gid, `${mode}-1-rest`);
     /* real swipes: the finger moves right = the next card in this right-to-left page */
-    const y = await page.evaluate((g) => { const r = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track').getBoundingClientRect(); return r.top + r.height / 2; }, gid);
+    const y = await page.evaluate((g) => { const r = document.querySelector('[data-elan-group-box="' + g + '"]').getBoundingClientRect(); return r.top + r.height / 2; }, gid);
     const n = m.cards.filter((c) => !c.empty).length;
     const step = (a, b) => ((b - a) % n + n) % n;
     const lap = [];

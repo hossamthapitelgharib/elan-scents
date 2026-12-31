@@ -588,8 +588,11 @@ test('ملاحظات المالك 20 – 21 ديسمبر 2026: ثقل فتح ا�
   assert.match(dl, /delete el\.__elanMediaPic;\s*restorePicture\(el\);/, 'and after an edit is taken off');
   assert.equal((dl.match(/blockPicture\(root, b\.image\)/g) || []).length, 2, 'the cards of sections and perfumes, and the banners, use it');
   /* 27 Dec 2026: a carousel (focus, hero, centre) far down the page asked for its front card and two each side the moment it was wired: a phone asked for 33 of the design's 52 pictures at open */
-  assert.match(dl, /var isNear = !lazyOn\(\);\s*track\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true;/, 'a carousel wakes its cards only once it is near the window (and always in the editor)');
-  assert.match(dl, /if \(isNear\) wake\(list, now\);/, 'paint() no longer asks for the front cards by itself');
+  assert.match(dl, /var isNear = !lazyOn\(\), twins = makeTwins\(track, real\);/, 'a carousel wakes its cards only once it is near the window (and always in the editor)');
+  assert.match(dl, /box\.__elanOpen = track\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true;/, 'and it is the page\'s picture watch that opens it (the box of a dragged carousel is what is watched: the track is translated)');
+  assert.match(dl, /var raf = 0, isNear = !lazyOn\(\);[\s\S]*track\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true;/, 'the editor\'s plain scroller keeps the same rule');
+  assert.match(dl, /if \(isNear\) wakeAround\(list, now\);/, 'paint() no longer asks for the front cards by itself');
+  assert.match(dl, /if \(isNear && now === idx\) wakeAround\(list, now\);/, 'nor does the drag engine');
   assert.match(dl, /if \(t\.__elanOpen\) t\.__elanOpen\(\);/, 'the page\'s picture watch tells the carousel when it is near');
   /* 28 Dec 2026: the strips of Notes and Occasions (loopStrip) woke their middle card and two each side the moment they were wired: ten pictures at open, a screen and a half below the window */
   assert.match(dl, /var isNear = !lazyOn\(\);\s*strip\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true; wake\(\); \};\s*function wake\(\) \{ if \(!isNear\) return;/, 'a looping strip wakes its cards only once it is near the window (and always in the editor)');
@@ -670,7 +673,7 @@ test('ملاحظات المالك 23 ديسمبر 2026: الكاروسيلات �
   assert.match(focus, /--car-small:\.86 \.86/, 'focus: the neighbours are .86');
   assert.match(hero, /--car-small:\.78 \.78/, 'hero: the neighbours are .78');
   assert.match(center, /--car-small:1 1/, 'center: the neighbours are the same size as the middle one (owner, 25 Dec: «مقاسات الكروت تكون متساوية مثل النوتات والمناسبات»)');
-  assert.match(focus, /--car-filter:blur\(7px\) brightness\(\.78\)/, 'focus: the neighbours are blurred and DARKENED lightly (owner, 25 Dec: «تعتيم الكارت اليمين والكارت الشمال»; 28 Dec: «التعتيم غامق قوي قوي», so .78 and no longer .5)'); assert.match(focus, /--car-fade:1/, 'and not faded towards the page\'s white');
+  assert.match(focus, /--car-filter:blur\(5px\) brightness\(\.92\)/, 'focus: the neighbours are blurred and DARKENED only a little (owner, 25 Dec: «تعتيم الكارت اليمين والكارت الشمال»; 28 Dec: «التعتيم غامق قوي قوي» at .5 → .78; 30 Dec: «شديد قوي وغامق جدًا» again, so .92)'); assert.match(focus, /--car-fade:1/, 'and not faded towards the page\'s white');
   assert.match(hero, /--car-filter:none/, 'hero: the neighbours are sharp'); assert.match(center, /--car-filter:none/, 'center: sharp and whole too (owner, 28 Dec: «ألغى التعتيم الكروت الجانبية»: the 9px blur over a dark poster was the dark smudge)');
   assert.match(center, /--car-fade:1/, 'center: not faded');
   assert.doesNotMatch(layer, /--car-dim|--car-blur/, 'one variable, --car-filter, carries the blur and the dimming of a mode');
@@ -690,7 +693,7 @@ test('ملاحظات المالك 23 ديسمبر 2026: الكاروسيلات �
   assert.match(layer, /\.elan-car-track>\.elan-smartcard\.is-active:not\(\.elan-plain\)>h4\{position:absolute;top:calc\(100% \+ 16px\)/, 'the name of the card in front is written under its picture, in all three carousels');
   assert.doesNotMatch(layer, /\.elan-group-(focus|hero) \.elan-car-track>\.elan-smartcard:not\(\.elan-plain\)\{[^}]*justify-content:flex-end/, 'and no longer at the bottom OF the card');
   assert.match(layer, /\.elan-car-track\{[^}]*padding-block:14px 62px/, 'the track leaves room under the cards for it');
-  assert.match(fn, /touchstart/, 'and one swipe is one card because the small step of focus lets a flick run past');
+  assert.match(fn, /d\.dx = Math\.max\(-d\.step, Math\.min\(d\.step, dx\)\)/, 'and one swipe is one card because the track never goes farther than the next card, however far the finger does (30 Dec: it is moved by a transform, wireDrag)');
   const browserTest = fs.readFileSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js'), 'utf8');
   assert.ok(browserTest.includes('the three have the middle card of the same size'), 'a browser test compares the three side by side');
   assert.ok(browserTest.includes("assert.equal(m.arrows, 0"), 'and checks no arrow is left');
@@ -700,13 +703,13 @@ test('ملاحظات المالك 25 ديسمبر 2026: الكاروسيلات �
   const layer = read('design-layer.js');
   const fn = layer.slice(layer.indexOf('function wireCarousel'), layer.indexOf('function wakeCard'));
   const shared = layer.slice(layer.indexOf('function scrubTree'), layer.indexOf('function wireCarousel'));   // what the carousels and the strips of Notes and Occasions share
-  assert.match(fn, /function settle\(\)/, 'a swipe that ends on a copy is put back on the real card once the track is still');
+  assert.match(fn, /function rewrap\(\)/, 'a move that ends on a copy puts the track back on the same real card, one set over');
   assert.match(shared, /track\.insertBefore\(copy\(o\), real\[0\]\)[\s\S]*track\.appendChild\(copy\(o\)\)/, 'the cards stand three times: a copy of the set before the real cards and one after');
   assert.match(shared, /c\.setAttribute\('aria-hidden', 'true'\)/, 'a copy is hidden from a screen reader');
   assert.match(shared, /a\.name\.indexOf\('data-elan-'\) === 0\) x\.removeAttribute/, 'and has none of the editor\'s identity (the layer must never paint or list a copy as an element)');
   assert.match(fn, /var edit = !!\(window\.ELAN_EDITOR_PREVIEW \|\| document\.documentElement\.classList\.contains\('elan-editing'\)\);[\s\S]*if \(!edit && real\.length >= 2/, 'the editor shows the cards once');
   assert.match(fn, /new MutationObserver\(/, 'a copy follows its original (words, picture, size) when the page changes it');
-  assert.match(fn, /if \(src && src\.__elanPic\) showPicture\(src\)/, 'the original of a copy in view gets its picture even when it is a whole set away');
+  assert.match(layer, /function wakeAround\(list, now\)[^\n]*if \(src && src\.__elanPic\) showPicture\(src\)/, 'the original of a copy in view gets its picture even when it is a whole set away');
   assert.match(layer, /\.elan-car-track\.elan-car-jump>\*\{transition:none!important\}/, 'the put-back does not animate (the card must not seem to change)');
   assert.match(layer, /var imp = function|imp\(el, 'overflow', 'hidden'\)/, 'fitMedia still clips a sized card');
   assert.match(layer, /el\.parentNode\.classList\.contains\('elan-car-track'\)\)\) imp\(el, 'overflow', 'hidden'\)/, 'but a card of a carousel is not clipped: its name is written under the picture (24 Dec, the owner\'s phone; all three since 28 Dec)');
@@ -719,7 +722,7 @@ test('ملاحظات المالك 28 ديسمبر 2026 (الكاروسيلات �
   const fn = layer.slice(layer.indexOf('function wireCarousel'), layer.indexOf('function wakeCard'));
   /* one size, one filter */
   for (const m of ['focus', 'hero', 'center']) assert.match(layer, new RegExp("\\.elan-group-" + m + "\\{--fw:min\\(480px,74vw\\)"), m + ': the middle card is the same size in the three');
-  assert.match(layer, /\.elan-group-focus\{[^}]*--car-filter:blur\(7px\) brightness\(\.78\)/, 'focus: the sides are blurred and dimmed lightly (the owner: «غامق قوي قوي»)');
+  assert.match(layer, /\.elan-group-focus\{[^}]*--car-filter:blur\(5px\) brightness\(\.92\)/, 'focus: the sides are blurred and dimmed only a little (the owner: «غامق قوي قوي» at .78, «شديد قوي وغامق جدًا» on 30 Dec)');
   assert.match(layer, /\.elan-group-center\{[^}]*--car-filter:none/, 'center: no dimming and no blur on the sides');
   assert.ok(!/--car-dim|--car-blur/.test(layer), 'one variable for the sides\' filter, not two');
   /* the name under the picture of the front card, in the three */
@@ -729,15 +732,47 @@ test('ملاحظات المالك 28 ديسمبر 2026 (الكاروسيلات �
   assert.match(layer, /if \(car\) list\.forEach\(function \(el\) \{ el\.style\.removeProperty\('overflow'\); \}\);/, 'a size the owner gave the card (fitMedia writes overflow:hidden inline) does not clip the name under the picture, in focus and hero as well as in center (28 Dec: on his phone the name was cut)');
   /* a swipe is not fought */
   assert.ok(!/track\.scrollLeft\s*=\s*(?:gest|clampTo|lo|hi)/.test(fn.slice(fn.indexOf("addEventListener('scroll'"), fn.indexOf("addEventListener('scroll'") + 700)), 'the scroll handler does not write scrollLeft while a finger is down (the page pulled the card back every frame: the jitter)');
-  assert.match(fn, /function rein\(\)/, 'a swipe is settled once, when the finger lifts');
-  assert.match(fn, /function restOnOne\(\)/, 'and a scroll that ran past one card is brought back to the next one when the track is still');
+  assert.match(fn, /function release\(e, cancelled\)/, 'a swipe is settled once, when the finger lifts');
+  assert.doesNotMatch(fn, /function restOnOne|function rein\(/, 'and there is no second correction after it (30 Dec: the track ran past a card and came back, the browser\'s snap and the page\'s own scrollTo fighting)');
   /* coming back from an inner page */
   assert.match(fn, /if \(!track\.clientWidth\) return;/, 'a hidden track (the home under an inner page) is not painted: every card measures 0 and the first would be «nearest»');
   assert.match(layer, /var FRONT_OF = \{\};/, 'the card in front is remembered for the life of the page');
-  assert.match(fn, /FRONT_OF\[gid\] != null && real\[FRONT_OF\[gid\]\]\) keep = real\[FRONT_OF\[gid\]\]/, 'a page painted again under an open page puts the same card in front');
-  assert.match(fn, /function place\(\)[\s\S]*settledOnce = true/, 'and a track that is laid out again returns to it');
+  assert.match(fn, /FRONT_OF\[gid\] != null && FRONT_OF\[gid\] >= 0 && FRONT_OF\[gid\] < m\) idx = m \+ FRONT_OF\[gid\]/, 'a page painted again under an open page puts the same card in front');
+  assert.match(fn, /function place\(\)[\s\S]*jumpTo\(/, 'and a track that is laid out again returns to it (the card in front is a number the page keeps, not a search through the rectangles)');
   const t = fs.readFileSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js'), 'utf8');
   assert.ok(t.includes('a long drag is not fought') && t.includes('a card that was opened is still the one in front') && t.includes("'scrolled-hidden'"), 'the browser tests cover the drag and the return (four ways of coming back, the three modes)');
+});
+
+test('ملاحظات المالك 30 ديسمبر 2026 (الكاروسيلات الثلاثة «ثقيلة جدًا» وفيها ذبذبة، والتعتيم غامق، والسحبة تمرّر كروتًا ثم ترجع): محرك سحب للزائر بالتحويل لا بالتمرير، سحبة = كارت واحد', () => {
+  const layer = read('design-layer.js');
+  const fn = layer.slice(layer.indexOf('function wireCarousel'), layer.indexOf('function wakeCard'));
+  const drag = fn.slice(fn.indexOf('function wireDrag'));
+  /* two engines: a visitor's carousel is dragged; the editor and a lone card keep the native scroller */
+  assert.match(fn, /function wireScroll\(track, dots, box\)/, 'the editor (and a carousel of one card) keeps the plain scroller: nothing is moved by the page there');
+  assert.match(fn, /function wireDrag\(track, dots, box, real\)/, 'a visitor\'s carousel has its own engine');
+  assert.match(fn, /MutationObserver/, 'the loop copies follow their originals, so the drag engine needs the observer');
+  /* the track is moved by the compositor: no scroll position to fight over */
+  assert.match(drag, /track\.style\.transform = 'translate3d\(' \+ px \+ 'px,0,0\)'/, 'the track is moved by translate3d (a transform the compositor does by itself), not by scrollLeft');
+  assert.doesNotMatch(drag, /scrollLeft|scrollTo|scrollBy|scrollIntoView/, 'and the drag engine never touches a scroll position (the browser\'s snap, the page\'s smooth scrollTo and the loop\'s jump used to pull one scrollLeft three ways: the jitter and the cards that ran past and came back)');
+  assert.match(layer, /\.elan-car\.elan-car-drag\{overflow:hidden\}/, 'the box clips the moved track');
+  assert.match(layer, /\.elan-car-drag>\.elan-car-track\{[^}]*overflow:visible;scroll-snap-type:none;touch-action:pan-y pinch-zoom;[^}]*will-change:transform;transition:transform \.34s/, 'the track is not a scroller, lets the page scroll up and down under a finger, and is promoted to its own layer');
+  assert.match(layer, /\.elan-car-drag>\.elan-car-track>\*\{scroll-snap-align:none;scroll-snap-stop:normal\}/, 'no snap point is left on a card of it');
+  assert.match(layer, /\.elan-car-drag>\.elan-car-track\.is-dragging,\.elan-car-drag>\.elan-car-track\.elan-car-jump\{transition:none!important\}/, 'a finger is followed without a transition, and the re-centring jump is invisible');
+  assert.match(layer, /prefers-reduced-motion:reduce\)\{\.elan-car-track>\*\{transition:none\}\.elan-car-drag>\.elan-car-track\{transition:none!important\}\}/, 'reduced motion: no glide');
+  /* one swipe is one card */
+  assert.match(drag, /d\.dx = Math\.max\(-d\.step, Math\.min\(d\.step, dx\)\)/, 'a finger drags the track by at most one step: it cannot run past the next card');
+  assert.match(drag, /addEventListener\('pointerdown'[\s\S]*addEventListener\('pointermove'[\s\S]*addEventListener\('pointerup'[\s\S]*addEventListener\('pointercancel'/, 'Pointer Events (one code for a finger and a mouse)');
+  assert.match(drag, /lostpointercapture', function \(e\) \{ if \(e\.target === track\)/, 'only the track losing the capture cancels a drag: a touch is first held by the card it began on, and that card\'s lostpointercapture bubbles up (it cancelled every swipe)');
+  assert.match(drag, /function rewrap\(\)/, 'after a move the card in front is put on the middle set of copies with no visible move (the endless loop)');
+  assert.match(drag, /function go\(i[\s\S]*void track\.offsetWidth/, 'a move starts from the position the track was painted at (the transition has something to start from)');
+  /* the dimming of the sides in the focus design: lighter, one variable (owner 30 Dec: «شديد قوي وغامق جدًا») */
+  assert.match(layer, /\.elan-group-focus\{[^}]*--car-filter:blur\(5px\) brightness\(\.92\)/, 'focus: the sides are barely dimmed');
+  assert.doesNotMatch(layer, /\.elan-group-focus\{[^}]*brightness\(\.78\)/, 'the .78 that the owner found far too dark does not come back');
+  assert.match(layer, /\.elan-group-focus \.elan-car-track>\*\{transition:scale \.28s ease,opacity \.28s ease,filter \.28s ease\}/, 'and only the focus design animates the filter (blur costs: hero and center animate scale and opacity only)');
+  /* the lazy pictures of a dragged carousel: the track is translated far off the screen, so the BOX is what the page watches */
+  assert.match(layer, /classList\.contains\('elan-car-track'\) && p\.parentNode && p\.parentNode\.classList && p\.parentNode\.classList\.contains\('elan-car-drag'\)\) return p\.parentNode;/, 'the picture watch looks at the box of a dragged carousel (the translated track is never «near the screen» to an IntersectionObserver)');
+  const t = fs.readFileSync(path.join(__dirname, 'browser', 'carousel-modes.chromium.js'), 'utf8');
+  assert.ok(t.includes('a long drag is not fought') && t.includes('a flick of any length moves exactly one card'), 'the browser tests: a long drag never runs past one card and never reverses, and a flick of any length moves one card');
 });
 
 test('ملاحظات المالك 23 ديسمبر 2026: شريطا النوتات والمناسبات يكرران كروتهما بلا مسافة بيضاء، واسم الكارت تحت العنوان يقبل التنسيق وفيه ذهبي اللوجو', () => {
