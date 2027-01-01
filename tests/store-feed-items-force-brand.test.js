@@ -16,9 +16,9 @@ function run(env) {
   const feeds = path.join(dir, 'feeds');
   fs.mkdirSync(feeds);
   const page = (handle, title) => ({ handle, title, body_html: '<p>' + title + ' – Eau De Parfum – 100 ML – Unisex</p>', tags: [], images: [], created_at: '2026-01-01T00:00:00Z', variants: [{ price: '1500', available: true }] });
-  fs.writeFileSync(path.join(feeds, 'emarati-scents-page-1.json'), JSON.stringify({ products: [page('plain-one', 'PLAIN ONE'), page('oil-one', 'OIL ONE'), page('conflict-one', 'CONFLICT ONE'), page('no-price-one', 'NO PRICE ONE')] }));
+  fs.writeFileSync(path.join(feeds, 'emarati-scents-page-1.json'), JSON.stringify({ products: [page('named-one', 'NAMED ONE'), page('conc-one', 'CONC ONE'), page('plain-one', 'PLAIN ONE'), page('oil-one', 'OIL ONE'), page('conflict-one', 'CONFLICT ONE'), page('no-price-one', 'NO PRICE ONE')] }));
   const rec = (handle, over) => Object.assign({ store: 'Emarati Scents', handle, title: handle.toUpperCase(), name: handle.replace(/-/g, ' ').toUpperCase(), kind: 'perfume', flags: [], size_ml: 100, size_src: 'header', conc: 'Eau De Parfum', gender: 'unisex', price: 1500, available: true, brand_raw: null }, over || {});
-  const extracted = { afnan: [], emarati: [rec('plain-one'), rec('oil-one', { kind: 'not-a-plain-perfume', conc: 'Perfume Oil' }), rec('conflict-one', { flags: ['size-conflict'] }), rec('no-price-one', { price: 0 })] };
+  const extracted = { afnan: [], emarati: [rec('named-one', { name: 'NAMED ONE 150 ML' }), rec('conc-one', { name: 'CONC ONE Eau de Parfum' }), rec('plain-one'), rec('oil-one', { kind: 'not-a-plain-perfume', conc: 'Perfume Oil' }), rec('conflict-one', { flags: ['size-conflict'] }), rec('no-price-one', { price: 0 })] };
   fs.writeFileSync(path.join(dir, 'extracted.json'), JSON.stringify(extracted));
   fs.writeFileSync(path.join(dir, 'items.txt'), '');
   // every network read answers at once with an empty list, so the script does not wait on retries
@@ -69,4 +69,15 @@ test('an unknown handle is NOHANDLE even with a forced brand, and the workflow p
   assert.match(wf, /force_brand:/);
   assert.match(wf, /FORCE_BRAND: \$\{\{ github\.event\.inputs\.force_brand \}\}/);
   assert.doesNotMatch(wf, /secrets\./);
+});
+
+test('the size and the concentration the store writes after a name are not part of the name', () => {
+  const r = run({ HANDLES: 'named-one,conc-one', FORCE_BRAND: 'IBRAQ' });
+  const names = r.stdout.split('\n').filter((l) => l.startsWith('DOOR|')).map((l) => JSON.parse(l.slice(5)).name);
+  assert.deepEqual(names, ['NAMED ONE', 'CONC ONE']);
+});
+
+test('a refused page prints the start of its own text so the refusal can be judged', () => {
+  const r = run({ HANDLES: 'oil-one', FORCE_BRAND: 'IBRAQ' });
+  assert.match(r.stdout, /REFUSEDBODY\|oil-one\|OIL ONE/);
 });

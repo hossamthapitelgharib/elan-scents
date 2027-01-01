@@ -86,9 +86,15 @@ async function get(url) {
         if ((r.flags || []).includes('size-conflict')) why.push('size conflict');
         if ((r.flags || []).includes('brand-conflict')) why.push('brand conflict');
         if (!r.price || r.price <= 0) why.push('no price');
-        const name = String(r.name || r.title || '').replace(/[\u2018\u2019]/g, "'").trim();
+        // the store's own page name carries the size or the concentration after the name ("BLACK CARBON DIAMOND 150 ML", "PINK DIAMOND Eau de Parfum"): the size is its own field
+        const name = String(r.name || r.title || '').replace(/[\u2018\u2019]/g, "'").replace(/\s*\b\d{2,3}\s*ML\b/ig, '').replace(/\s*[\u2013-]?\s*(?:extrait\s+de\s+parfum|eau\s+de\s+parfum)\s*$/i, '').replace(/\s+/g, ' ').trim();
         console.log('REC|' + [h, r.kind, (r.flags || []).join('+'), r.size_ml, r.size_src, r.conc, r.gender, name, r.price, r.available].join('|'));
-        if (why.length) { console.log('REFUSED|' + h + '|' + why.join('+')); continue; }
+        if (why.length) {
+          console.log('REFUSED|' + h + '|' + why.join('+'));
+          const pg = raw.get((BASE[r.store] || [''])[0] + '/' + h);
+          if (pg) console.log('REFUSEDBODY|' + h + '|' + String(pg.body_html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600));
+          continue;
+        }
         a = [FORCE_BRAND, name, Math.round(r.size_ml), r.price, r.available ? 1 : 0, r.gender || '', h, r.store];
       }
     }
