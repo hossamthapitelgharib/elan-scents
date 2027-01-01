@@ -10,6 +10,9 @@ on:
       handles:
         description: Comma-separated product handles to turn into door items (with their content)
         default: ''
+      force_brand:
+        description: Optional brand text for handles the rules left out only because no brand is on the page (the owner's decision for a brand section of the store)
+        default: ''
   push:
     paths:
       - scripts/store-feed-gap.js
@@ -35,6 +38,7 @@ jobs:
         shell: bash
         env:
           HANDLES: ${{ github.event.inputs.handles }}
+          FORCE_BRAND: ${{ github.event.inputs.force_brand }}
         run: |
           mkdir work && cd work
           export CATALOG_FEEDS_DIR=../feeds
@@ -43,4 +47,4 @@ jobs:
           python3 -I ../tools/catalog-trial/plan.py > /dev/null
           python3 -I ../tools/catalog-trial/print_items.py | tee ../items.txt
           cd ..
-          FEEDS_DIR=feeds ITEMS_FILE=items.txt HANDLES="$HANDLES" node scripts/store-feed-items.js
+          FEEDS_DIR=feeds ITEMS_FILE=items.txt HANDLES="$HANDLES" FORCE_BRAND="$FORCE_BRAND" EXTRACTED_FILE=work/extracted.json node scripts/store-feed-items.js

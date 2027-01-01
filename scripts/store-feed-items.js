@@ -7,13 +7,19 @@
    Env: FEEDS_DIR  folder of <store-slug>-page-<n>.json written by scripts/store-feed-gap.js
         ITEMS_FILE the lines `ITEM|<json [brand, name, size_ml, price, available 1/0, gender, handle, store]>` of tools/catalog-trial/print_items.py
         HANDLES    comma-separated product handles to turn into items (nothing is printed when it is empty)
-   Lines: DOOR|<json item>   (product_url is added; one line per handle)   DOORSUM|<count>|<bytes>   NOHANDLE|<handle> */
+        FORCE_BRAND  optional: the brand text to give a handle the trial rules left out only for "no brand on the page" (the owner's own decision, when the
+                     store itself lists the product under that brand's section). Such a handle still has to pass every other gate of the rules (a plain perfume,
+                     a size that its page states without conflict, a price); what it fails is printed as REFUSED with the reasons. The page as the extractor
+                     read it is printed as REC for review. EXTRACTED_FILE is the extractor's extracted.json (default work/extracted.json).
+   Lines: DOOR|<json item>   (product_url is added; one line per handle)   DOORSUM|<count>|<bytes>   NOHANDLE|<handle>
+          REC|<handle>|<kind>|<flags>|<size>|<size source>|<conc>|<gender>|<name>|<price>|<available>   REFUSED|<handle>|<reasons> */
 const fs = require('fs');
 const path = require('path');
 const { prepareOne } = require('../lib/catalog-intake.js');
 
 const FEEDS = process.env.FEEDS_DIR || 'feeds';
 const HANDLES = String(process.env.HANDLES || '').split(',').map((s) => s.trim()).filter(Boolean);
+const FORCE_BRAND = String(process.env.FORCE_BRAND || '').trim();
 const BASE = { 'Afnan Egypt': ['afnan-egypt', 'https://egypt.afnan.com'], 'Emarati Scents': ['emarati-scents', 'https://emaratiscents.com'] };
 // only the store's sections whose name can carry a flag the platform reads (new / soon / offers / best sellers / gift ...): the others say nothing the rules use
 const SECTION_WORDS = /new|soon|coming|deal|sale|offer|best|sell|sold|gift|bundle|set\b|must|latest|arrival|launch|discount|hot|popular|trend|favou?rite|demand|loved|wanted|ordered|buy|مبيع|بيع|سيلر|شراء|طلب|رواج|رائج|شعبي|مفضل|ترند|تريند/i;
@@ -37,6 +43,11 @@ async function get(url) {
     if (!line.startsWith('ITEM|')) continue;
     const a = JSON.parse(line.slice(5));
     itemsByHandle.set(a[6], a);
+  }
+  const extractedBy = new Map();
+  const extractedFile = process.env.EXTRACTED_FILE || 'work/extracted.json';
+  if (FORCE_BRAND && fs.existsSync(extractedFile)) {
+    for (const recs of Object.values(JSON.parse(fs.readFileSync(extractedFile, 'utf8')))) for (const r of recs) extractedBy.set(r.handle, r);
   }
   const raw = new Map();
   for (const f of fs.readdirSync(FEEDS)) {
@@ -65,7 +76,22 @@ async function get(url) {
   let bytes = 0;
   let n = 0;
   for (const h of HANDLES) {
-    const a = itemsByHandle.get(h);
+    let a = itemsByHandle.get(h);
+    if (!a && FORCE_BRAND) {
+      const r = extractedBy.get(h);
+      if (r) {
+        const why = [];
+        if (r.kind !== 'perfume') why.push('kind:' + r.kind);
+        if (!r.size_ml) why.push('no size');
+        if ((r.flags || []).includes('size-conflict')) why.push('size conflict');
+        if ((r.flags || []).includes('brand-conflict')) why.push('brand conflict');
+        if (!r.price || r.price <= 0) why.push('no price');
+        const name = String(r.name || r.title || '').replace(/[\u2018\u2019]/g, "'").trim();
+        console.log('REC|' + [h, r.kind, (r.flags || []).join('+'), r.size_ml, r.size_src, r.conc, r.gender, name, r.price, r.available].join('|'));
+        if (why.length) { console.log('REFUSED|' + h + '|' + why.join('+')); continue; }
+        a = [FORCE_BRAND, name, Math.round(r.size_ml), r.price, r.available ? 1 : 0, r.gender || '', h, r.store];
+      }
+    }
     if (!a) { console.log('NOHANDLE|' + h); continue; }
     const [slug, base] = BASE[a[7]];
     const p = raw.get(slug + '/' + h);
