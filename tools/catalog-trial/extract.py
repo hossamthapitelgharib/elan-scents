@@ -179,11 +179,14 @@ def emarati(p):
     hseg = (h or {}).get('seg', '')
     words = {w.lower() for w in re.findall(NOT_PERFUME.pattern, t + ' ' + hseg, re.I) if isinstance(w, str)}
     hits = {m.group(0).lower() for m in NOT_PERFUME.finditer(t + ' ' + hseg)}
-    only_collection = hits == {'collection'}
+    # a word that is the perfume's NAME or its line, not a package: "Collection" (a line) and "Powder" ("Powder Musk"); a header that is one single
+    # Eau/Extrait de Parfum in ml with no contents list decides it. With any other word beside them (set, box, oil, body...) the page stays a package.
+    name_words = {'collection', 'powder'}
+    only_collection = bool(hits) and hits <= name_words
     single_edp = bool(h and h['size'] and h['unit'] == 'ml' and h['conc'] and re.search(r'parfum|toilette|cologne|extrait', h['conc'], re.I))
     has_list = bool(re.search(r'INCLUDES|WHAT.S INSIDE|CONTENTS|\d\s*[x×]\s*\d|\b\d+\s*(?:pcs|pieces|pc)\b', body[:900], re.I))
     if only_collection and single_edp and not has_list:
-        rec['flags'].append('collection-name-only')   # "Give Me Gourmand Collection" is a line name, not a package
+        rec['flags'].append('-'.join(sorted(hits)) + '-name-only')   # "Give Me Gourmand Collection" is a line name, not a package; "Powder Musk" is a perfume
     elif NOT_PERFUME.search(t) or NOT_PERFUME.search(hseg) or (h and h['conc'] and re.search(r'oil|attar', h['conc'], re.I)):
         rec['kind'] = 'bundle-or-set' if re.search(r'bundle|set|gift|box|duo|trio|collection|pcs|\+', t + ' ' + hseg, re.I) else 'not-a-plain-perfume'
     if not h and not re.search(r'\bperfume|fragrance|eau\b', body[:400], re.I) and not rec['size_ml']:

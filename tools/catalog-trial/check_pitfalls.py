@@ -55,6 +55,12 @@ def main():
     assert len(sapphire) == 1, 'the Sapphire page must be a waiting perfume of a brand that has no card'
     assert sapphire[0]['clean'] == 'SAPPHIRE' and sapphire[0]['waiting_brand'] == 'DKHOON', f"the title names the perfume, not the description: {sapphire[0]['clean']!r} / {sapphire[0]['waiting_brand']!r}"
     assert 'header-name-is-text' in sapphire[0].get('flags', []), 'a description taken for a name is flagged'
+    # 8. "Powder" in a NAME is not a package word: «POWDER MUSK – Eau De Parfum – 75 ML – Unisex By Ibraq» is one perfume (owner, 2027-01-01: every Ibraq
+    #    product must show). The page is trimmed from the real one (header line and first description line kept); with a real package word beside it
+    #    (powder + oil + "+") the page still stays out.
+    powder = [r for st, r in waiting if r.get('handle') == 'powder-musk']
+    assert len(powder) == 1 and powder[0]['clean'] == 'POWDER MUSK', 'a perfume whose name says Powder must be read as a perfume'
+    assert powder[0]['size_ml'] == 75 and powder[0]['kind'] == 'perfume', f"its size and kind come from the header: {powder[0]}"
     print('catalog pitfalls: all rules hold (' + str(len(got)) + ' perfumes)')
 
 

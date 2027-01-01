@@ -92,7 +92,14 @@ async function get(url) {
         if (why.length) {
           console.log('REFUSED|' + h + '|' + why.join('+'));
           const pg = raw.get((BASE[r.store] || [''])[0] + '/' + h);
-          if (pg) console.log('REFUSEDBODY|' + h + '|' + String(pg.body_html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 600));
+          if (pg) {
+            const text = String(pg.body_html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            console.log('REFUSEDBODY|' + h + '|' + text.slice(0, 600));
+            // every place the page says a volume in any form (the extractor reads only the header, a "SIZE:" line and the title): printed, never guessed from
+            const hints = [...text.matchAll(/.{0,40}\b\d{1,3}(?:\.\d+)?\s*(?:ml|mL|ML|مل|ملل)\b.{0,30}/g)].map((m) => m[0].trim());
+            const opts = (pg.variants || []).map((v) => [v.title, v.option1, v.option2, v.option3].filter(Boolean).join('/'));
+            console.log('SIZEHINTS|' + h + '|text=' + JSON.stringify(hints.slice(0, 6)) + '|variants=' + JSON.stringify(opts.slice(0, 4)) + '|title=' + String(pg.title || ''));
+          }
           continue;
         }
         a = [FORCE_BRAND, name, Math.round(r.size_ml), r.price, r.available ? 1 : 0, r.gender || '', h, r.store];

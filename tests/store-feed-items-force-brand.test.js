@@ -80,4 +80,6 @@ test('the size and the concentration the store writes after a name are not part 
 test('a refused page prints the start of its own text so the refusal can be judged', () => {
   const r = run({ HANDLES: 'oil-one', FORCE_BRAND: 'IBRAQ' });
   assert.match(r.stdout, /REFUSEDBODY\|oil-one\|OIL ONE/);
+  // and every place the page says a volume, in any form, so a size the extractor does not read can be seen (never guessed)
+  assert.match(r.stdout, /SIZEHINTS\|oil-one\|text=\[[^\n]*100 ML[^\n]*\]\|variants=\[[^\n]*\]\|title=OIL ONE/);
 });
