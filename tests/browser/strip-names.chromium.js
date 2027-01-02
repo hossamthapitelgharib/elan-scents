@@ -1,7 +1,7 @@
 'use strict';
-/* Owner, 2026-12-12: «عايز تحذف الكتابة من على كروت النوتات وكروت المناسبات… لما أحرّك الشريط كل كارت يجي تحت جملة «إبداعات سبقت حضورها» (وكذلك «لكل لحظة حكاية»)
-   يظهر اسم الكارت تحت الجملة وفوق الكارت». The cards of #notes and #occ carry no writing (hidden, not deleted: a screen reader still reads it); the name of the card nearest the middle of the strip shows
-   in .strip-name between the title and the strip, one near gap (10px) from each, and changes as the strip scrolls. The pages of Notes and of Occasions keep the names on their cards. */
+/* Owner, 2026-12-12: «عايز تحذف الكتابة من على كروت النوتات وكروت المناسبات… لما أحرّك الشريط كل كارت يجي تحت جملة… يظهر اسم الكارت»; and 31 Dec 2026: «خلي النوتات والمناسبات اسم الكارت تحتها واعمل نقط مبين السحب».
+   The cards of #notes and #occ carry no writing (hidden, not deleted: a screen reader still reads it); the name of the card nearest the middle of the strip shows in .strip-name UNDER the strip, and under the name
+   are the dots (.strip-dots): one for each card, the lit one is the card in the middle, a tap on a dot brings its card to the middle. The pages of Notes and of Occasions keep the names on their cards. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
@@ -22,26 +22,27 @@ async function visit(size) {
 
 for (const size of H.WIDTHS) {
   for (const sec of ['notes', 'occ']) {
-    test('at ' + size.width + 'px the cards of #' + sec + ' carry no writing, their name shows between the title and the strip and follows the strip as it scrolls', async () => {
+    test('at ' + size.width + 'px the cards of #' + sec + ' carry no writing, their name shows under the strip with a dot for each card, and both follow the strip as it scrolls', async () => {
       const { context, page, errors } = await visit(size);
       try {
         const m = await page.evaluate((id) => {
-          const s = document.getElementById(id), label = s.querySelector('.strip-name'), strip = s.querySelector('.strip'), title = s.querySelector('h3'), cards = Array.from(strip.querySelectorAll('.card'));
+          const s = document.getElementById(id), label = s.querySelector('.strip-name'), dots = s.querySelector('.strip-dots'), strip = s.querySelector('.strip'), title = s.querySelector('h3'), cards = Array.from(strip.querySelectorAll('.card'));
           const R = (e) => { const r = e.getBoundingClientRect(); return { t: r.top + scrollY, b: r.bottom + scrollY, w: r.width, h: r.height }; };
           const writing = cards.map((c) => Array.from(c.querySelectorAll('h4, small, .st')).map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: e.textContent }; }));
-          return { has: !!label, order: Array.from(s.children).filter((e) => e === title || e === label || e === strip).map((e) => e === title ? 'title' : e === label ? 'label' : 'strip'), count: cards.length, label: label.textContent, names: cards.map((c) => c.querySelector('h4').textContent),
-            writing, title: R(title), lab: R(label), first: R(cards[0]), near: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--elan-near-gap')), live: label.getAttribute('aria-live') };
+          return { has: !!label, order: Array.from(s.children).filter((e) => e === title || e === label || e === strip || e === dots).map((e) => e === title ? 'title' : e === label ? 'label' : e === dots ? 'dots' : 'strip'), count: cards.length, label: label.textContent, names: cards.map((c) => c.querySelector('h4').textContent),
+            writing, title: R(title), lab: R(label), dots: dots ? R(dots) : null, strip: R(strip), first: R(cards[0]), near: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--elan-near-gap')), live: label.getAttribute('aria-live') };
         }, sec);
         assert.ok(m.has && m.count >= 3, 'the section has its label and at least three cards (' + m.count + ')');
-        assert.deepEqual(m.order, ['title', 'label', 'strip'], 'the name sits under the title and above the strip');
+        assert.deepEqual(m.order, ['title', 'strip', 'label', 'dots'], 'the name sits under the strip and the dots under the name (owner, 31 Dec)');
         m.writing.forEach((w, i) => w.forEach((e) => assert.ok(e.w <= 1 && e.h <= 1, 'card ' + i + ' draws no writing (' + JSON.stringify(e) + ')')));
         assert.ok(m.names.every((n) => n.length > 1), 'the names are still in the cards for a screen reader');
         assert.ok(m.names.includes(m.label), 'the label names a card of the strip (' + m.label + ')');
         assert.equal(m.live, 'polite');
-        /* owner, 14 Dec 2026: the name stands as far under the title as the arrow of «سحر الخليج» (what is seen, not the boxes: the h3 keeps an invisible 11px under its text, and the letters of the name start a few px under the top of its line), measured in near-gaps; the box is pulled up by that room, so it overlaps the title's own box by no more than the room and no more than that, and the card under it keeps the near gap */
-        assert.ok(m.lab.t - m.title.b <= 0 && m.lab.t - m.title.b >= -16, 'the name\'s line begins inside the room the title keeps under its text, not under it: ' + JSON.stringify({ title: m.title, lab: m.lab }));
-        assert.ok(Math.abs((m.first.t - m.lab.b) - m.near) <= 1.2, 'one near gap between the name and the card: ' + JSON.stringify({ title: m.title, lab: m.lab, first: m.first }));
+        /* owner, 31 Dec 2026: the name is under the card (the strip keeps its 12px of room under the cards, so the name's line begins there) and the dots are 4px under the name, whose line keeps its height */
+        assert.ok(m.lab.t >= m.first.b - 1 && m.lab.t - m.first.b <= 16, 'the name\'s line begins right under the cards: ' + JSON.stringify({ lab: m.lab, first: m.first }));
+        assert.ok(Math.abs(m.lab.t - m.strip.b) <= 1, 'at the bottom edge of the strip: ' + JSON.stringify({ lab: m.lab, strip: m.strip }));
         assert.ok(m.lab.h >= 20, 'the label keeps its own line');
+        assert.ok(m.dots && m.dots.h >= 8 && Math.abs((m.dots.t - m.lab.b) - 4) <= 1.2, 'the dots stand 4px under the name: ' + JSON.stringify({ lab: m.lab, dots: m.dots }));
 
         /* bring each card to the middle of the strip: the label is that card's name */
         for (const at of [0, 2, m.count - 1, 1]) {
@@ -54,7 +55,16 @@ for (const size of H.WIDTHS) {
             let best = 0, bd = 1e9; cards.forEach((c, i) => { const r = c.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - mid); if (d < bd) { bd = d; best = i; } });
             return s.querySelector('.strip-name').textContent === cards[best].querySelector('h4').textContent;
           }, { id: sec, at }, { timeout: 3000 });
+          const lit = await page.evaluate((id) => {
+            const s = document.getElementById(id), label = s.querySelector('.strip-name').textContent, real = Array.from(s.querySelectorAll('.strip .card:not([data-elan-clone])')), dots = Array.from(s.querySelectorAll('.strip-dots .strip-dot'));
+            return { n: dots.length, cards: real.length, on: dots.map((d, i) => d.getAttribute('aria-current') === 'true' ? i : -1).filter((i) => i >= 0), at: real.findIndex((c) => c.querySelector('h4').textContent === label) };
+          }, sec);
+          assert.equal(lit.n, lit.cards, 'one dot for each real card (the copies of the loop are not counted)');
+          assert.deepEqual(lit.on, [lit.at], 'and the lit dot is the card in the middle, whose name is shown: ' + JSON.stringify(lit));
         }
+        /* a tap on a dot brings its card to the middle and its name under it */
+        const want = await page.evaluate((id) => { const s = document.getElementById(id), dots = s.querySelectorAll('.strip-dots .strip-dot'), k = dots.length - 1, name = s.querySelectorAll('.strip .card:not([data-elan-clone])')[k].querySelector('h4').textContent; dots[k].click(); return { k, name }; }, sec);
+        await page.waitForFunction(({ id, k, name }) => { const s = document.getElementById(id); return s.querySelector('.strip-name').textContent === name && s.querySelectorAll('.strip-dot')[k].getAttribute('aria-current') === 'true'; }, { id: sec, ...want }, { timeout: 8000 });
         /* a strip that moves changes the name: the first and the last card are not the same name */
         const ends = await page.evaluate((id) => {
           const strip = document.querySelector('#' + id + ' .strip'), label = document.querySelector('#' + id + ' .strip-name'), out = [];

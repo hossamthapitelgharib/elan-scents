@@ -108,7 +108,7 @@ for (const size of H.WIDTHS) {
         const out = [], secs = Array.from(document.querySelectorAll('#main > section')).filter((e) => e.id !== 'brands' && getComputedStyle(e).display !== 'none');   // in the order of the page (a section that is not on the page, like «قريبًا» with nothing to announce, has no gap)
         for (let i = 1; i < secs.length; i++) {
           const h = secs[i].querySelector('h3'); if (!h || getComputedStyle(h).display === 'none') continue;
-          let low = -1; secs[i - 1].querySelectorAll('.card, .empty, .pf, .ph').forEach((e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); if (b.width > 4 && b.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none') low = Math.max(low, b.bottom + scrollY); });
+          let low = -1; secs[i - 1].querySelectorAll('.card, .empty, .pf, .ph, .strip-dots').forEach((e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); if (b.width > 4 && b.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none') low = Math.max(low, b.bottom + scrollY); });
           if (low < 0) continue;
           const rg = document.createRange(); rg.selectNodeContents(h);
           out.push({ from: secs[i - 1].id, to: secs[i].id, gap: rg.getBoundingClientRect().top + scrollY - low });

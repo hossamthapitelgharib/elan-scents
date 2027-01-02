@@ -58,12 +58,12 @@
     '.elan-pager-dot{width:8px;height:8px;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(138,94,12,.28);cursor:pointer;transition:background-color .2s,width .2s,border-radius .2s}',
     '.elan-pager-dot[aria-current="true"]{width:22px;border-radius:4px;background:#c8962a}',
     /* The three carousels (owner, 2026-12-15, from the screenshots of a reference site: «كاروسيل التركيز بجوانب مضبّبة» = focus, «كاروسيل الكارت البطل» = hero, «صورة مركزية باسمها أسفلها» = center).
-       Common to the three: one card is in the middle and is `.is-active` (wireCarousel); a swipe is one card (the track moves by a transform and never farther than the next card: wireDrag, 30 Dec), a tap on a side card brings it to the middle, a dot for each card (and NO arrows, owner 2026-12-23); the states are switched, not tweened with the scroll, so a swipe costs a class change and not a blur recomputed on every frame. The box runs edge to edge so the side cards come
+       Common to the three: one card is in the middle and is `.is-active` (wireCarousel); a swipe is one card (the track is a scroller that snaps, exactly as the strips of Notes and Occasions do: the owner said their swipe is excellent, 31 Dec), a tap on a side card brings it to the middle, a dot for each card (and NO arrows, owner 2026-12-23); the states are switched when the track has stopped, not tweened with the scroll, so a swipe costs nothing while the finger moves and a class change when it lands. The box runs edge to edge so the side cards come
        out of the screen's edge. The width is the card's (--fw) and the track's side padding is what leaves the first and the last card in the middle.
        **Measured on the owner's screenshots (2026-12-23, a phone 1189px wide; the owner asked «هل اللي انت نفذتهم همه دول»: the first build was from the names alone and the morning one moved away from them).**
        In those pictures the three DO share the idea (a big card in the middle, smaller ones at its sides): what tells them apart is HOW BIG the middle is, HOW SMALL the sides are, whether they are blurred and
        how far they go behind it. Each mode is four numbers, as a fraction of the middle card's width fw (the rest of the page does not know them):
-         focus  — the sides .86, BLURRED (5px) and dimmed only a little (brightness .92: 30 Dec, «التعتيم شديد قوي وغامق جدًا» at .78 and at .5 before it), stacked BEHIND the middle one (box step -.61 fw: only a sliver of each shows, as in the picture);
+         focus  — the sides .86, BLURRED (3px) and not dimmed at all (31 Dec, «خفف تعتيم كروت الجانبية»: brightness .92 was still too dark, .78 and .5 before it), stacked a little BEHIND the middle one (box step .88 fw, -.12: the same sliver of each side shows on a phone as at the old .39 fw step, and a swipe of about a card moves one card, as in the strips of Notes);
          hero   — the sides .78, SHARP, a short step apart (-.06 fw leaves 44px between the pictures, 110px of each side card shows at the screen's edge);
          center — the sides the SAME size as the middle one, sharp, a small gap apart (+.04 fw).
        **28 Dec 2026 (owner, after trying the three on his phone): the middle card is 74% of the screen (min 480px) in ALL THREE** («كبّر الكارت… نفس مقاس التصميم الثاني»; focus was 58% and center 53%), **the dimming of focus is
@@ -72,21 +72,15 @@
        The variables: --fw the card's width, --car-small the sides' scale, --car-filter their filter (blur and dimming; none when sharp), --car-fade their opacity, --car-gap the step between two boxes as a fraction of fw (negative = tucked behind:
        `gap` cannot be negative, so it is the margin of every card but the first, and the first and last card still reach the middle of the track). wireCarousel sets the z-index by the distance from the middle one. */
     '.elan-car{position:relative;max-width:none;padding-inline:0}',
-    '.elan-group-focus{--fw:min(480px,74vw);--car-small:.86 .86;--car-filter:blur(5px) brightness(.92);--car-fade:1;--car-gap:-.61}',
+    '.elan-group-focus{--fw:min(480px,74vw);--car-small:.86 .86;--car-filter:blur(3px);--car-fade:1;--car-gap:-.12}',
     '.elan-group-hero{--fw:min(480px,74vw);--car-small:.78 .78;--car-filter:none;--car-fade:1;--car-gap:-.06}',
     '.elan-group-center{--fw:min(480px,74vw);--car-small:1 1;--car-filter:none;--car-fade:1;--car-gap:.04}',
     '.elan-car-track{display:flex;flex-wrap:nowrap;align-items:center;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-block:14px 62px;padding-inline:calc((100% - var(--fw)) / 2)}',
     '.elan-car-track::-webkit-scrollbar{display:none}',
-    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:var(--car-fade,1);filter:var(--car-filter,none);transition:scale .28s ease,opacity .28s ease}',
-    '.elan-group-focus .elan-car-track>*{transition:scale .28s ease,opacity .28s ease,filter .28s ease}',
+    '.elan-car-track>*{flex:0 0 var(--fw)!important;max-width:none!important;margin:0!important;scroll-snap-align:center;scroll-snap-stop:always;scale:var(--car-small);opacity:var(--car-fade,1);filter:var(--car-filter,none);transition:scale .24s ease}',
     '.elan-car-track>*+*{margin-inline-start:calc(var(--fw) * var(--car-gap,.05))!important}',
     '.elan-car-track>.is-active{scale:1;opacity:1;filter:none}',
     '.elan-car-track.elan-car-jump>*{transition:none!important}',
-    /* the visitor's carousel is moved by a transform (wireDrag): the box clips, the track is not a scroller. `pan-y` leaves the page's own scrolling up and down to the browser and gives the sideways drag to the page */
-    '.elan-car.elan-car-drag{overflow:hidden}',
-    '.elan-car-drag>.elan-car-track{position:relative;overflow:visible;scroll-snap-type:none;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;will-change:transform;transition:transform .34s cubic-bezier(.22,.8,.3,1)}',
-    '.elan-car-drag>.elan-car-track>*{scroll-snap-align:none;scroll-snap-stop:normal}',
-    '.elan-car-drag>.elan-car-track.is-dragging,.elan-car-drag>.elan-car-track.elan-car-jump{transition:none!important}',
     'html.elan-editing .elan-car-track>*{filter:none}',
     '.elan-car .elan-pager-dots{padding-top:2px}',
     /* the name of the card in front is written UNDER its picture, in the page's brown, in the three carousels (owner, 28 Dec 2026: «اسم الكارت مش مكتوب أسفل الكارت»; in focus and hero it was on the
@@ -100,7 +94,7 @@
        in the dimensions window); the card without a picture keeps its white panel */
     '.elan-group-center .elan-car-track>.elan-block.elan-smartcard:not(.elan-plain):not(.elan-empty-edit){background-color:transparent;box-shadow:none}',
     '.elan-car-track>.elan-smartcard>.elan-bgvideo{border-radius:inherit}',
-    '@media (prefers-reduced-motion:reduce){.elan-car-track>*{transition:none}.elan-car-drag>.elan-car-track{transition:none!important}}',
+    '@media (prefers-reduced-motion:reduce){.elan-car-track>*{transition:none}}',
     '.elan-float{position:relative;height:0;max-width:none;margin:0;padding:0;overflow:visible;z-index:100}',
     '.elan-float p{position:absolute;top:0;inset-inline-start:16px;width:320px;min-height:90px;max-width:calc(100% - 32px);margin:0;padding:8px;box-sizing:border-box}'
   ].join('\n');
@@ -349,6 +343,7 @@
             var gtext = pick(b.title); if (gtext) { var gt = el('div', 'elan-glass-title'); gt.setAttribute('role', 'heading'); gt.setAttribute('aria-level', '2'); gt.textContent = String(gtext); root.appendChild(gt); }   // the owner's own words, set as text
             var tray = el('div', 'elan-glass-tray'); tray.appendChild(g); root.appendChild(tray);
           } else root.appendChild(g);
+          respace();   // the gap before and after a block is set from what the block leaves empty at its edges: once its cards are in (they come after the rest of the page, so the first spacing saw it empty and left 8px too much under «سحر الخليج»)
         }
         root.style.setProperty('--cols', String(layout === 'row' ? Math.max(1, n) : per));
         if (known) root.setAttribute('data-elan-count', String(n)); else root.removeAttribute('data-elan-count');
@@ -773,18 +768,26 @@
   }
   /* a card the visitor is about to reach has its picture by then: the one in front and two each side (the clones ask for their original's, which may be a whole set away) */
   function wakeAround(list, now) { for (var d = -2; d <= 2; d++) { var nb = list[now + d], src = nb && (nb.__elanOf || nb); if (src && src.__elanPic) showPicture(src); } }
+  /* The carousels are scrollers that snap, exactly as the strips of Notes and Occasions are (owner, 31 Dec 2026, after trying the transform engine of 30 Dec: «سرعة سحب الكارت تقيلة، خليها زي النوتات،
+     سحبها ممتاز»). Nothing but the browser moves the cards: it follows the finger, carries the flick and stops on a card (scroll-snap-stop: always), all off the page's thread. What the page does is done when
+     the track has STOPPED, not while the finger moves (the cards' own sizes and the blur used to be redone on every frame, and a `scrollTo` fought the browser's own snapping: that was the «ذبذبة»):
+       · while it moves: only the stacking order follows the card nearest the middle (a z-index write on the few cards whose turn it is, when that card changes), and the pictures two cards away each side are
+         asked for; nothing else is measured or written;
+       · 90ms after the last scroll event and no finger down (`idle`): the track that ended on a copy is put back one set over (jumpTrack, the same instant move the strips of Notes make), and the card in the
+         middle becomes `.is-active` (its scale, its name under the picture, the dot, and in focus the blur of the others), the sizes gliding for a quarter of a second;
+       · the steps between two cards are as long as a card (focus too: .88 of its width, the sides still tucked behind the middle one), so a swipe of about a card moves ONE card, as in the strips of Notes.
+         There is no clamp, no `rein`, no smooth scroll after the finger goes up: those were the ones pulling the same scroll position as the browser.
+     Dots: one for each card, a tap brings its card (the nearest copy of it) to the middle; a tap on a card at the side does the same; the card in front opens as it always did. In the editor the cards are there
+     once, the paint follows the scroll at once (nobody is swiping there) and a tap selects the card. */
   function wireCarousel(track, dots, box) {
     var edit = !!(window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing'));
-    var real = Array.prototype.slice.call(track.children);
-    if (!edit && real.length >= 2 && typeof MutationObserver === 'function') wireDrag(track, dots, box, real);
-    else wireScroll(track, dots, box);
-  }
-  /* The editor's carousel (and a carousel of one card, which has nothing to turn): the cards once, in a track that scrolls and snaps by itself, as in any scroller; the card whose centre is nearest the middle
-     of the track is the one in front (`.is-active`, `data-elan-active` on the box), a tap on a dot brings its card to the middle (a scroll by the distance between the two centres, so it is the same in a
-     right-to-left track, whose scroll positions are negative). In the editor a tap selects the card, as everywhere else. */
-  function wireScroll(track, dots, box) {
-    var raf = 0, isNear = !lazyOn();
+    var real = Array.prototype.slice.call(track.children), gid = box.getAttribute('data-elan-group-box') || '';
+    var looped = !edit && real.length >= 2 && typeof MutationObserver === 'function';
+    var twins = looped ? makeTwins(track, real) : [];
+    var raf = 0, touching = false, userMoved = false, idleT = 0, keep = null, settledOnce = false, crossed = -1, front = -1, isNear = !lazyOn(), lastW = 0, calm = 0;
+    if (gid && FRONT_OF[gid] != null && real[FRONT_OF[gid]]) keep = real[FRONT_OF[gid]];   // a page painted again (the catalogue finishing a reload under an open page) builds the box anew: the card that was in front is in front again
     function cards() { return Array.prototype.filter.call(track.children, shown); }
+    function per() { var n = cards().length; return looped ? Math.max(1, Math.round(n / 3)) : n; }
     function middle(r) { return r.left + r.width / 2; }
     function nearest(list) {
       var c = middle(track.getBoundingClientRect()), best = 0, bd = Infinity;
@@ -797,184 +800,108 @@
       var by = middle(n.getBoundingClientRect()) - middle(track.getBoundingClientRect());
       try { track.scrollTo({ left: track.scrollLeft + by, behavior: 'smooth' }); } catch (_) { track.scrollLeft += by; }
     }
-    function paint() {
-      var list = cards(), len = list.length, now = len ? nearest(list) : 0;
-      paintDots(dots, len, now, goTo);
-      if (!track.clientWidth) return;   // hidden (the home is under an inner page): every card measures 0 and the first would be "nearest"
-      list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); var z = String(20 - Math.min(19, Math.abs(i - now))); if (c.style.zIndex !== z) c.style.zIndex = z; });
-      Array.prototype.forEach.call(track.children, function (c) { if (list.indexOf(c) === -1) c.classList.remove('is-active'); });
-      box.setAttribute('data-elan-active', String(now));
-      if (isNear) wakeAround(list, now);
+    function pickDot(which) {   // in a loop the card of this dot is there three times: go to the nearest of them
+      userMoved = true;
+      var L = cards(), n = per(), here = nearest(L), best = which, k;
+      for (k = which; k < L.length; k += n) if (Math.abs(k - here) < Math.abs(best - here)) best = k;
+      goTo(best);
     }
-    track.__elanOpen = function () { if (isNear) return; isNear = true; var L = cards(); if (L.length) wakeAround(L, nearest(L)); };
+    /* the nearer to the middle, the nearer to the eye: the sides are tucked BEHIND the one in front */
+    function layers(list, now) { list.forEach(function (c, i) { var z = String(20 - Math.min(19, Math.abs(i - now))); if (c.style.zIndex !== z) c.style.zIndex = z; }); }
+    /* a card the visitor is about to reach has its picture by then: the one in front and two each side (the clones ask for their original's, which may be a whole set away). Only once the carousel is
+       near the window though: a carousel far down the page asked for its front cards (2–4 MB each) at open, the very thing the owner complained of on 20–21 Dec («تحميل الصور على الكروت تقيل في فتح المتصفح») */
+    function wake(list, now) { if (isNear) wakeAround(list, now); }
+    /* near = the watch of the page's pictures (watchPictures) has found the track within a screen or so of the window, the same moment it opens the track's own cards one by one */
+    track.__elanOpen = function () { if (isNear) return; isNear = true; var L = cards(); if (L.length) wake(L, nearest(L)); };
+    /* the card in front: its class, its dot, the box's mark, and the card the page remembers for when the carousel is laid out again */
+    function commit(list, now) {
+      var len = list.length, n = looped ? Math.max(1, Math.round(len / 3)) : len, at = now % n;
+      paintDots(dots, n, at, pickDot);
+      list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); });
+      Array.prototype.forEach.call(track.children, function (c) { if (list.indexOf(c) === -1) c.classList.remove('is-active'); });
+      layers(list, now); crossed = now; front = now;
+      box.setAttribute('data-elan-active', String(at));
+      var f = list[now];
+      if (f && (userMoved || settledOnce)) { keep = f.__elanOf || f; if (gid) FRONT_OF[gid] = real.indexOf(keep); }   // before the first placing the track shows its start, which says nothing about who was in front
+      wake(list, now);
+    }
+    /* the whole paint, at once: the editor (no swipe to spare), a carousel that is hidden or just laid out */
+    function paint() {
+      var list = cards(), len = list.length;
+      if (!len) { paintDots(dots, 0, 0, pickDot); return; }
+      if (!track.clientWidth) {   // hidden (the home is under an inner page): every card measures 0 and the first would be "nearest"; whoever was in front stays in front, and place() puts it back when the track is shown
+        var n0 = looped ? Math.max(1, Math.round(len / 3)) : len; paintDots(dots, n0, front >= 0 ? front % n0 : 0, pickDot); return;
+      }
+      commit(list, nearest(list));
+    }
+    /* a change that should not glide (the first placing, the jump back to the middle set): the sizes are set, not tweened, and the tween is allowed again two frames later */
+    function quiet(fn) {
+      track.classList.add('elan-car-jump'); fn();
+      cancelAnimationFrame(calm); calm = requestAnimationFrame(function () { calm = requestAnimationFrame(function () { track.classList.remove('elan-car-jump'); }); });
+    }
     dots.__elanPaint = paint;
-    track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }, { passive: true });
+    /* the track has stopped: a jump back to the middle set if it ended on a copy, then the card in the middle is the one in front */
+    function idle() {
+      if (touching) { clearTimeout(idleT); idleT = setTimeout(idle, 120); return; }
+      var L = cards(), m = per();
+      if (!track.clientWidth || !L.length) return;
+      var now = nearest(L), to = now;
+      if (looped && L.length >= 3 * m) to = now < m ? now + m : now >= 2 * m ? now - m : now;
+      if (to !== now) jumpTrack(track, middle(L[to].getBoundingClientRect()) - middle(track.getBoundingClientRect()));
+      /* the copy and the card it stands for look alike (both are at rest, small), so the jump shows nothing; the card then grows where the visitor sees it, two frames later, when the tween is allowed again */
+      requestAnimationFrame(function () { requestAnimationFrame(function () { if (!touching) commit(L, to); }); });
+    }
+    track.addEventListener('touchstart', function () { touching = true; userMoved = true; clearTimeout(idleT); }, { passive: true });
+    function lift() { touching = false; clearTimeout(idleT); idleT = setTimeout(idle, 120); }
+    track.addEventListener('touchend', lift, { passive: true }); track.addEventListener('touchcancel', lift, { passive: true });
+    track.addEventListener('wheel', function () { userMoved = true; }, { passive: true });
+    track.addEventListener('scroll', function () {
+      if (looped) {
+        if (!raf) raf = requestAnimationFrame(function () {
+          raf = 0;
+          if (!track.clientWidth) return;
+          var list = cards(), now = list.length ? nearest(list) : 0;
+          if (now === crossed) return;
+          crossed = now; layers(list, now); wake(list, now);
+        });
+        clearTimeout(idleT); idleT = setTimeout(idle, 90);
+      } else if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); });
+    }, { passive: true });
     track.addEventListener('click', function (e) {
       if (window.ELAN_EDITOR_PREVIEW || document.documentElement.classList.contains('elan-editing')) return;
       var c = e.target && e.target.closest ? e.target.closest('.elan-smartcard') : null;
       if (!c || c.parentNode !== track || c.classList.contains('is-active')) return;
       var at = cards().indexOf(c);
       if (at < 0) return;
-      e.preventDefault(); e.stopPropagation(); goTo(at);
+      e.preventDefault(); e.stopPropagation(); userMoved = true; goTo(at);
     }, true);
-    paint();
-  }
-  /* The visitor's carousel: **the cards are moved by a transform, not scrolled** (owner, 30 Dec 2026, after trying the three again on his phone: «عند سحب الكارت بيمرر الكروت ويرجع الكارت اللي عليه دور
-     الظهور» in the first, «ذبذبة وتقيل جدًا جدًا» in the second, «ثقيل جدًا جدًا» in the third). The scroller it replaces had the browser's own snapping, the page's own smooth scroll (to bring a card back after a
-     flick), the loop's jump back to the middle set and a repaint on every scroll event all working on one scroll position, each answering a frame after the other: the cards ran past one and came back, shook,
-     and the page measured fifteen boxes on every frame. Now nothing is measured while the finger moves and only ONE element moves: the track.
-       · The track is not a scroller (`overflow: visible`, clipped by the box) and is moved by `translate3d`, which the compositor does by itself: a finger drags it, a flick or a tap on a dot lets a CSS transition
-         carry it, and the page's own thread is not in the way even if it is busy.
-       · A swipe is ONE card whatever it does: the track follows the finger but never farther than the next card (a drag longer than a card does not pass it, so there is nothing to come back from); when the finger
-         goes up the card is the neighbour on the side it was dragged towards if it was dragged some way (a fifth of a step, 24px at least) or flicked, else the same card.
-       · The place of each card is measured once (offsetLeft: layout, no transform in it) when the track is laid out, so the front card is a number, not a search through rectangles.
-       · The loop is the same three sets of cards, and when a move ends on a copy the track is put one set over, with no transition: the same card in the same place. It is done at the end of the move and again when a
-         finger touches the track (so a swipe that follows quickly always starts on the middle set and has a card on each side).
-       · The cards and the dots are as before: the card in front is `.is-active` (the sides smaller, in focus blurred), a tap on a card at the side brings it to the middle and a tap on the front card opens it. */
-  function wireDrag(track, dots, box, real) {
-    var gid = box.getAttribute('data-elan-group-box') || '', m = real.length, L = [], C = [], W = 0, idx = m, x = 0, anim = false, moveT = 0, jumpRaf = 0, dragging = null, suppress = false, wheelAcc = 0, wheelAt = 0, wheelT = 0, lastW = 0;
-    var isNear = !lazyOn(), twins = makeTwins(track, real);
-    box.classList.add('elan-car-drag');
-    if (gid && FRONT_OF[gid] != null && FRONT_OF[gid] >= 0 && FRONT_OF[gid] < m) idx = m + FRONT_OF[gid];   // a page painted again (the catalogue finishing a reload under an open page) builds the box anew: the card that was in front is in front again
-    function cards() { return Array.prototype.filter.call(track.children, shown); }
-    /* where each card's centre is, in the track's own space: the track is the offsetParent, and offsetLeft has no transform in it, so this is the same whatever the track is doing */
-    function measure() {
-      var w = track.clientWidth;
-      if (!w) return false;   // hidden (the home is under an inner page): keep what was measured
-      L = cards(); W = w; C = L.map(function (n) { return n.offsetLeft + n.offsetWidth / 2; });
-      return L.length > 0;
-    }
-    function tx(i) { return W / 2 - C[Math.max(0, Math.min(C.length - 1, i))]; }   // the translation that puts card i in the middle (the page is right to left, so the next card is the one on the left and the track moves to the right to bring it)
-    function apply(px) { x = px; track.style.transform = 'translate3d(' + px + 'px,0,0)'; }
-    function paint(now) {
-      if (now == null) now = idx;
-      var list = L.length ? L : (L = cards()), at = ((now % m) + m) % m;
-      paintDots(dots, m, at, pickDot);
-      list.forEach(function (c, i) { c.classList.toggle('is-active', i === now); var z = String(20 - Math.min(19, Math.abs(i - now))); if (c.style.zIndex !== z) c.style.zIndex = z; });   // the nearer to the middle, the nearer to the eye: the sides are tucked BEHIND the one in front
-      Array.prototype.forEach.call(track.children, function (c) { if (list.indexOf(c) === -1) c.classList.remove('is-active'); });
-      box.setAttribute('data-elan-active', String(at));
-      if (now === idx && gid) FRONT_OF[gid] = at;
-      if (isNear && now === idx) wakeAround(list, now);
-    }
-    box.__elanOpen = track.__elanOpen = function () { if (isNear) return; isNear = true; if (L.length || measure()) wakeAround(L, idx); };   // the page's picture watch watches the box (see watchTarget)
-    dots.__elanPaint = function () { L = cards(); paint(); };
-    /* put the track on card i without a move: the same picture in the same place, so nothing seems to change */
-    function jumpTo(i) {
-      track.classList.add('elan-car-jump'); track.classList.remove('is-dragging');
-      clearTimeout(moveT); anim = false;
-      idx = i; apply(tx(i)); paint();
-      cancelAnimationFrame(jumpRaf); jumpRaf = requestAnimationFrame(function () { jumpRaf = requestAnimationFrame(function () { track.classList.remove('elan-car-jump'); }); });
-    }
-    function rewrap() {   // the card in front is on one of the copies: the same card on the middle set, with no move
-      if (L.length < 3 * m || (idx >= m && idx < 2 * m)) return;
-      jumpTo(idx < m ? idx + m : idx - m);
-    }
-    function go(i) {
-      if (!measure() && !L.length) return;
-      i = Math.max(0, Math.min(L.length - 1, i)); idx = i;
-      var to = tx(i), dist = Math.abs(to - x);
-      void track.offsetWidth;   // the place the track is at now is committed (its style is read) BEFORE the transition is allowed, or the move would start from an older one
-      track.classList.remove('elan-car-jump'); track.classList.remove('is-dragging');
-      if (dist < 1) { apply(to); paint(); afterMove(); return; }
-      var dur = Math.round(Math.max(200, Math.min(420, 170 + dist * 0.8)));
-      track.style.transitionDuration = dur + 'ms';
-      anim = true; apply(to); paint();
-      clearTimeout(moveT); moveT = setTimeout(afterMove, dur + 80);   // transitionend can fail to come (a hidden track, reduced motion, a move cut short): the timer is the net
-    }
-    function afterMove() { clearTimeout(moveT); anim = false; if (!dragging) rewrap(); }
-    track.addEventListener('transitionend', function (e) { if (e.target === track && e.propertyName === 'transform') afterMove(); });
-    function currentX() { try { var M = window.DOMMatrixReadOnly || window.WebKitCSSMatrix, t = getComputedStyle(track).transform; return t && t !== 'none' ? new M(t).m41 : x; } catch (_) { return x; } }
-    function freeze() {   // a finger on a track that is still moving: it stays where the eye sees it, and the card nearest the middle is the one the next move starts from
-      if (!anim) return;
-      var cur = currentX(); anim = false; clearTimeout(moveT);
-      track.classList.add('is-dragging'); apply(cur);
-      var best = idx, bd = Infinity; C.forEach(function (_, i) { var d = Math.abs(tx(i) - cur); if (d < bd) { bd = d; best = i; } });
-      idx = best; paint();
-    }
-    function pickDot(which) {   // in a loop the card of this dot is there three times: go to the nearest of them
-      freeze(); measure();
-      var best = which, k;
-      for (k = which; k < L.length; k += m) if (Math.abs(k - idx) < Math.abs(best - idx)) best = k;
-      go(best);
-    }
-    function neighbor(sign) { return idx + ((tx(idx + 1) - tx(idx)) * sign > 0 ? 1 : -1); }   // the card the track brings to the middle when it moves `sign` (+ to the right, − to the left)
-    track.addEventListener('pointerdown', function (e) {
-      if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      freeze(); if (!measure()) return; rewrap();
-      var s = tx(idx + 1) - tx(idx);
-      dragging = { id: e.pointerId, x0: e.clientX, y0: e.clientY, base: x, on: false, dx: 0, raf: 0, step: Math.abs(s) || 1, prov: idx, s: [{ t: e.timeStamp, x: e.clientX }] };
-    });
-    track.addEventListener('pointermove', function (e) {
-      var d = dragging; if (!d || e.pointerId !== d.id) return;
-      var dx = e.clientX - d.x0;
-      if (!d.on) {
-        var dy = e.clientY - d.y0;
-        if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
-        if (Math.abs(dy) > Math.abs(dx)) { dragging = null; return; }   // up or down: the page scrolls (touch-action leaves that to it)
-        d.on = true; d.x0 = e.clientX; dx = 0;
-        try { track.setPointerCapture(e.pointerId); } catch (_) { /* a mouse that left the window */ }
-        track.classList.add('is-dragging'); clearTimeout(moveT);
-      }
-      d.s.push({ t: e.timeStamp, x: e.clientX }); if (d.s.length > 8) d.s.shift();
-      d.dx = Math.max(-d.step, Math.min(d.step, dx));   // never farther than the next card: one swipe is one card
-      if (!d.raf) d.raf = requestAnimationFrame(function () {
-        d.raf = 0; if (dragging !== d) return;
-        apply(d.base + d.dx);
-        var p = Math.abs(d.dx) >= d.step * 0.5 ? neighbor(d.dx > 0 ? 1 : -1) : idx;   // past the half of a step the next card is the one in front (a class change; the sizes glide by themselves)
-        if (p !== d.prov) { d.prov = p; paint(p); }
+    if (looped) {
+      /* the copies follow their originals (the words, the picture, the size the page gives them later) */
+      var watch = new MutationObserver(function (recs) {
+        var deep = recs.some(function (r) { return r.type !== 'attributes' || real.indexOf(r.target) === -1; });
+        twins.forEach(function (c) { mirrorTwin(c, deep); });
       });
-    });
-    function release(e, cancelled) {
-      var d = dragging; if (!d || (e && e.pointerId !== d.id)) return;
-      dragging = null; cancelAnimationFrame(d.raf); d.raf = 0;
-      try { track.releasePointerCapture(d.id); } catch (_) { /* already let go */ }
-      if (!d.on) return;
-      suppress = true; setTimeout(function () { suppress = false; }, 40);   // the tap that a mouse makes at the end of a drag is not a tap on a card
-      var last = d.s[d.s.length - 1], first = d.s[0], k;
-      for (k = 0; k < d.s.length; k++) if (last.t - d.s[k].t <= 120) { first = d.s[k]; break; }
-      var v = last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0, dx = d.dx, to = idx;
-      apply(d.base + dx);
-      if (!cancelled && (Math.abs(dx) >= Math.max(24, d.step * 0.2) || (Math.abs(v) > 0.35 && Math.abs(dx) > 10))) to = neighbor((dx || v) > 0 ? 1 : -1);
-      go(to);
+      real.forEach(function (o) { watch.observe(o, { attributes: true, childList: true, subtree: true, characterData: true }); });
+      /* The card the visitor is on is the one that stays in the middle whenever the track is laid out again (owner, 28 Dec 2026: «بالضغط على الكارت وبعدها الخروج والرجوع بتكون الكروت كلها مقاس واحد
+         متساوي ونفس الكارت لا يقبل الضغط والفتح»): a page opened over the home takes the home out of the layout (display:none), a hidden track forgets where it was scrolled to and shows from its start
+         when it is back, with nothing to say which card is in front. The track tells us when it is laid out (ResizeObserver, 0 wide → wide); the card remembered by commit() is put back in the middle
+         (its copy in the middle set of the three) and made the one in front. */
+      var place = function () {
+        if (touching) return;
+        var L = cards(), m = per();
+        if (!track.clientWidth || L.length < 3 * m || !L[m].getBoundingClientRect().width) return;
+        var k = keep ? real.indexOf(keep) : -1, to = m + Math.max(0, k), target = L[to] || L[m];
+        quiet(function () {
+          var by = middle(target.getBoundingClientRect()) - middle(track.getBoundingClientRect());
+          if (Math.abs(by) > 1) { try { track.scrollTo({ left: track.scrollLeft + by, behavior: 'instant' }); } catch (_) { track.scrollLeft += by; } }
+          settledOnce = true; lastW = track.clientWidth;
+          commit(L, L[to] ? to : m);
+        });
+      };
+      if (typeof ResizeObserver === 'function') { try { new ResizeObserver(function () { if (track.clientWidth && track.clientWidth !== lastW) place(); }).observe(track); } catch (_) { /* the frames below still place it */ } }
+      requestAnimationFrame(function () { place(); requestAnimationFrame(place); });
     }
-    track.addEventListener('pointerup', function (e) { release(e, false); });
-    track.addEventListener('pointercancel', function (e) { release(e, true); });
-    track.addEventListener('lostpointercapture', function (e) { if (e.target === track) release(e, true); });   // (a touch is held by the card it began on; handing it to the track makes the card lose it, and that event comes up to here too)
-    track.addEventListener('dragstart', function (e) { e.preventDefault(); });
-    track.addEventListener('wheel', function (e) {   // a trackpad's sideways swipe: one card for each
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      wheelAcc += e.deltaX; clearTimeout(wheelT); wheelT = setTimeout(function () { wheelAcc = 0; }, 160);
-      var now = Date.now();
-      if (Math.abs(wheelAcc) < 50 || now - wheelAt < 380) return;
-      wheelAt = now; var sign = wheelAcc > 0 ? -1 : 1; wheelAcc = 0;
-      freeze(); if (!measure()) return; rewrap(); go(neighbor(sign));
-    }, { passive: false });
-    track.addEventListener('click', function (e) {
-      if (suppress) { e.preventDefault(); e.stopPropagation(); return; }
-      var c = e.target && e.target.closest ? e.target.closest('.elan-smartcard') : null;
-      if (!c || c.parentNode !== track) return;
-      if (!L.length) measure();
-      var at = L.indexOf(c);
-      if (at < 0 || at === idx) return;   // the card in front opens as it always did
-      e.preventDefault(); e.stopPropagation(); go(at);
-    }, true);
-    /* the copies follow their originals (the words, the picture, the size the page gives them later) */
-    var watch = new MutationObserver(function (recs) {
-      var deep = recs.some(function (r) { return r.type !== 'attributes' || real.indexOf(r.target) === -1; });
-      twins.forEach(function (c) { mirrorTwin(c, deep); });
-    });
-    real.forEach(function (o) { watch.observe(o, { attributes: true, childList: true, subtree: true, characterData: true }); });
-    /* laid out (the first time, after the page was hidden under an inner page, a window turned): the card in front is put in the middle, wherever the track was left */
-    function place() {
-      if (dragging && dragging.on) return;
-      if (!measure()) return;
-      lastW = W; if (idx < m || idx >= 2 * m) idx = idx < m ? idx + m : idx - m;
-      jumpTo(Math.max(0, Math.min(L.length - 1, idx)));
-    }
-    if (typeof ResizeObserver === 'function') { try { new ResizeObserver(function () { if (track.clientWidth && track.clientWidth !== lastW) place(); }).observe(track); } catch (_) { /* the frames below still place it */ } }
-    place(); paint();
-    requestAnimationFrame(function () { place(); requestAnimationFrame(place); });
+    paint();
   }
   /* The strips of Notes and Occasions loop the same way (owner, 23 Dec 2026: «الشريط مش يقف عند آخر كارت لكن يرجع يجيب من الأول، ودائمًا الكارت الأساسي في المنتصف وجزء من السابق والتالي»): the
      visitor starts on the real first card with copies of the set on both sides (so there is no blank before the first card or after the last), and a swipe that has gone into a copy is put
@@ -1299,7 +1226,6 @@
   function watchTarget(el) {
     for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
       var ox = getComputedStyle(p).overflowX;
-      if (p.classList.contains('elan-car-track') && p.parentNode && p.parentNode.classList && p.parentNode.classList.contains('elan-car-drag')) return p.parentNode;   // a visitor's carousel: the track is moved by a transform and is far off the window half the time (the browser would say it is not on screen), so what is watched is its box, which stays
       if (ox === 'auto' || ox === 'scroll') return p;
     }
     return el;

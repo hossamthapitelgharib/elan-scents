@@ -1015,7 +1015,7 @@ html:not(.elan-editing) .card.brandc:not(.nw) { margin-bottom: 40px; }
    The gap between the card of Masterpieces and the strip of perfumes under it is 10px (the strip's own top padding). The owner asked for that one measure everywhere a card, a title or an arrow is
    followed by a strip: «سحر الخليج بين يديك» ↔ its oval arrow ↔ the strip under it, «وصل حديثًا» ↔ its arrow ↔ its strip, the card «للجنسين» ↔ the strip under it, the occasions card ↔ the strip under it.
    It is this one variable: the strip's top padding, the arrow's margin above and below, and (design-layer.js, spaceRows) the gap before a strip of perfumes that follows #intro, #cats or #occ. */
-:root { --elan-near-gap: 10px; --title-tail: 11px; --name-ink: 6px; }
+:root { --elan-near-gap: 10px; --title-tail: 11px; }
 #main > section > .sub { margin: var(--elan-near-gap) auto 0; }
 /* The h3 of a section carries an invisible block under its text (h3:after, 2px + 9px of margin, kept so no spacing moved when the gold line was removed), and the h2 of «سحر الخليج» does not.
    So from the text of «وصل حديثًا» to its arrow there were 22px and from the text of «سحر الخليج» to its own 11px (owner, 14 Dec 2026: «اجعل المسافة بين وصل حديثا والسهم… كما هي»):
@@ -1280,10 +1280,10 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
 #view .taxo-occ .card.art small,
 #view .taxo-occ .card.art .st { text-shadow: 0 1px 3px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .35) !important; }
 
-/* ---------- Notes and Occasions: the cards carry no writing, the name of the card under the title shows above it (owner, 12 Dec 2026) ----------
+/* ---------- Notes and Occasions: the cards carry no writing, the name of the card in the middle shows under the strip with dots for the swipe (owner, 12 Dec 2026; moved under the cards 31 Dec) ----------
    «عايز تحذف الكتابة من على كروت النوتات وكروت المناسبات… لما أحرّك الشريط كل كارت يجي تحت جملة «إبداعات سبقت حضورها» (أو «لكل لحظة حكاية») يظهر اسم الكارت تحت الجملة وفوق الكارت».
    On the home page the name, the line of words and «استعرض» are not drawn on the cards of #notes and #occ (visually hidden, so a screen reader still reads them: the same as the Categories cards, 22 Nov);
-   app-core.js (nameStrips) writes the name of the card nearest the middle of the strip into .strip-name between the title and the strip and changes it as the strip scrolls. The pages of Notes and of Occasions
+   app-core.js (nameStrips) writes the name of the card nearest the middle of the strip into .strip-name under the strip (and lights the dot of that card in .strip-dots) and changes it as the strip scrolls. The pages of Notes and of Occasions
    (#view .taxo-*) are a grid of many cards with no title to carry a name, so their cards keep theirs. The label keeps its line even while empty, so nothing below it moves when the name changes. */
 #notes .strip .card h4,
 #notes .strip .card small,
@@ -1303,8 +1303,9 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
   border: 0 !important;
 }
 .strip-name {
-  /* The name sits under the title as the arrow of «سحر الخليج» sits under its own: the tail of the h3 and the blank above the letters (--name-ink, the average of the names) come off the margin */
-  margin: calc(var(--elan-near-gap) - var(--title-tail) - var(--name-ink)) auto 0;
+  /* The name sits UNDER the card (owner, 31 Dec 2026: «خلي النوتات والمناسبات اسم الكارت تحتها»; it was above the strip under the title from 12 Dec): the strip keeps its 12px of room under the cards
+     (`#main > section .strip`), so the name starts there. The line keeps its height even while empty, so nothing below it moves when the name changes. */
+  margin: 0 auto;
   min-height: 26px;
   line-height: 26px;
   text-align: center;
@@ -1316,6 +1317,30 @@ html.elan-editing #main > section.elan-nodata { display: block; opacity: .45; ou
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The dots under the name show where the swipe is: one for each card, the lit one is the card in the middle, a tap on one brings its card (owner, 31 Dec 2026: «واعمل نقط مبين السحب»; the same dots as the carousels).
+   The 12px under them are the room under the last card of every other section, so the way to the next title is the usual one measured from the dots. */
+.strip-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 8px;
+  margin: 4px 0 12px;
+}
+.strip-dots[hidden] { display: none; }
+.strip-dot {
+  width: 8px;
+  height: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(138, 94, 12, .28);
+  cursor: pointer;
+  transition: background-color .2s, width .2s, border-radius .2s;
+}
+.strip-dot[aria-current="true"] { width: 22px; border-radius: 4px; background: #c8962a; }
 /* One swipe = one card (owner, 14 Dec 2026: «عايز اسحب شريط الكروت يمين فالكارت يفرمل ويقف تحت العنوان وفوق الكارت اسمه… ٥ سحبات لعرض الـ٥ كروت»): the strip stops on a card, in the middle of the
    strip (under the title and the name), and never runs past it (stop: always). app-core.js (nameStrips) writes --strip-pad = half of what is left of the strip beside one card, so the first and the last card can
    reach the middle too. The perfume strips keep their free scroll (owner, 13 Dec: «ممتازة»). */

@@ -72,7 +72,7 @@ test('the brand pages: every swipe, short or long, slow or quick, turns exactly 
 });
 
 for (const id of ['notes', 'occ']) {
-  test('«' + id + '»: the strip stops on a card in the middle, under the title, one card for each swipe, and the name above it is the name of that card', async () => {
+  test('«' + id + '»: the strip stops on a card in the middle, under the title, one card for each swipe, and the name under it is the name of that card', async () => {
     const { context, page, errors } = await visit();
     try {
       await page.evaluate(() => document.querySelectorAll('#main section.elan-nodata').forEach((s) => s.classList.remove('elan-nodata')));
@@ -92,7 +92,7 @@ for (const id of ['notes', 'occ']) {
       const first = await read();
       assert.ok(first.n >= 4, 'the strip has cards (' + first.n + ')');
       assert.equal(first.k, 0, 'it starts on the first card'); assert.ok(Math.abs(first.off) <= 2, 'which is in the middle of the strip, under the title (' + first.off + 'px off)');
-      assert.ok(first.name.length > 0, 'and its name is above it');
+      assert.ok(first.name.length > 0, 'and its name is under it (owner, 31 Dec: under the card, no more under the title)');
       let prev = first;
       /* swipes of 120, 200 and 250px (the finger moving right: the next card): one card each, and a card that is in the middle every time */
       for (const [dx, steps, gap] of [[120, 8, 16], [200, 8, 8], [250, 6, 4]]) {
@@ -100,7 +100,7 @@ for (const id of ['notes', 'occ']) {
         const now = await H.settled(page, (s) => { const e = document.querySelector(s); return { at: Math.round(e.scrollLeft) }; }, sel).then(() => read());
         assert.equal(now.k, prev.k + 1, 'a swipe of ' + dx + 'px moved exactly one card: ' + prev.k + ' -> ' + now.k);
         assert.ok(Math.abs(now.off) <= 2, 'and it stopped with that card in the middle (' + now.off + 'px off)');
-        assert.notEqual(now.name, prev.name, 'and the name above it changed to its own');
+        assert.notEqual(now.name, prev.name, 'and the name under it changed to its own');
         prev = now;
       }
       /* and back: one card each */

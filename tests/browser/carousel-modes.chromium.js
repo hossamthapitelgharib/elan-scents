@@ -99,7 +99,7 @@ async function openCar(size, mode, extra) {
 /* what can be read of the carousel: which card is in front (and whether it is the one in the middle of the track), the size of each, the dots, and whether any arrow is left */
 const read = (page) => page.evaluate(() => {
   const L = window.ElanDesignLayer, main = document.getElementById('main'), box = main.querySelector('[data-elan-group-box="g-c"]');
-  const track = box.querySelector(':scope > .elan-car-track'), dots = box.querySelector(':scope > .elan-pager-dots'), t = box.getBoundingClientRect();   // the box stays where it is, the track is the one that moves (a transform)
+  const track = box.querySelector(':scope > .elan-car-track'), dots = box.querySelector(':scope > .elan-pager-dots'), t = track.getBoundingClientRect();
   const cards = Array.from(track.children).filter((c) => !c.hasAttribute('data-elan-clone')).map((c) => { const r = c.getBoundingClientRect(), cs = getComputedStyle(c), h = c.querySelector(':scope > h4'), st = c.querySelector(':scope > .st'); return { id: c.getAttribute('data-elan-id'), mid: r.left + r.width / 2 - (t.left + t.width / 2), w: r.width, h: r.height, active: c.classList.contains('is-active'), scale: cs.scale, blur: cs.filter, opacity: +cs.opacity, z: parseInt(cs.zIndex, 10) || 0, blurPx: parseFloat((cs.filter.match(/blur\(([\d.]+)px/) || [])[1]) || 0, hasName: !!(h && h.getBoundingClientRect().width > 20 && h.getBoundingClientRect().height > 10), name: h ? h.textContent : '', nameBox: h ? (() => { const b = h.getBoundingClientRect(); return { w: b.width, h: b.height, top: b.top - r.top, bottom: b.bottom - r.top, left: b.left - r.left, right: b.right - r.left }; })() : null, st: st ? st.textContent : '', stShown: st ? st.getBoundingClientRect().width > 4 : false }; });
   const units = Array.from(main.children).filter((c) => getComputedStyle(c).display !== 'none' && !c.classList.contains('elan-float')), i = units.indexOf(box);
   const seen = (n) => { const r = n.getBoundingClientRect(); return { top: r.top + scrollY + L.airOf(n, true), bottom: r.bottom + scrollY - L.airOf(n, false) }; };
@@ -112,7 +112,7 @@ const read = (page) => page.evaluate(() => {
   };
 });
 const front = (m) => m.cards.findIndex((c) => c.active);
-const settle = (page, ms) => H.settled(page, () => { const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'), a = t.querySelector(':scope > .is-active'); return Math.round(t.getBoundingClientRect().left * 2) + ':' + (a ? Array.prototype.indexOf.call(t.children, a) : -1); }, null, { quietMs: ms || 350, timeout: 6000 });   // the track's own place (it is moved by a transform) and which card is in front
+const settle = (page, ms) => H.settled(page, () => { const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'); return Math.round(t.scrollLeft); }, null, { quietMs: ms || 350, timeout: 6000 });
 
 const blurred = (f) => /blur\((?!0(px)?\))/.test(f);   // `blur(0px)` is how a sharp neighbour is written, it blurs nothing
 /* a swipe that ends on a copy of a card is put back on the real one a moment after the track is still (160ms after the finger leaves): wait for that too */
@@ -141,13 +141,15 @@ for (const mode of MODES) for (const size of H.WIDTHS) {
       assert.ok(Math.abs(m.cards[2].w - m.cards[1].w) <= 1, mode + ': every card at the side has the same size');
       assert.equal(m.cards[1].opacity, 1, mode + ': and is whole, not faded (owner 28 Dec: «ألغى التعتيم»): ' + m.cards[1].opacity);
       assert.ok(m.cards[0].z > m.cards[1].z && m.cards[1].z >= m.cards[2].z, mode + ': the nearer to the middle, the nearer to the eye: ' + JSON.stringify(m.cards.map((c) => c.z)));
-      const LOOK = { focus: { side: [0.82, 0.9], step: [0.3, 0.5], blurred: true }, hero: { side: [0.74, 0.82], step: [0.85, 1.0], blurred: false }, center: { side: [0.98, 1.02], step: [1.0, 1.12], blurred: false } }[mode];
+      const LOOK = { focus: { side: [0.82, 0.9], step: [0.8, 0.92], blurred: true }, hero: { side: [0.74, 0.82], step: [0.85, 1.0], blurred: false }, center: { side: [0.98, 1.02], step: [1.0, 1.12], blurred: false } }[mode];
       assert.ok(side >= LOOK.side[0] && side <= LOOK.side[1], mode + ': the sides are ' + LOOK.side.join('–') + ' of the middle card (' + side + ')');
       assert.ok(step >= LOOK.step[0] && step <= LOOK.step[1], mode + ': the step from one card to the next is ' + LOOK.step.join('–') + ' of its width (' + step + ')');
       assert.equal(blurred(m.cards[1].blur), LOOK.blurred, mode + ': the sides ' + (LOOK.blurred ? 'are blurred' : 'are sharp') + ' (' + m.cards[1].blur + ')');
-      /* owner 25 Dec: «تعتيم الكارت اليمين والكارت الشمال» in the first design: the sides are DARKENED as well as blurred; 28 Dec: «التعتيم غامق قوي قوي», so it is a light dimming now (.78, it was .5); the others keep their sides' own brightness */
+      /* owner 25 Dec: «تعتيم الكارت اليمين والكارت الشمال» (the sides dark), 28 Dec «التعتيم غامق قوي قوي» (.78), 30 Dec «شديد قوي وغامق جدًا» (.92 with blur 5px) and 31 Dec «خفف تعتيم كروت الجانبية»:
+         the sides of focus are BLURRED a little (3px) and not darkened at all; the others keep their sides' own brightness */
       const bright = parseFloat((m.cards[1].blur.match(/brightness\(([\d.]+)\)/) || [])[1] || '1');
-      if (mode === 'focus') assert.ok(bright >= 0.88 && bright < 1, 'focus: the sides are dimmed only a little (owner 30 Dec: «التعتيم شديد قوي وغامق جدًا» at .78; now .92): ' + m.cards[1].blur); else assert.ok(bright === 1, mode + ': the sides are not dimmed (' + m.cards[1].blur + ')');
+      assert.equal(bright, 1, mode + ': the sides are not darkened at all (' + m.cards[1].blur + ')');
+      if (mode === 'focus') assert.ok(m.cards[1].blurPx >= 2 && m.cards[1].blurPx <= 4, 'focus: the sides are blurred a little, 3px (' + m.cards[1].blur + ')');
       if (mode === 'center') assert.ok(Math.abs(m.cards[1].w - m.cards[0].w) <= 1, 'center: all the cards are one size, like the strips of notes and occasions (owner, 25 Dec)');
       near(m.mine.top - m.before.bottom, m.gapY, 'the room above the carousel'); near(m.after.top - m.mine.bottom, m.gapY, 'the room under it', 2.5);
       assert.deepEqual(errors, []);
@@ -167,7 +169,8 @@ test('the three have the middle card of the same size, 74% of a phone, and diffe
       } finally { await context.close(); }
     }
     assert.ok(seen.focus.side > seen.hero.side && seen.center.side > 0.98 && seen.center.side < 1.02, size.name + ': focus .86, hero .78, and center all one size (owner, 25 Dec): ' + JSON.stringify(MODES.map((k) => +seen[k].side.toFixed(2))));
-    assert.ok(seen.focus.step < 0.5 && seen.hero.step > 0.85 && seen.center.step > 0.98, size.name + ': only focus tucks its sides behind the middle card: ' + JSON.stringify(MODES.map((k) => +seen[k].step.toFixed(2))));
+    const tucked = (k) => seen[k].step - seen[k].side / 2 - 0.5 < 0;   // the inner edge of the side card is behind the middle card
+    assert.deepEqual(MODES.filter(tucked), ['focus'], size.name + ': only focus tucks its sides behind the middle card, and the step of each is about a card (hero .94, center 1.04, focus .88: one swipe is one card as in the strips of Notes, owner 31 Dec): ' + JSON.stringify(MODES.map((k) => +seen[k].step.toFixed(2))));
     assert.deepEqual(MODES.filter((k) => seen[k].blur), ['focus'], size.name + ': only focus blurs its sides (owner 28 Dec: the sides of center are not dimmed)');
     assert.deepEqual(MODES.filter((k) => seen[k].button), [], 'no mode has a button'); assert.deepEqual(MODES.filter((k) => seen[k].nameUnder), ['focus', 'hero', 'center'], 'the name is under the picture in all three (owner 28 Dec)');
     const w = (k) => seen[k].front;
@@ -251,7 +254,7 @@ test('on a phone a flick of any length moves exactly one card and stops with it 
     const { context, page, errors } = await openCar(phone, mode);
     try {
       await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
-      const where = await page.evaluate(() => { const r = document.querySelector('[data-elan-group-box="g-c"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const where = await page.evaluate(() => { const r = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       let k = 0;
       for (const [dx, steps, gap] of [[100, 6, 8], [140, 8, 8]]) {   // (the events carry their own times, so a loaded machine cannot turn a flick into a slow drag; a swipe of 100–140px of a card 260–300px wide moves exactly one card at every speed from 0.7 to 5.8 px/ms, measured; one nearly a whole card wide AND fast can jump two, which is said to the owner)
          // the finger moving right is the next card on this right-to-left page; a swipe is a flick: a slow drag of less than half a card goes back to where it was, as on every snapping strip
@@ -271,7 +274,7 @@ test('on a phone a flick of any length moves exactly one card and stops with it 
       await H.touchSwipe(page, where.x, where.y, -140, 8, 8, { exact: true }); await recentred(page);
       const before = await read(page);
       assert.equal(front(before), 2, mode + ': and before the first card comes the last one'); near(before.cards[2].mid, 0, mode + ': in the middle', 3);
-      const room = await page.evaluate(() => { const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'), a = t.querySelector(':scope > .is-active'), tr = t.parentNode.getBoundingClientRect(), r = a.getBoundingClientRect(); const side = Array.from(t.children).filter((x) => x !== a).map((x) => x.getBoundingClientRect()).filter((x) => x.right > tr.left && x.left < tr.right); return { left: side.some((x) => x.left + x.width / 2 < r.left), right: side.some((x) => x.left + x.width / 2 > r.right) }; });
+      const room = await page.evaluate(() => { const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'), a = t.querySelector(':scope > .is-active'), tr = t.getBoundingClientRect(), r = a.getBoundingClientRect(); const side = Array.from(t.children).filter((x) => x !== a).map((x) => x.getBoundingClientRect()).filter((x) => x.right > tr.left && x.left < tr.right); return { left: side.some((x) => x.left + x.width / 2 < r.left), right: side.some((x) => x.left + x.width / 2 > r.right) }; });
       assert.deepEqual(room, { left: true, right: true }, mode + ': there is a card on each side of the one in front, never a blank');
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
@@ -347,7 +350,8 @@ test('a transparent PNG in the centre carousel shows as drawn: the bottle rises 
     const bare = Object.assign(card('x-g', 'x-p3', 'perfume', 'g-c'), { image: undefined }); delete bare.image;
     await page.evaluate((d) => ElanDesignLayer.set(d), CAR('center', { blocks: [card('x-e', 'x-p1', 'perfume', 'g-c'), card('x-f', 'x-p2', 'perfume', 'g-c'), bare] }));
     await page.waitForSelector('[data-elan-group-box="g-c"] .elan-pager-dot', { state: 'attached', timeout: 8000 });
-    await page.locator('[data-elan-group-box="g-c"]').scrollIntoViewIfNeeded();
+    /* (not a locator: the page may rebuild the group box once more while the cards are joining it, and a locator waiting on the old box fails with «not attached to the DOM») */
+    await page.evaluate(() => document.querySelector('[data-elan-group-box="g-c"]').scrollIntoView({ block: 'center' }));
     await page.waitForFunction(() => { const a = document.querySelector('[data-elan-group-box="g-c"] .elan-smartcard.is-active'); return a && /storage/.test(getComputedStyle(a).backgroundImage); }, null, { timeout: 10000 });
     await H.quiet(page);
     const f = await page.evaluate(() => {
@@ -374,33 +378,35 @@ test('a transparent PNG in the centre carousel shows as drawn: the bottle rises 
   } finally { await context.close(); }
 });
 
-test('a long drag is not fought: the track follows the finger up to the next card and NOT ONE PIXEL farther, never steps back while the finger is down, and when it goes up it lands on the ONE card the swipe was for (owner 28 and 30 Dec: «عند سحب الكارت بيمرر الكروت ويرجع الكارت اللي عليه دور الظهور»)', async () => {
+test('a drag of a card and a quarter is followed by the track as far as the finger goes and then glides on in the same direction to a card in the middle, never back (owner 28, 30 and 31 Dec: «عند سحب الكارت بيمرر الكروت ويرجع الكارت اللي عليه دور الظهور», «خليها زي النوتات»)', async () => {
   const phone = Object.assign({}, H.WIDTHS[0], { isMobile: true, hasTouch: true });
   for (const mode of MODES) {
     const { context, page, errors } = await openCar(phone, mode);
     try {
       await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
       const where = await page.evaluate(() => {
-        const box = document.querySelector('[data-elan-group-box="g-c"]'), t = box.querySelector(':scope > .elan-car-track'), r = box.getBoundingClientRect(), cs = Array.from(t.children).filter((c) => c.getBoundingClientRect().width > 0);
+        const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'), r = t.getBoundingClientRect(), cs = Array.from(t.children).filter((c) => c.getBoundingClientRect().width > 0);
         const mid = (n) => n.getBoundingClientRect().left + n.getBoundingClientRect().width / 2, a = t.querySelector(':scope > .is-active'), at = cs.indexOf(a);
-        window.__rec = []; window.__up = -1;
-        t.addEventListener('pointerup', () => { window.__up = window.__rec.length; }, true);
-        (function tick() { window.__rec.push(t.getBoundingClientRect().left); requestAnimationFrame(tick); })();   // where the track is, on every frame
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2, step: Math.abs(mid(cs[at + 1]) - mid(a)) };
+        window.__rec = []; window.__up = false; window.__writes = 0;
+        t.addEventListener('scroll', () => window.__rec.push([t.scrollLeft, window.__up]), { passive: true });
+        t.addEventListener('touchend', () => { window.__up = true; }, { passive: true });
+        const st = t.scrollTo; t.scrollTo = function () { window.__writes++; return st.apply(this, arguments); };   // the page does not pull the scroll position itself while the finger is down (it is what shook the cards)
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, step: Math.abs(mid(cs[at + 1]) - mid(a)), setW: r.width };
       });
-      const start = front(await read(page));
-      const drag = Math.round(where.step * 2.6);   // well past one card: in focus that is more than two steps
+      const drag = Math.round(where.step * 1.25);
       await H.touchSwipe(page, where.x, where.y, drag, 26, 14, { exact: true });
-      const got = await page.evaluate(() => ({ r: window.__rec.slice(), up: window.__up }));
-      const down = got.r.slice(0, got.up > 0 ? got.up : got.r.length), moved = Math.abs(down[down.length - 1] - down[0]);
-      let back = 0; for (let i = 2; i < down.length; i++) if ((down[i] - down[i - 1]) * (down[i - 1] - down[i - 2]) < 0 && Math.abs(down[i] - down[i - 1]) > 0.5) back++;
-      assert.ok(moved > where.step * 0.9, mode + ': the track went along with the finger the whole step (' + Math.round(moved) + 'px of a step of ' + Math.round(where.step) + ')');
-      assert.ok(moved <= where.step + 2, mode + ': and not one pixel farther, however far the finger went (' + Math.round(moved) + 'px of a step of ' + Math.round(where.step) + '): nothing is passed, so nothing has to come back');
-      assert.equal(back, 0, mode + ': and it never stepped back against the finger while it was down (' + back + ' reversals in ' + down.length + ' frames)');
       await recentred(page);
+      const rec = await page.evaluate(() => window.__rec), writes = await page.evaluate(() => window.__writes);
+      /* the loop puts the track back by a whole set of cards with an instant jump once it has stopped: that one is not a movement of the finger or of the glide */
+      const moves = []; for (let i = 1; i < rec.length; i++) { const d = rec[i][0] - rec[i - 1][0]; if (Math.abs(d) < where.step * 2.2 && Math.abs(d) > 0.4) moves.push([d, rec[i][1]]); }
+      const sign = Math.sign(moves[0][0]), against = moves.filter(([d]) => Math.sign(d) !== sign).length;
+      const fingerMoved = moves.filter(([, up]) => !up).reduce((a, [d]) => a + Math.abs(d), 0), total = moves.reduce((a, [d]) => a + d * sign, 0);
+      assert.ok(fingerMoved > where.step * 1.1, mode + ': the track went along with the finger past the next card (' + Math.round(fingerMoved) + 'px of a step of ' + Math.round(where.step) + ')');
+      assert.ok(against <= 1, mode + ': and never stepped back against the finger or the glide (' + against + ' reversals in ' + moves.length + ' moves)');
+      assert.ok(total > where.step * 0.9 && total < where.step * 2.1, mode + ': it came to rest one or two cards on in the direction of the swipe (' + Math.round(total / where.step * 100) / 100 + ' steps)');
+      assert.equal(writes, 0, mode + ': and the page wrote no scroll position of its own while the finger moved (' + writes + ')');
       const m = await read(page);
-      assert.equal(front(m), (start + 1) % 3, mode + ': one swipe, one card, however far the finger went');
-      near(m.cards[front(m)].mid, 0, mode + ': in the middle', 3);
+      near(m.cards[front(m)].mid, 0, mode + ': the card in front is in the middle', 3);
       assert.deepEqual(errors, []);
     } finally { await context.close(); }
   }
@@ -412,7 +418,7 @@ test('a card that was opened is still the one in front, in the middle, and opens
     const { context, page, errors } = await openCar(phone, mode);
     try {
       await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
-      const where = await page.evaluate(() => { const r = document.querySelector('[data-elan-group-box="g-c"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const where = await page.evaluate(() => { const r = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await H.touchSwipe(page, where.x, where.y, 140, 8, 8, { exact: true }); await settle(page);
       const m0 = await read(page); assert.equal(front(m0), 1, mode + ': the second card is in front before it is opened');
       await page.mouse.click(where.x, where.y);

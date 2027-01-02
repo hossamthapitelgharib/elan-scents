@@ -65,7 +65,7 @@ for (const size of H.WIDTHS) {
         const here = a.cards[a.at], sides = [a.cards[a.at - 1], a.cards[a.at + 1]].map((c) => ({ c, onLeft: c.right <= here.left + 1 }));
         assert.deepEqual(sides.map((s) => s.onLeft).sort(), [false, true], 'one card on each side of it');
         sides.forEach((s) => assert.ok(s.onLeft ? s.c.right > 2 : s.c.left < a.strip.w - 2, 'part of the ' + (s.onLeft ? 'left' : 'right') + ' neighbour is on show: ' + JSON.stringify([s.c, here, a.strip])));
-        assert.equal(a.label, a.cards[a.at].name, 'the name above the strip is the name of the card in the middle');
+        assert.equal(a.label, a.cards[a.at].name, 'the name under the strip is the name of the card in the middle');
         const m = await page.evaluate((id) => {
           const strip = document.querySelector('#' + id + ' .strip'), copies = Array.from(strip.querySelectorAll('[data-elan-clone]')), real = Array.from(strip.querySelectorAll('.card:not([data-elan-clone])'));
           const ids = (n) => [n].concat(Array.from(n.querySelectorAll('*'))).filter((x) => Array.from(x.attributes).some((at) => at.name.indexOf('data-elan-') === 0 && at.name !== 'data-elan-clone')).length;
@@ -93,7 +93,7 @@ for (const size of H.WIDTHS) {
         let b = await look(page, sec);
         assert.equal(b.at, n, 'put back on the real first card');
         assert.equal(b.cards[b.at].name, first, 'after the last card comes the first');
-        assert.equal(b.label, first, 'and the name above the strip says so');
+        assert.equal(b.label, first, 'and the name under the strip says so');
         await bring(page, sec, n - 1);       // the copy of the last card that stands before the first
         await recentred(page, sec);
         b = await look(page, sec);
@@ -148,7 +148,7 @@ test('a real swipe past the last card of #occ goes on to the first, one card per
       await recentred(page, 'occ');
       const b = await look(page, 'occ');
       seen.push(b.cards[b.at].name);
-      assert.equal(b.label, b.cards[b.at].name, 'the name above the strip follows');
+      assert.equal(b.label, b.cards[b.at].name, 'the name under the strip follows');
     }
     assert.deepEqual(seen, names.concat([names[0]]), 'one card per swipe, round the set, and back at the first');
     assert.deepEqual(errors, []);

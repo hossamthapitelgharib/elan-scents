@@ -63,7 +63,7 @@ async function swipe(page, cdp, x, y, dx) {
 
 /* What the carousel shows now (runs in the page). `real` skips the copies the loop adds on each side. */
 const readCar = (gid) => {
-  const box = document.querySelector('[data-elan-group-box="' + gid + '"]'), track = box.querySelector(':scope > .elan-car-track'), dotsEl = box.querySelector(':scope > .elan-pager-dots'), t = box.getBoundingClientRect();
+  const box = document.querySelector('[data-elan-group-box="' + gid + '"]'), track = box.querySelector(':scope > .elan-car-track'), dotsEl = box.querySelector(':scope > .elan-pager-dots'), t = track.getBoundingClientRect();
   const kids = Array.from(track.children), real = kids.filter((c) => !c.hasAttribute('data-elan-clone'));
   const active = kids.find((c) => c.classList.contains('is-active'));
   const info = (c) => {
@@ -77,7 +77,7 @@ const settle = async (page, gid) => {
   let last = null, since = Date.now(), t0 = Date.now();
   for (;;) {
     await page.waitForTimeout(80);
-    const s = await page.evaluate((g) => { const tr = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track'), a = tr.querySelector('.is-active'); return Math.round(tr.getBoundingClientRect().left) + ':' + (a && a.hasAttribute('data-elan-clone') ? 'copy' : 'real'); }, gid);
+    const s = await page.evaluate((g) => { const tr = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track'), a = tr.querySelector('.is-active'); return Math.round(tr.scrollLeft) + ':' + (a && a.hasAttribute('data-elan-clone') ? 'copy' : 'real'); }, gid);
     if (s !== last) { last = s; since = Date.now(); } else if (Date.now() - since >= 450 && !/copy$/.test(s)) return;
     if (Date.now() - t0 > 8000) return;
   }
@@ -128,12 +128,12 @@ async function main() {
     log(`  name of the front card: ${JSON.stringify(nameSeen)}`);
     check(!nameSeen || nameSeen.seen, mode + ': the name of the card in front is really on top (nothing covers it, the card does not clip it) [overflow ' + (nameSeen && nameSeen.clipped) + ']');
     const sides = m.cards.filter((c, i) => i !== m.activeIndex && !c.empty);
-    if (mode === 'focus') check(sides.length === 0 || sides.every((c) => c.blurPx > 0), 'focus: the sides are blurred');
+    if (mode === 'focus') check(sides.length === 0 || sides.every((c) => c.blurPx > 0 && c.dim === '1'), 'focus: the sides are blurred a little and not dimmed (owner 31 Dec: «خفف تعتيم كروت الجانبية»)');
     if (mode === 'hero') check(sides.length === 0 || sides.every((c) => c.blurPx === 0), 'hero: the sides are sharp');
     if (mode === 'center') check(sides.length === 0 || sides.every((c) => c.blurPx === 0 && c.dim === '1'), 'center: the sides are sharp and not dimmed (owner 28 Dec)');
     await shootCar(page, gid, `${mode}-1-rest`);
     /* real swipes: the finger moves right = the next card in this right-to-left page */
-    const y = await page.evaluate((g) => { const r = document.querySelector('[data-elan-group-box="' + g + '"]').getBoundingClientRect(); return r.top + r.height / 2; }, gid);
+    const y = await page.evaluate((g) => { const r = document.querySelector('[data-elan-group-box="' + g + '"] > .elan-car-track').getBoundingClientRect(); return r.top + r.height / 2; }, gid);
     const n = m.cards.filter((c) => !c.empty).length;
     const step = (a, b) => ((b - a) % n + n) % n;
     const lap = [];
@@ -198,6 +198,11 @@ async function main() {
     log('\n----- ' + name + ' -----');
     const info = await page.evaluate((q) => { const sct = document.querySelector(q); if (!sct) return null; const cards = Array.from(sct.querySelectorAll('.card:not([data-elan-clone])')).map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), /url\(/.test(c.style.backgroundImage || '') || !!c.querySelector('.artbg[style*=url]')]; }); const sn = sct.querySelector('.strip-name'); const sr = sn && sn.getBoundingClientRect(), st = sct.querySelector('.strip'), str = st && st.getBoundingClientRect(); return { cards, name: sn ? { text: sn.textContent, color: getComputedStyle(sn).color, top: Math.round(sr.top), strip: str ? [Math.round(str.top), Math.round(str.bottom)] : null } : null, dots: sct.querySelectorAll('.elan-pager-dots').length }; }, sel);
     log('  ' + name + ': ' + JSON.stringify(info));
+    if (name === 'notes' || name === 'occasions') {
+      /* owner 31 Dec: the name of the card under the strip, and a dot for each card, the lit one the card in the middle */
+      const d = await page.evaluate((q) => { const sct = document.querySelector(q), st = sct.querySelector('.strip').getBoundingClientRect(), nm = sct.querySelector('.strip-name'), dots = Array.from(sct.querySelectorAll('.strip-dots .strip-dot')); return { nameUnder: nm.getBoundingClientRect().top >= st.bottom - 1, name: nm.textContent, dots: dots.length, lit: dots.filter((x) => x.getAttribute('aria-current') === 'true').length, cards: sct.querySelectorAll('.strip .card:not([data-elan-clone])').length }; }, sel);
+      check(d.nameUnder && d.name.length > 0 && d.dots === d.cards && d.lit === 1, name + ': the name is under the strip and there is a dot for each card with one lit ' + JSON.stringify(d));
+    }
     if (info) await shootEl(name, sel);
   }
 
