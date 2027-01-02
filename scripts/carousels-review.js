@@ -37,9 +37,17 @@ let checks = 0, fails = 0;
 const check = (ok, what) => { checks++; if (!ok) fails++; log('CHECK ' + (ok ? 'ok   ' : 'FAIL ') + what); };
 
 /* The carousel on its own, cut out of what the phone shows now (a viewport shot: a full-page shot moves the page, and the finger would then land elsewhere). */
+/* Put the carousel in the middle of the screen. The page above it can still grow (the perfume strips arrive after the catalog), which pushes the box below the screen after the first scroll
+   (the focus carousel was measured off screen on the live page, 2 Jan 2027: no name under the finger, steps 0): so look again and scroll again until the box really is on screen. */
 async function place(page, gid) {
-  await page.evaluate((g) => { document.documentElement.style.scrollBehavior = 'auto'; const b = document.querySelector('[data-elan-group-box="' + g + '"]'), r = b.getBoundingClientRect(); scrollTo(0, r.top + scrollY - Math.max(90, (innerHeight - r.height) / 2)); }, gid);
-  await page.waitForTimeout(700);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await page.evaluate((g) => { document.documentElement.style.scrollBehavior = 'auto'; const b = document.querySelector('[data-elan-group-box="' + g + '"]'), r = b.getBoundingClientRect(); scrollTo(0, r.top + scrollY - Math.max(90, (innerHeight - r.height) / 2)); }, gid);
+    await page.waitForTimeout(700);
+    const at = await page.evaluate((g) => { const r = document.querySelector('[data-elan-group-box="' + g + '"]').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, page: document.documentElement.scrollHeight }; }, gid);
+    log(`  placed (try ${attempt + 1}): box ${at.top}..${at.bottom} of a ${at.vh}px screen, page ${at.page}px`);
+    if (at.top >= 0 && at.bottom <= at.vh) return;
+    await page.waitForTimeout(1500);
+  }
 }
 async function shootCar(page, gid, name) {
   try {
