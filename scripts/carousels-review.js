@@ -211,14 +211,14 @@ async function main() {
          editor (colour, size, font) is what is drawn, read from his saved design rather than a number written here */
       const d = await page.evaluate(async ({ q, id }) => {
         const sct = document.querySelector(q), st = sct.querySelector('.strip').getBoundingClientRect(), nm = sct.querySelector('.strip-name'), nr = nm.getBoundingClientRect(), dots = Array.from(sct.querySelectorAll('.strip-dots .strip-dot')), cs = getComputedStyle(nm);
-        let saved = null; try { const j = await (await fetch('/design/home.json', { cache: 'no-store' })).json(); const e = j && j.edits && j.edits['sec:' + id + ':name']; saved = e && e.style || null; } catch (e) { saved = null; }
+        let saved = null; try { const j = await (await fetch('/design/home.json', { cache: 'no-store' })).json(); const ed = j && j.edits || {}, key = 'sec:' + id + ':name', e = (ed.all && ed.all[key]) || ed[key]; saved = e && e.style || null; } catch (e) { saved = null; }
         const rgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return null; const n = parseInt(m[1], 16); return 'rgb(' + (n >> 16) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ')'; };
         return { nameAbove: nr.bottom <= st.top + 1, name: nm.textContent, dots: dots.length, lit: dots.filter((x) => x.getAttribute('aria-current') === 'true').length, cards: sct.querySelectorAll('.strip .card:not([data-elan-clone])').length,
           saved: saved ? Object.keys(saved) : [], sizeOk: !saved || !saved.fontSize || cs.fontSize === saved.fontSize + 'px', colorOk: !saved || !saved.color || cs.color === rgb(saved.color), familyOk: !saved || !saved.fontFamily || cs.fontFamily.indexOf(saved.fontFamily) >= 0,
           drawn: { size: cs.fontSize, color: cs.color, family: cs.fontFamily.slice(0, 40) } };
       }, { q: sel, id: name === 'notes' ? 'notes' : 'occ' });
       check(d.nameAbove && d.name.length > 0 && d.dots === d.cards && d.lit === 1, name + ': the name is above the strip and there is a dot for each card under it with one lit ' + JSON.stringify(d));
-      check(d.sizeOk && d.colorOk && d.familyOk, name + ': the name is drawn as the owner formatted it ' + JSON.stringify({ saved: d.saved, drawn: d.drawn }));
+      check(d.saved.length > 0 ? d.sizeOk && d.colorOk && d.familyOk : true, name + ': the name is drawn as the owner formatted it (' + (d.saved.length ? 'saved: ' + d.saved.join(',') : 'he saved no formatting for it') + ') ' + JSON.stringify({ saved: d.saved, drawn: d.drawn }));
     }
     if (info) await shootEl(name, sel);
   }
