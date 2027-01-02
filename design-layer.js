@@ -771,10 +771,11 @@
   /* The carousels are scrollers that snap, exactly as the strips of Notes and Occasions are (owner, 31 Dec 2026, after trying the transform engine of 30 Dec: «سرعة سحب الكارت تقيلة، خليها زي النوتات،
      سحبها ممتاز»). Nothing but the browser moves the cards: it follows the finger, carries the flick and stops on a card (scroll-snap-stop: always), all off the page's thread. What the page does is done when
      the track has STOPPED, not while the finger moves (the cards' own sizes and the blur used to be redone on every frame, and a `scrollTo` fought the browser's own snapping: that was the «ذبذبة»):
-       · while it moves: only the stacking order follows the card nearest the middle (a z-index write on the few cards whose turn it is, when that card changes), and the pictures two cards away each side are
-         asked for; nothing else is measured or written;
-       · 90ms after the last scroll event and no finger down (`idle`): the track that ended on a copy is put back one set over (jumpTrack, the same instant move the strips of Notes make), and the card in the
-         middle becomes `.is-active` (its scale, its name under the picture, the dot, and in focus the blur of the others), the sizes gliding for a quarter of a second;
+       · while it moves: when the card nearest the middle changes (and only then) the stacking order follows it, the pictures two cards away each side are asked for, and that card becomes `.is-active` (its scale,
+         its name under the picture, the dot, and in focus the blur of the others: two class writes, the sizes gliding for a quarter of a second, begun the moment the card crosses the middle, not after the stop: owner, 2 Jan 2027);
+         nothing else is measured or written;
+       · 90ms after the last scroll event and no finger down (`idle`): the track that ended on a copy is put back one set over (jumpTrack, the same instant move the strips of Notes make) with the card in front moved to
+         the real card in the same instant, and the card the page remembers is settled;
        · the steps between two cards are as long as a card (focus too: .88 of its width, the sides still tucked behind the middle one), so a swipe of about a card moves ONE card, as in the strips of Notes.
          There is no clamp, no `rein`, no smooth scroll after the finger goes up: those were the ones pulling the same scroll position as the browser.
      Dots: one for each card, a tap brings its card (the nearest copy of it) to the middle; a tap on a card at the side does the same; the card in front opens as it always did. In the editor the cards are there
@@ -825,6 +826,17 @@
       if (f && (userMoved || settledOnce)) { keep = f.__elanOf || f; if (gid) FRONT_OF[gid] = real.indexOf(keep); }   // before the first placing the track shows its start, which says nothing about who was in front
       wake(list, now);
     }
+    /* the card that has just crossed the middle takes the front at once, while the track is still gliding to its stop (owner, 2 Jan 2027: «الكارت لما تسحبه ويجي الدور على اللي في النص بياخد وقت طويل جدًا»:
+       it used to grow only after the track had stopped and 90ms more, about half a second after the finger left): two class writes (the card that leaves and the one that comes), the dot and the mark
+       of the box, when the card nearest the middle changes; what needs the stop (the card the page remembers, the jump back off a copy) stays in commit() */
+    function activate(list, now) {
+      var f = list[now]; if (!f) return;
+      Array.prototype.forEach.call(track.children, function (c) { if (c !== f && c.classList.contains('is-active')) c.classList.remove('is-active'); });
+      if (!f.classList.contains('is-active')) f.classList.add('is-active');
+      var len = list.length, n = looped ? Math.max(1, Math.round(len / 3)) : len, at = now % n;
+      paintDots(dots, n, at, pickDot);
+      box.setAttribute('data-elan-active', String(at));
+    }
     /* the whole paint, at once: the editor (no swipe to spare), a carousel that is hidden or just laid out */
     function paint() {
       var list = cards(), len = list.length;
@@ -840,16 +852,16 @@
       cancelAnimationFrame(calm); calm = requestAnimationFrame(function () { calm = requestAnimationFrame(function () { track.classList.remove('elan-car-jump'); }); });
     }
     dots.__elanPaint = paint;
-    /* the track has stopped: a jump back to the middle set if it ended on a copy, then the card in the middle is the one in front */
+    /* the track has stopped: a jump back to the middle set if it ended on a copy, and the card in the middle is then settled as the one in front (it has been `.is-active` since it crossed the middle) */
     function idle() {
       if (touching) { clearTimeout(idleT); idleT = setTimeout(idle, 120); return; }
       var L = cards(), m = per();
       if (!track.clientWidth || !L.length) return;
       var now = nearest(L), to = now;
       if (looped && L.length >= 3 * m) to = now < m ? now + m : now >= 2 * m ? now - m : now;
+      /* the card that had grown on its copy is the same card, grown, on the real one: the jump and the class move in one instant with the tween off (jumpTrack holds it off for two frames), so nothing is seen to change */
       if (to !== now) jumpTrack(track, middle(L[to].getBoundingClientRect()) - middle(track.getBoundingClientRect()));
-      /* the copy and the card it stands for look alike (both are at rest, small), so the jump shows nothing; the card then grows where the visitor sees it, two frames later, when the tween is allowed again */
-      requestAnimationFrame(function () { requestAnimationFrame(function () { if (!touching) commit(L, to); }); });
+      commit(L, to);
     }
     track.addEventListener('touchstart', function () { touching = true; userMoved = true; clearTimeout(idleT); }, { passive: true });
     function lift() { touching = false; clearTimeout(idleT); idleT = setTimeout(idle, 120); }
@@ -862,7 +874,7 @@
           if (!track.clientWidth) return;
           var list = cards(), now = list.length ? nearest(list) : 0;
           if (now === crossed) return;
-          crossed = now; layers(list, now); wake(list, now);
+          crossed = now; layers(list, now); wake(list, now); activate(list, now);
         });
         clearTimeout(idleT); idleT = setTimeout(idle, 90);
       } else if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); });

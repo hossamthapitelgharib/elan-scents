@@ -431,22 +431,23 @@ test('one «near» gap: title ↔ arrow ↔ strip, and a card ↔ the strip of p
   assert.match(dl, /\} else root\.appendChild\(g\);\s*respace\(\);/, 'and the rows are spaced again once the cards of a strip are in (31 Dec: they arrive after the rest of the page, so the first spacing saw the block empty and left 8px too much under «سحر الخليج بين يديك»; it made near-gaps fail at random)');
   assert.match(read('tests/browser/near-gaps.chromium.js'), /one near gap: title ↔ arrow ↔ strip/, 'the browser test exists and measures every pair at three widths');
 });
-test('the cards of Notes and Occasions carry no writing; the name of the card in view shows UNDER their strip, with a dot for each card, changing as it scrolls (owner, 12 Dec 2026, and 31 Dec: «خلي النوتات والمناسبات اسم الكارت تحتها واعمل نقط مبين السحب»)', () => {
+test('the cards of Notes and Occasions carry no writing; the name of the card in view shows ABOVE their strip, under the title, with a dot for each card under the cards, changing as it scrolls (owner, 12 Dec 2026; the dots 31 Dec: «واعمل نقط مبين السحب»; the name back above on 2 Jan 2027: «اجعلها فوق الكارت»)', () => {
   const css = read('style.css'), core = read('app-core.js');
   assert.match(css, /#notes \.strip \.card h4,\s*#notes \.strip \.card small,\s*#notes \.strip \.card \.st,\s*#occ \.strip \.card h4,[^{]*\{\s*position: absolute !important;[^}]*clip: rect\(0 0 0 0\) !important;/, 'the words on the cards are hidden visually, not deleted: a screen reader still reads them, and the pages of Notes and Occasions keep theirs');
-  assert.match(css, /\.strip-name \{[^}]*margin: 0 auto;\s*min-height: 26px;/, 'the name line keeps its height even while empty, so nothing under it moves when the name changes; it starts where the strip ends (the strip keeps 12px of room under the cards), no more pulled up under the title');
-  assert.doesNotMatch(css, /--name-ink/, 'the blank above the letters of a name (it was taken off the margin when the name stood under the title) is gone with that margin');
-  assert.match(css, /\.strip-dots \{[^}]*margin: 4px 0 12px;/, 'the dots are 4px under the name, and keep the 12px that every other section keeps under its last card, so the way to the next title is the usual one');
+  assert.match(css, /\.strip-name \{[^}]*margin: calc\(var\(--elan-near-gap\) - var\(--title-tail\) - var\(--name-ink\)\) auto 0;\s*min-height: 26px;/, 'the name line keeps its height even while empty, so nothing under it moves when the name changes; it is pulled up under the title as far as the arrow of «سحر الخليج» stands (2 Jan 2027: above the cards again)');
+  assert.match(css, /:root \{ --elan-near-gap: 10px; --title-tail: 11px; --name-ink: 6px; \}/, 'the blank above the letters of a name (the average of the names) is one number, the one taken off the margin');
+  assert.match(css, /\.strip-name \{[^}]*overflow-x: clip;\s*overflow-y: visible;/, 'a size or a font the owner gives the name from the editor (his saved Amiri 24) is not cut off at the top or the bottom of its line');
+  assert.match(css, /\.strip-dots \{[^}]*margin: 4px 0 12px;/, 'the dots are 4px under the strip, and keep the 12px that every other section keeps under its last card, so the way to the next title is the usual one');
   assert.match(css, /\.strip-dot\[aria-current="true"\] \{ width: 22px; border-radius: 4px; background: #c8962a; \}/, 'the lit dot is the long gold one of the carousels');
-  assert.match(core, /<div class="strip">'\+inner\+'<\/div>'\+\(s\[0\]=='brands'\?'<div class="bdots"><\/div>':''\)\+\(s\[0\]=='notes'\|\|s\[0\]=='occ'\?'<div class="strip-name" aria-live="polite"><\/div><div class="strip-dots" hidden><\/div>':''\)/.source.replace('<div class="strip">','<div class="strip\'') ? /<div class="strip-name" aria-live="polite"><\/div><div class="strip-dots" hidden><\/div>/ : null, 'the name (announced politely to a screen reader) and then the dots come after the strip, for notes and occasions only');
-  assert.doesNotMatch(core, /'<div class="strip-name" aria-live="polite"><\/div>':''\)\+\(s\[0\]=='cats'/, 'and not before it, under the title');
+  assert.match(core, /\(s\[0\]=='notes'\|\|s\[0\]=='occ'\?'<div class="strip-name" aria-live="polite"><\/div>':''\)\+\(s\[0\]=='cats'\?catBlocks\(\)/, 'the name (announced politely to a screen reader) stands before the strip, under the title, for notes and occasions');
+  assert.match(core, /\(s\[0\]=='brands'\?'<div class="bdots"><\/div>':''\)\+\(s\[0\]=='notes'\|\|s\[0\]=='occ'\?'<div class="strip-dots" hidden><\/div>':''\)/, 'and the dots come after the strip, under the cards');
   assert.match(core, /function nameStrips\(\)/, 'and a scroll of the strip rewrites it with the card nearest its middle');
-  assert.match(core, /var strip=label\.previousElementSibling;while\(strip&&!strip\.classList\.contains\('strip'\)\)strip=strip\.previousElementSibling;/, 'the strip is the one before the name now');
+  assert.match(core, /var strip=label\.nextElementSibling;while\(strip&&!strip\.classList\.contains\('strip'\)\)strip=strip\.nextElementSibling;[\s\S]*var dots=strip\.nextElementSibling;/, 'the strip is the one after the name, and the dots the element after the strip');
   assert.match(core, /function stripDots\(strip,dots,best\)/, 'the same scroll lights the dot of that card');
   assert.match(core, /!c\.hasAttribute\('data-elan-clone'\)/, 'the copies of the loop are not counted: one dot for each real card');
   assert.match(core, /mine=strip\.querySelectorAll\('\.card:not\(\[data-elan-clone\]\)'\)\[k\][\s\S]*\(c\.__elanOf\|\|c\)!==mine/, 'and a tap on a dot brings the nearest copy of its card to the middle; the card is looked up when the dot is tapped (the page may have drawn the cards again since the dots were made, and a card kept from then matched nothing: the tap did nothing)');
   const se = read('tests/browser/strip-names.chromium.js');
-  assert.match(se, /\['title', 'strip', 'label', 'dots'\]/, 'the browser test exists at three widths and holds the order: title, strip, name, dots');
+  assert.match(se, /\['title', 'label', 'strip', 'dots'\]/, 'the browser test exists at three widths and holds the order: title, name, strip, dots');
   assert.match(se, /a tap on a dot brings its card to the middle/, 'and the tap on a dot');
 });
 test('the header wash goes on past the tagline: its height is the tagline bottom over .76, so the tagline sits on the 76% stop that is still .264 dark (owner, 11 Dec 2026: «الغمامة المتدرجة تنتهي قبل التاج لاين فخليها تنتهي بعد التاج لاين»)', () => {
@@ -469,13 +470,13 @@ test('«تعديل المحتوى» on a card of a group also edits the group\'s
 
 test('«وصل حديثًا» and the name under the titles of Notes and Occasions stand as far under their title as the arrow of «سحر الخليج بين يديك» does, measured from the TEXT of the title, which the h3\'s invisible 11px must not add to (owner, 14 Dec 2026: «اجعل المسافة بين وصل حديثا والسهم… كما هي المسافة بين سحر الخليج بين يديك والسهم»، «المسافة بين عنوان السكاشن وبين اسم الكارت أسفلها كما هي…»)', () => {
   const css = read('style.css');
-  assert.match(css, /:root \{ --elan-near-gap: 10px; --title-tail: 11px; \}/, 'the tail the h3 keeps under its text (h3:after, 2px + 9px of margin, kept so no spacing moved when the gold line went) is one number, not a guess in each rule');
+  assert.match(css, /:root \{ --elan-near-gap: 10px; --title-tail: 11px; --name-ink: 6px; \}/, 'the tail the h3 keeps under its text (h3:after, 2px + 9px of margin, kept so no spacing moved when the gold line went) is one number, not a guess in each rule');
   assert.match(css, /#main > section > \.sub \{ margin: var\(--elan-near-gap\) auto 0; \}/, 'the arrow keeps the near gap under whatever stands above it');
   assert.match(css, /#main > section > h3 \+ \.sub \{ margin-top: calc\(var\(--elan-near-gap\) - var\(--title-tail\)\); \}/, 'but under an h3 it takes the tail off, so «وصل حديثًا» ↔ its arrow reads as «سحر الخليج» ↔ its arrow (the h2 of #intro has no tail)');
   assert.match(read('style-3.css'), /h3:after\{content:'';display:block;width:42px;height:2px;margin:9px auto 0;background:none/, 'the tail is still the one the number says (style-3.css, 2px + 9px of margin): a change there changes --title-tail with it');
   const near = read('tests/browser/near-gaps.chromium.js');
   assert.match(near, /title text to arrow/, 'the browser test compares the two arrows from the text of their titles');
-  assert.match(near, /the name under the cards of Notes and of Occasions is 12px under them and the dots 4px under the name/, 'and since 31 Dec the names of Notes and Occasions are measured under their cards, at three widths (they stood under the title, the same distance as the arrow, until then)');
+  assert.match(near, /the name above the cards of Notes and of Occasions stands as far under the title\\'s text as the arrow of «سحر الخليج بين يديك» does, the cards a near gap under it, and the dots 4px under the strip/, 'and the names of Notes and Occasions are measured again from the text of their title (above the cards, 2 Jan 2027; they were under the cards from 31 Dec), at three widths');
 });
 test('the brand cards keep the perfume cards\' gap across and down in the page, in the editor and while the sentence shows, whatever size the owner gives a card: the caption is written on the foot of the card, inside it (owner, 14 Dec 2026: «المسافات البينية بين صفوف وعمدان كروت البراندات… نفس المقاس الحالي بين كروت العطور… ولما اعدل مقاس كروت البراندات تظل ثابتة»)', () => {
   const css = read('style.css');
@@ -602,7 +603,7 @@ test('ملاحظات المالك 20 – 21 ديسمبر 2026: ثقل فتح ا�
   assert.match(dl, /var looped = !edit && real\.length >= 2[\s\S]*var twins = looped \? makeTwins\(track, real\) : \[\];[\s\S]*isNear = !lazyOn\(\)/, 'a carousel wakes its cards only once it is near the window (and always in the editor)');
   assert.match(dl, /track\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true; var L = cards\(\);/, 'and it is the page\'s picture watch that opens it (the track of a carousel is a scroller again since 31 Dec, so the track itself is watched)');
   assert.match(dl, /if \(isNear\) wakeAround\(list, now\);/, 'paint() no longer asks for the front cards by itself');
-  assert.match(dl, /function wake\(list, now\) \{ if \(isNear\) wakeAround\(list, now\); \}[\s\S]*wake\(list, now\);\s*\}\s*\/\* the whole paint/, 'nor does commit(): every wake goes through the near check');
+  assert.match(dl, /function wake\(list, now\) \{ if \(isNear\) wakeAround\(list, now\); \}[\s\S]*wake\(list, now\);\s*\}\s*\/\* (?:the card that has just crossed|the whole paint)/, 'nor does commit(): every wake goes through the near check');
   assert.match(dl, /if \(t\.__elanOpen\) t\.__elanOpen\(\);/, 'the page\'s picture watch tells the carousel when it is near');
   /* 28 Dec 2026: the strips of Notes and Occasions (loopStrip) woke their middle card and two each side the moment they were wired: ten pictures at open, a screen and a half below the window */
   assert.match(dl, /var isNear = !lazyOn\(\);\s*strip\.__elanOpen = function \(\) \{ if \(isNear\) return; isNear = true; wake\(\); \};\s*function wake\(\) \{ if \(!isNear\) return;/, 'a looping strip wakes its cards only once it is near the window (and always in the editor)');
@@ -767,9 +768,12 @@ test('ملاحظات المالك 30 – 31 ديسمبر 2026 (الكاروسي�
   assert.ok(writes.length <= 6, 'a few places write the scroll position, none of them while the finger is down: ' + writes.length);
   assert.match(fn, /track\.addEventListener\('touchstart', function \(\) \{ touching = true; userMoved = true; clearTimeout\(idleT\); \}/, 'a touch stops every pending correction');
   assert.match(fn, /function idle\(\) \{\s*if \(touching\)/, 'and the settling waits for the finger to lift');
-  /* the state of the cards is committed when the track has STOPPED, and the scroll only moves the layers: no class, no paint of dots, no filter every frame */
+  /* the card that crosses the middle takes the front at once (2 Jan), what needs the stop is settled when the track has STOPPED; nothing is measured or painted every frame */
   assert.match(fn, /clearTimeout\(idleT\); idleT = setTimeout\(idle, 90\);/, 'the scroll event restarts the wait for the stop');
-  assert.match(fn, /if \(now === crossed\) return;\s*crossed = now; layers\(list, now\); wake\(list, now\);/, 'and while it moves only the layers and the pictures follow, and only when the nearest card changes');
+  assert.match(fn, /if \(now === crossed\) return;\s*crossed = now; layers\(list, now\); wake\(list, now\); activate\(list, now\);/, 'and while it moves only the layers, the pictures and the card in front follow, and only when the nearest card changes (2 Jan: it used to wait for the stop, half a second after the finger)');
+  assert.match(fn, /function activate\(list, now\)[\s\S]*classList\.add\('is-active'\)[\s\S]*paintDots\(dots, n, at, pickDot\)/, 'the card that crosses the middle takes the front at once: its class and its dot, nothing measured');
+  assert.match(fn, /if \(to !== now\) jumpTrack\(track, [^\n]*\n\s*commit\(L, to\);/, 'the jump back off a copy and the front card move in one instant (the tween is off for the jump), so the card does not blink');
+  assert.doesNotMatch(fn.slice(fn.indexOf('function idle()'), fn.indexOf("track.addEventListener('touchstart'")), /requestAnimationFrame/, 'and the settling is not put off two frames any more');
   assert.match(layer, /\.elan-car-track>\*\{[^}]*transition:scale \.24s ease\}/, 'the only thing that is tweened is the size; the filter and the opacity change in one step (they were tweened on every card before)');
   assert.doesNotMatch(layer, /\.elan-group-focus \.elan-car-track>\*\{transition/, 'focus does not animate its filter');
   /* the dimming of the sides in the focus design (owner 30 Dec: «شديد قوي وغامق جدًا», 31 Dec: «خفف») */

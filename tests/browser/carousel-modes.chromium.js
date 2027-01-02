@@ -281,6 +281,49 @@ test('on a phone a flick of any length moves exactly one card and stops with it 
   }
 });
 
+/* Owner, 2 Jan 2027: «سحب كروت التصميم الأول والثاني سيئة… الكارت لما تسحبه ويجي الدور على اللي في النص بياخد وقت طويل جدًا». The card in front used to be settled only after the track had stopped and 90ms more
+   (measured with the processor slowed 4×: the new card reached its full size 800ms after the finger left, 330ms after the track had stopped); it takes the front the moment it crosses the middle, while the track
+   is still gliding, and the jump back off a copy (which follows a swipe that ended on one) moves the front to the real card in the same instant, so the card does not blink. Read from the frames of the page itself,
+   so it does not depend on how fast the machine is: what is asserted is the ORDER (the front moves before the track is at rest), not a number of milliseconds. */
+test('the card that crosses the middle takes the front while the track is still gliding, and the jump back off a copy does not make it blink (owner, 2 Jan 2027)', async () => {
+  const phone = Object.assign({}, H.WIDTHS[0], { isMobile: true, hasTouch: true });
+  for (const mode of MODES) {
+    const { context, page, errors } = await openCar(phone, mode);
+    try {
+      await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
+      const where = await page.evaluate(() => { const r = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      /* first a swipe back from the first card (it lands on the copy of the last one, and the track is put back afterwards), then one forward from the last (onto the copy of the first) */
+      for (const [dx, want] of [[-140, 2], [140, 0]]) {
+        await page.evaluate(() => {
+          const t = document.querySelector('[data-elan-group-box="g-c"] > .elan-car-track'), rec = window.__glide = { frames: [], stop: false };
+          const n = () => t.children.length / 3;
+          const loop = () => {
+            const kids = Array.from(t.children), a = kids.findIndex((k) => k.classList.contains('is-active')), s = a < 0 ? 1 : parseFloat(getComputedStyle(kids[a]).scale);
+            rec.frames.push({ t: performance.now(), sl: t.scrollLeft, front: a < 0 ? -1 : a % n(), sc: isNaN(s) ? 1 : s });
+            if (!rec.stop) requestAnimationFrame(loop);
+          };
+          requestAnimationFrame(loop);
+        });
+        await H.touchSwipe(page, where.x, where.y, dx, 8, 8, { exact: true });
+        await page.waitForTimeout(1300);
+        const f = await page.evaluate(() => { window.__glide.stop = true; return window.__glide.frames; });
+        const at0 = f[0].front, move = f.findIndex((x) => x.front !== at0 && x.front >= 0);
+        assert.ok(move > 0, mode + ': the card in front changed (from ' + at0 + ')');
+        assert.equal(f[move].front, want, mode + ': to the card the swipe was for');
+        let rest = -1; for (let k = move; k + 5 < f.length; k++) if (f.slice(k, k + 6).every((x) => Math.abs(x.sl - f[k].sl) < 0.3)) { rest = k; break; }
+        assert.ok(rest > move, mode + ': the track came to rest after that');
+        assert.ok(f[rest].t - f[move].t >= 60, mode + ': the card took the front while the track was still gliding, not after it had stopped (' + Math.round(f[rest].t - f[move].t) + 'ms before the rest)');
+        /* once it is at its full size it stays so through the jump back onto the real card */
+        const full = f.findIndex((x, k) => k >= move && x.sc >= 0.995);
+        assert.ok(full >= 0, mode + ': the card in front reached its full size');
+        const dip = f.slice(full).filter((x) => x.sc < 0.995 || x.front < 0);
+        assert.deepEqual(dip, [], mode + ': and never shrank again (no blink when the track is put back off a copy)');
+      }
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  }
+});
+
 test('the loop: the cards stand three times in the track, the copies are for the eye only, and the editor shows the cards once (owner, 25 Dec)', async () => {
   const { context, page, errors } = await openCar(H.WIDTHS[0], 'hero');
   try {

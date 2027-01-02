@@ -74,7 +74,7 @@ for (const size of H.WIDTHS) {
           intro: { title: R(q('#intro .magic h2')), titleText: textBottom(q('#intro .magic h2')), arrow: R(q('#intro .sub')), pf: pf('x-pi') },
           fresh: { title: R(q('#new h3')), titleText: textBottom(q('#new h3')), arrow: R(q('#new .sub')), card: R(q('#new .strip .card')) },
           cats: { last: R(cards[cards.length - 1]), pf: pf('x-pc') },
-          occ: { card: R(q('#occ .strip-dots')), pf: pf('x-po') },   // what the eye meets last under the occasions is the dots (the name and the dots are under the cards, owner 31 Dec)
+          occ: { card: R(q('#occ .strip-dots')), pf: pf('x-po') },   // what the eye meets last under the occasions is the dots (under the cards, owner 31 Dec)
           shown: { soon: getComputedStyle(q('#soon')).display }
         };
       });
@@ -93,22 +93,27 @@ for (const size of H.WIDTHS) {
   });
 }
 
-/* The name of the card under the strip of Notes and of Occasions (owner, 31 Dec 2026: «خلي النوتات والمناسبات اسم الكارت تحتها واعمل نقط مبين السحب»; until then it stood under the title, a near gap
-   from the text of the title as the arrow of «سحر الخليج» does, 14 Dec): the name's line begins at the bottom edge of the strip (12px under the cards), the dots are 4px under the name, and the next
-   section's title is the usual distance from the dots (section-titles measures that). */
+/* The name of the card above the strip of Notes and of Occasions (owner, 14 Dec 2026: «المسافة بين عنوان السكاشن… وبين اسم الكارت كما هي المسافة بين سحر الخليج بين يديك والسهم»; under the cards from 31 Dec, back above on
+   2 Jan 2027: «اجعلها فوق الكارت»): the arrow stands 11px under the TEXT of its title; the name's line is pulled up so that its letters (which start about 6px under the top of their 26px line: 3-9px by which
+   letters the name has) stand there too, the cards are the usual near gap under the line, and the dots are 4px under the strip (the next section's title is the usual distance from the dots: section-titles measures that).
+   Measured from the text of the title (range rect), not from the bottom of its box, which has the invisible 11px of h3:after under it; so a title the owner makes bigger carries its name with it. */
 for (const size of H.WIDTHS) {
-  test('at ' + size.width + 'px the name under the cards of Notes and of Occasions is 12px under them and the dots 4px under the name', async () => {
+  test('at ' + size.width + 'px the name above the cards of Notes and of Occasions stands as far under the title\'s text as the arrow of «سحر الخليج بين يديك» does, the cards a near gap under it, and the dots 4px under the strip', async () => {
     const { context, page, errors } = await openHome(size);
     try {
       await page.evaluate(() => document.querySelectorAll('#main section.elan-nodata').forEach((s) => s.classList.remove('elan-nodata')));
       const m = await page.evaluate(() => {
-        const q = (s) => document.querySelector(s), R = (e) => { const r = e.getBoundingClientRect(); return { t: r.top + scrollY, b: r.bottom + scrollY }; };
-        return ['notes', 'occ'].map((id) => ({ id, card: R(q('#' + id + ' .strip .card:not([data-elan-clone])')), name: R(q('#' + id + ' .strip-name')), dots: R(q('#' + id + ' .strip-dots')), shown: q('#' + id).getBoundingClientRect().height > 0 }));
+        const textBottom = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect().bottom + scrollY; }, q = (s) => document.querySelector(s), top = (e) => e.getBoundingClientRect().top + scrollY, bottom = (e) => e.getBoundingClientRect().bottom + scrollY;
+        return { arrow: top(q('#intro .sub')) - textBottom(q('#intro .magic h2')), ink: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--name-ink')), near: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--elan-near-gap')),
+          names: ['notes', 'occ'].map((id) => ({ id, gap: top(q('#' + id + ' .strip-name')) - textBottom(q('#' + id + ' h3')), cards: top(q('#' + id + ' .strip .card:not([data-elan-clone])')) - bottom(q('#' + id + ' .strip-name')), dots: top(q('#' + id + ' .strip-dots')) - bottom(q('#' + id + ' .strip')), shown: q('#' + id).getBoundingClientRect().height > 0 })) };
       });
-      for (const n of m) {
+      assert.ok(m.arrow >= 8 && m.arrow <= 14, 'the arrow\'s distance from its title was read (' + m.arrow + 'px)');
+      assert.equal(m.ink, 6, 'the blank above the letters of a name (the average of the names) is the one the stylesheet takes off the margin');
+      for (const n of m.names) {
         assert.ok(n.shown, n.id + ' is on the page');
-        near(n.name.t - n.card.b, 12, n.id + ': the name\'s line under the cards');
-        near(n.dots.t - n.name.b, 4, n.id + ': the dots under the name');
+        assert.ok(Math.abs((n.gap + m.ink) - m.arrow) <= 3, 'the letters of the name under the title of ' + n.id + ' start as far under the text of the title as the arrow does: ' + JSON.stringify({ arrow: m.arrow, name: n }));
+        near(n.cards, m.near, n.id + ': the cards under the name\'s line');
+        near(n.dots, 4, n.id + ': the dots under the strip');
       }
       assert.deepEqual(errors, []);
     } finally { await context.close(); }

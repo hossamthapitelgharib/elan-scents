@@ -207,9 +207,18 @@ async function main() {
     const info = await page.evaluate((q) => { const sct = document.querySelector(q); if (!sct) return null; const cards = Array.from(sct.querySelectorAll('.card:not([data-elan-clone])')).map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), /url\(/.test(c.style.backgroundImage || '') || !!c.querySelector('.artbg[style*=url]')]; }); const sn = sct.querySelector('.strip-name'); const sr = sn && sn.getBoundingClientRect(), st = sct.querySelector('.strip'), str = st && st.getBoundingClientRect(); return { cards, name: sn ? { text: sn.textContent, color: getComputedStyle(sn).color, top: Math.round(sr.top), strip: str ? [Math.round(str.top), Math.round(str.bottom)] : null } : null, dots: sct.querySelectorAll('.elan-pager-dots').length }; }, sel);
     log('  ' + name + ': ' + JSON.stringify(info));
     if (name === 'notes' || name === 'occasions') {
-      /* owner 31 Dec: the name of the card under the strip, and a dot for each card, the lit one the card in the middle */
-      const d = await page.evaluate((q) => { const sct = document.querySelector(q), st = sct.querySelector('.strip').getBoundingClientRect(), nm = sct.querySelector('.strip-name'), dots = Array.from(sct.querySelectorAll('.strip-dots .strip-dot')); return { nameUnder: nm.getBoundingClientRect().top >= st.bottom - 1, name: nm.textContent, dots: dots.length, lit: dots.filter((x) => x.getAttribute('aria-current') === 'true').length, cards: sct.querySelectorAll('.strip .card:not([data-elan-clone])').length }; }, sel);
-      check(d.nameUnder && d.name.length > 0 && d.dots === d.cards && d.lit === 1, name + ': the name is under the strip and there is a dot for each card with one lit ' + JSON.stringify(d));
+      /* owner 2 Jan 2027: the name of the card ABOVE the strip (under the title), and a dot for each card under it, the lit one the card in the middle; and the formatting the owner saved for the name from the
+         editor (colour, size, font) is what is drawn, read from his saved design rather than a number written here */
+      const d = await page.evaluate(async ({ q, id }) => {
+        const sct = document.querySelector(q), st = sct.querySelector('.strip').getBoundingClientRect(), nm = sct.querySelector('.strip-name'), nr = nm.getBoundingClientRect(), dots = Array.from(sct.querySelectorAll('.strip-dots .strip-dot')), cs = getComputedStyle(nm);
+        let saved = null; try { const j = await (await fetch('/design/home.json', { cache: 'no-store' })).json(); const e = j && j.edits && j.edits['sec:' + id + ':name']; saved = e && e.style || null; } catch (e) { saved = null; }
+        const rgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return null; const n = parseInt(m[1], 16); return 'rgb(' + (n >> 16) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ')'; };
+        return { nameAbove: nr.bottom <= st.top + 1, name: nm.textContent, dots: dots.length, lit: dots.filter((x) => x.getAttribute('aria-current') === 'true').length, cards: sct.querySelectorAll('.strip .card:not([data-elan-clone])').length,
+          saved: saved ? Object.keys(saved) : [], sizeOk: !saved || !saved.fontSize || cs.fontSize === saved.fontSize + 'px', colorOk: !saved || !saved.color || cs.color === rgb(saved.color), familyOk: !saved || !saved.fontFamily || cs.fontFamily.indexOf(saved.fontFamily) >= 0,
+          drawn: { size: cs.fontSize, color: cs.color, family: cs.fontFamily.slice(0, 40) } };
+      }, { q: sel, id: name === 'notes' ? 'notes' : 'occ' });
+      check(d.nameAbove && d.name.length > 0 && d.dots === d.cards && d.lit === 1, name + ': the name is above the strip and there is a dot for each card under it with one lit ' + JSON.stringify(d));
+      check(d.sizeOk && d.colorOk && d.familyOk, name + ': the name is drawn as the owner formatted it ' + JSON.stringify({ saved: d.saved, drawn: d.drawn }));
     }
     if (info) await shootEl(name, sel);
   }
