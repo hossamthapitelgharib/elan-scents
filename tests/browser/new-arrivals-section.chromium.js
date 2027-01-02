@@ -133,7 +133,7 @@ const gaps = (page) => page.evaluate(() => {
   const out = [], secs = Array.from(document.querySelectorAll('#main > section')).filter((e) => e.id !== 'brands' && getComputedStyle(e).display !== 'none');
   for (let i = 1; i < secs.length; i++) {
     const h = secs[i].querySelector('h3'); if (!h || getComputedStyle(h).display === 'none') continue;
-    let low = -1; secs[i - 1].querySelectorAll('.card, .empty, .pf, .ph').forEach((e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); if (b.width > 4 && b.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none') low = Math.max(low, b.bottom + scrollY); });
+    let low = -1; secs[i - 1].querySelectorAll('.card, .empty, .pf, .ph, .strip-dots').forEach((e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); if (b.width > 4 && b.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none') low = Math.max(low, b.bottom + scrollY); });
     if (low < 0) continue;
     const rg = document.createRange(); rg.selectNodeContents(h);
     out.push({ from: secs[i - 1].id, to: secs[i].id, gap: Math.round((rg.getBoundingClientRect().top + scrollY - low) * 10) / 10 });
