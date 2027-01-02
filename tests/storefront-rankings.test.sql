@@ -83,12 +83,13 @@ begin
   insert into public.customer_product_events (session_id, user_id, product_id, event_type, occurred_at) values
     (sid1, u1, p1, 'view', now()), (sid1, u1, p1, 'view', now()), (sid1, u1, p1, 'view', now()),   -- P1: 3 real views
     (sid1, u1, p5, 'view', now()), (sid1, u1, p7, 'view', now());                                    -- P5, P7: real views but not offered
-  -- P4: 2 real sold units (completed + matched)
+  -- P4: 2 real sold units (completed + matched + delivered by the carrier: a merchant's notice alone is not a sale)
   v_payload := jsonb_build_object('storeId', sa, 'trackingNumber', 'RK-' || replace(gen_random_uuid()::text, '-', ''),
     'customer', jsonb_build_object('name', 'Synthetic Test', 'phone', '0000000000', 'address', 'Rollback fixture'),
     'items', jsonb_build_array(jsonb_build_object('productSizeId', z4, 'storeProductId', o4a, 'quantity', 2, 'unitPrice', 100, 'total', 200)));
   v_request := (public.create_store_order_request(v_payload)->>'id')::uuid;
-  update public.store_order_requests set status = 'completed', reconciliation_status = 'matched' where id = v_request;
+  perform set_config('elan.pay_write', 'on', true);
+  update public.store_order_requests set status = 'completed', reconciliation_status = 'matched', sale_proven_at = now() where id = v_request;
   -- reviews: P1 3 approved (5,5,4) + 1 unapproved (1); P4 3 approved (3,3,3); P2 only 2 approved (5,5)
   insert into public.reviews(user_id, product_id, rating, is_approved) values
     (u1, p1, 5, true), (u2, p1, 5, true), (u3, p1, 4, true), (u_other, p1, 1, false),

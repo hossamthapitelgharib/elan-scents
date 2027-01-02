@@ -130,10 +130,16 @@ begin
   ASSERT (SELECT status FROM public.store_order_requests WHERE id = v_request_id) = 'completed', 'request status must be completed';
   ASSERT (SELECT reconciliation_status FROM public.store_order_requests WHERE id = v_request_id) = 'matched', 'request must be marked matched';
 
+  -- The merchant's notice is its own word: the order is reconciled and completed, but it is not a sale until the carrier has proven the delivery (sale_proven_at).
+  v_units := COALESCE((SELECT units_sold FROM public.registered_customer_best_sellers WHERE product_id = v_product_id), 0);
+  ASSERT v_units = v_before_units, 'a completed and matched notice without the carrier''s proof must not count as a sale';
+  PERFORM set_config('elan.pay_write', 'on', true);
+  UPDATE public.store_order_requests SET sale_proven_at = now() WHERE id = v_request_id;
+
   SELECT units_sold INTO v_units
   FROM public.registered_customer_best_sellers
   WHERE product_id = v_product_id;
-  ASSERT v_units = v_before_units + 2, 'confirmed merchant sale must add two units to best sellers';
+  ASSERT v_units = v_before_units + 2, 'a merchant sale proven by the carrier must add two units to best sellers';
 
   v_result := public.platform_registered_customer_best_sellers('all', 100, 0);
   ASSERT (v_result->'audit'->>'returnsAndRefundsTracked')::boolean, 'RPC must report adjustment tracking enabled';

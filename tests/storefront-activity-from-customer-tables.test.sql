@@ -54,14 +54,15 @@ begin
     'customer', jsonb_build_object('name', 'Synthetic Test', 'phone', '0000000000', 'address', 'Rollback fixture'),
     'items', jsonb_build_array(jsonb_build_object('productSizeId', v_size, 'storeProductId', v_offer, 'quantity', 2, 'unitPrice', v_price, 'total', v_price * 2)));
   v_request := (public.create_store_order_request(v_payload)->>'id')::uuid;
-  update public.store_order_requests set status = 'completed', reconciliation_status = 'matched' where id = v_request;
+  perform set_config('elan.pay_write', 'on', true);
+  update public.store_order_requests set status = 'completed', reconciliation_status = 'matched', sale_proven_at = now() where id = v_request;
 
   v_payload := jsonb_set(v_payload, '{trackingNumber}', to_jsonb('ACTIVITY-' || replace(gen_random_uuid()::text, '-', '')));
   v_payload := jsonb_set(v_payload, '{items,0,quantity}', '3'::jsonb);
   v_payload := jsonb_set(v_payload, '{items,0,total}', to_jsonb(v_price * 3));
   v_request := (public.create_store_order_request(v_payload)->>'id')::uuid;
   perform set_config('elan.pay_write', 'on', true);
-  update public.store_order_requests set status = 'delivered', payment_status = 'cod_selected', payment_method = 'cod', reconciliation_status = 'pending' where id = v_request;
+  update public.store_order_requests set status = 'delivered', payment_status = 'cod_selected', payment_method = 'cod', reconciliation_status = 'pending', sale_proven_at = now() where id = v_request;
 
   v_payload := jsonb_set(v_payload, '{trackingNumber}', to_jsonb('ACTIVITY-' || replace(gen_random_uuid()::text, '-', '')));
   v_payload := jsonb_set(v_payload, '{items,0,quantity}', '7'::jsonb);

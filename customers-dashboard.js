@@ -238,7 +238,7 @@ function renderBestSellers(data, records) {
     ['وحدات مرتجعة أو مستردة مخصومة من الترتيب', audit.reversedUnits],
     ['وحدات الطلبات الملغاة أو المرفوضة المستبعدة', audit.excludedCancelledUnits],
     ['وحدات الطلبات غير المكتملة المستبعدة', audit.excludedInProgressUnits],
-    ['وحدات الطلبات قيد المراجعة أو غير المطابقة', audit.excludedReviewOrMismatchUnits],
+    ['وحدات الطلبات قيد المراجعة أو غير المطابقة أو بانتظار تسليم شركة الشحن', audit.excludedReviewOrMismatchUnits],
     ['وحدات حالات طلب غير معروفة', audit.excludedOtherUnits],
     ['وحدات تعارض هوية الطلب وجلسة الدفع', audit.ownerConflictUnits],
     ['وحدات طلبات غير مسجلة مستبعدة من الترتيب', audit.unregisteredUnitsExcluded]

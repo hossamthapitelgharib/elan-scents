@@ -4,7 +4,7 @@
 -- tests/catalog-store-bestsellers.test.sql; this file proves the figure the bar is measured on, from REAL order lines, end to end through private.refresh_product_stats:
 --   * the figure is the bottles of the best-selling SIZE of the perfume (two sizes of 30 bottles each is 30, not 60: it does not pass);
 --   * exactly 50 does not pass and 51 does (the rule is "more than");
---   * only what the platform counts as sold counts (a completed order of a registered customer); an order still in progress or rejected adds nothing;
+--   * only what the platform counts as sold counts (a completed order of a registered customer that the carrier delivered: sale_proven_at); an order still in progress, rejected, or only reported by the merchant adds nothing;
 --   * a perfume under the bar that no store names has no sales rank, a perfume above it has one with the source «customers».
 -- Run on the live database as the project owner inside this one transaction; every fixture row is synthetic and the final ROLLBACK discards all of it.
 begin;
@@ -25,7 +25,9 @@ begin
     'items', jsonb_build_array(jsonb_build_object('productSizeId', p_size, 'storeProductId', p_offer, 'quantity', p_qty, 'unitPrice', p_price, 'total', p_price * p_qty))
   )) ->> 'id')::uuid;
   if p_done then
-    update public.store_order_requests set status = 'completed', reconciliation_status = 'matched' where id = v_id;
+    -- what the platform counts as sold: completed and matched AND delivered to the customer by the carrier (sale_proven_at; the merchant's notice alone proves nothing)
+    perform set_config('elan.pay_write', 'on', true);
+    update public.store_order_requests set status = 'completed', reconciliation_status = 'matched', sale_proven_at = now() where id = v_id;
   end if;
 end $f$;
 

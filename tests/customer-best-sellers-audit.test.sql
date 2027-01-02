@@ -65,14 +65,15 @@ begin
     'customer',jsonb_build_object('name','Synthetic Test','phone','0000000000','address','Rollback fixture'),
     'items',jsonb_build_array(jsonb_build_object('productSizeId',v_size_1,'storeProductId',v_offer_1,'quantity',2,'unitPrice',v_price_1,'total',v_price_1*2)));
   v_request_1 := (public.create_store_order_request(v_payload)->>'id')::uuid;
-  update public.store_order_requests set status='completed', reconciliation_status='matched' where id=v_request_1;
+  perform set_config('elan.pay_write', 'on', true);
+  update public.store_order_requests set status='completed', reconciliation_status='matched', sale_proven_at = now() where id=v_request_1;
 
   v_payload := jsonb_build_object('storeId',v_store_id,'trackingNumber','AUDIT-' || replace(gen_random_uuid()::text,'-',''),
     'customer',jsonb_build_object('name','Synthetic Test','phone','0000000000','address','Rollback fixture'),
     'items',jsonb_build_array(jsonb_build_object('productSizeId',v_size_2,'storeProductId',v_offer_2,'quantity',3,'unitPrice',v_price_2,'total',v_price_2*3)));
   v_request_2 := (public.create_store_order_request(v_payload)->>'id')::uuid;
   perform set_config('elan.pay_write', 'on', true);
-  update public.store_order_requests set status = 'delivered', payment_status = 'cod_selected', payment_method = 'cod', reconciliation_status = 'pending' where id = v_request_2;
+  update public.store_order_requests set status = 'delivered', payment_status = 'cod_selected', payment_method = 'cod', reconciliation_status = 'pending', sale_proven_at = now() where id = v_request_2;
 
   v_payload := jsonb_build_object('storeId',v_store_id,'trackingNumber','AUDIT-' || replace(gen_random_uuid()::text,'-',''),
     'customer',jsonb_build_object('name','Synthetic Test','phone','0000000000','address','Rollback fixture'),
@@ -102,7 +103,7 @@ begin
     'customer',jsonb_build_object('name','Synthetic Test','phone','0000000000','address','Rollback fixture'),
     'items',jsonb_build_array(jsonb_build_object('productSizeId',v_size_1,'storeProductId',v_offer_1,'quantity',1,'unitPrice',v_price_1,'total',v_price_1)));
   v_request_5 := (public.create_store_order_request(v_payload)->>'id')::uuid;
-  update public.store_order_requests set status='completed', reconciliation_status='pending' where id=v_request_5;
+  update public.store_order_requests set status='completed', reconciliation_status='pending', sale_proven_at = now() where id=v_request_5;
   insert into public.store_order_item_adjustments(request_id, request_item_id, adjustment_type, status, quantity)
   values (v_request_1, v_item_1, 'return', 'completed', 1), (v_request_2, v_item_2, 'refund', 'completed', 3);
 

@@ -71,7 +71,8 @@ begin
     ))
   );
   v_request_1 := (public.create_store_order_request(v_payload)->>'id')::uuid;
-  update public.store_order_requests set status='completed', reconciliation_status='matched' where id=v_request_1;
+  perform set_config('elan.pay_write', 'on', true);
+  update public.store_order_requests set status='completed', reconciliation_status='matched', sale_proven_at = now() where id=v_request_1;
 
   v_payload := jsonb_build_object(
     'storeId',v_store_id,
@@ -84,7 +85,7 @@ begin
   );
   v_request_2 := (public.create_store_order_request(v_payload)->>'id')::uuid;
   perform set_config('elan.pay_write', 'on', true);
-  update public.store_order_requests set status = 'delivered', payment_status = 'cod_selected', payment_method = 'cod', reconciliation_status = 'pending' where id = v_request_2;
+  update public.store_order_requests set status = 'delivered', payment_status = 'cod_selected', payment_method = 'cod', reconciliation_status = 'pending', sale_proven_at = now() where id = v_request_2;
 
   v_payload := jsonb_build_object(
     'storeId',v_store_id,
